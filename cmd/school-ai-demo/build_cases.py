@@ -219,6 +219,7 @@ def vat():
 FDE_CASES = [
     ('fde-manufacturing-training', '制造业新人培训与经验沉淀'),
     ('fde-dmv-automation', '车管所网办材料自动化审核'),
+    ('fde-litigation-workflow', '诉讼办案工作流与长期案件记忆'),
 ]
 
 
@@ -357,7 +358,61 @@ def fde():
         [c2_p1, c2_p2, c2_p3],
     )
 
+    # Case 03: Litigation workflow & long-running case memory (anonymized)
+    c3_points = ''.join(todo(badge, t, body) for badge, t, body in [
+        ('痛点 1', '大规模非结构化材料', '单个复杂案件包含合同、聊天记录、财务凭证、证据文件等数十种材料，动辄上千页，仅材料整理就常耗 3–5 个工作日。'),
+        ('痛点 2', '口语转化为要件事实', '当事人讲述的是日常用语，需要提炼为有法律意义的要件事实并匹配请求权基础，新人与资深律师效率差距可达 3–5 倍。'),
+        ('痛点 3', '案件信息的持续维护', '诉讼周期长达数月甚至一年以上，新证据与新争议不断涌入，每次重新进入案件都要花大量时间恢复记忆。'),
+        ('形态重构', '从聊天框改为案件工作台', '最初做成对话框，现场发现律师每次提问都要重述案情，反而增加负担；改为「先建案、再交互」，让长期项目持续跟踪、记忆、梳理与沉淀。'),
+    ])
+    c3_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>长期项目不是一次性问答，必须有承载上下文的容器</h2>
+<p class="step-desc">商事合同纠纷、公司股权争议等复杂诉讼案件，瓶颈往往不在「查法条慢」，而在海量非结构化信息处理与长周期上下文割裂——律师既是决策者，又被大量案头整理困住。</p>
+<div class="vat-diff"><h3>三大核心痛点与入口重构</h3><p>先上传案件材料建立专属空间与知识图谱，AI 带着完整上下文协作，而不是每次从零对话。</p><div class="todos">{c3_points}</div></div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看架构与落地 →</button></div></section>'''
+
+    c3_steps = ''.join(
+        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">STEP {i}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
+        for i, who, t, body, out in [
+            (1, '贴身跟班 + 访谈', '带时间轴观察，划清人机边界', '从早上九点打开电脑起跟班观察真实办案动作、旁听案件讨论会，并追问「哪些地方即使省了时间，你们也不放心」。', '真实交付物清单与信任边界'),
+            (2, '流程与思维拆解', '拆出 7 个标准办案模块', '不改变律师原有工作方式，沿接案、读材料、梳事实、找依据、定策略、写文书拆出 7 个标准模块，将专家思维框架沉淀为系统节点。', '可执行办案模块与流程规则'),
+            (3, '大模型 + 专业系统', '理解与检索各司其职', '大模型负责非结构化材料理解、摘要与要件事实提炼；专业系统负责案件知识图谱、法条结构化检索与判例精确匹配，确保可追溯。', '统一案件工作空间与知识库'),
+            (4, '现场反馈驱动', '首次上传即见价值', '用户习惯找输入框时不靠培训说教，直接引导上传第一份案件材料，当场生成案件概要与人物关系图。', '持续演进的长期项目协作系统'),
+        ]
+    )
+    c3_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>大模型负责理解，专业系统承载长期记忆与知识库</h2>
+<p class="step-desc">律师无需学习提示词工程，在案件空间内直接用专业语言下达指令，所有分析结果、策略建议与文书草稿都沉淀为可追溯的案件记录。</p>
+<div class="vat-days">{c3_steps}</div>
+<p class="case-note neutral">可泛化价值：「历史事件持续跟踪 + 专属知识库维护」的模式不仅适用于诉讼案件，也适用于任何长周期项目场景，可定制为长期项目智能梳理 Agent。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看分工与成效 →</button></div></section>'''
+
+    c3_div = table(['AI 与案件系统做', '律师做'], [
+        ['通读大规模非结构化材料，整理案件概要、证据清单与人物关系图谱', '把握核心法律判断与最终诉讼策略选择'],
+        ['把当事人日常用语提炼为要件事实，匹配法条与判例并附依据', '复核关键事实认定与对外法律文书定稿'],
+        ['在统一案件空间持续跟踪历史事件、新证据与过程记录', '面对客户与法庭沟通，承担专业决策责任'],
+    ])
+    c3_res = table(['真实案件场景', '传统方式', 'AI 辅助后'], [
+        ['14 名被告的复杂案件（请求权基础分析）', '单被告 2–3 小时，全部约 2–3 天', '1 个晚上完成'],
+        ['100 万字材料、距开庭 3 天的临期案件', '纯人工整理需数天', '1 天内完成整体梳理与开庭策略，整理效率提升约 70%'],
+        ['沉淀资产', '经验停留在个人脑中与散落文档', '7 个标准模块 + 可追溯的案件知识图谱与工作空间'],
+    ])
+    c3_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>让律师从案头执行者回到决策者</h2>
+<p class="step-desc">把信息梳理、事实提炼和长期记忆交给系统，把策略判断和专业把关留给律师。</p>
+{c3_div}
+<h3>真实案件成效</h3>
+{c3_res}
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-litigation-workflow',
+        '诉讼办案工作流与长期案件记忆',
+        '把 AI 嵌进完整办案工作流，持续维护长期案件记忆',
+        '面对上千页非结构化材料与跨越数月甚至一年以上的复杂诉讼，放弃一次性聊天框，改用「先建案、再交互」的案件工作台，实现历史事件跟踪、要件事实提炼与知识库持续沉淀。',
+        '商事诉讼团队如何用案件工作台替代聊天框，分析大规模非结构化材料、提炼要件事实并持续维护长期案件记忆，将百万字材料整理效率提升约 70%。',
+        [('diagnosis', '① 三大痛点与入口重构'), ('implementation', '② 架构与落地'), ('outcome', '③ 分工与成效')],
+        [c3_p1, c3_p2, c3_p3],
+    )
+
 
 if __name__ == '__main__':
     email(); quotation(); order(); vat(); fde()
-    print('Built 3 synthetic trade case pages, 1 accounting case page, and 2 FDE case pages')
+    print('Built 3 synthetic trade case pages, 1 accounting case page, and 3 FDE case pages')

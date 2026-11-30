@@ -92,18 +92,22 @@ class CasesTest(unittest.TestCase):
     def test_fde_pages_content_and_anonymization(self):
         p1 = (WEB / 'fde-manufacturing-training' / 'index.html').read_text()
         p2 = (WEB / 'fde-dmv-automation' / 'index.html').read_text()
+        p3 = (WEB / 'fde-litigation-workflow' / 'index.html').read_text()
         for text in ['停下来的点', '去问别人的点', '重复出现的点', '老师傅才做得对的点', '95%', '80%', 'href="../#fde"']:
             self.assertIn(text, p1)
         for text in ['车管所', '网办', 'OCR', 'RPA', '看、读、判、填、搬', '15 分钟', '3–5 分钟', '1100 件', '98%', 'href="../#fde"']:
             self.assertIn(text, p2)
+        for text in ['非结构化材料', '要件事实', '持续维护', '先建案、再交互', '70%', '14 名被告', 'href="../#fde"']:
+            self.assertIn(text, p3)
         self.assertNotIn('半年', p2, 'should not mention 半年 in case 02')
-        forbidden = ['蔡洁如', 'NovasNexus', '德国', '斯图加特', '陈景钗', '元贞', '温州', '浙江', '快递', 'Datawhale', '某地', '***']
+        forbidden = ['蔡洁如', 'NovasNexus', '德国', '斯图加特', '陈景钗', '元贞', '温州', '浙江', '快递', '程子洋', '法索', '北大法宝', '威科先行', 'Datawhale', '某地', '***']
         for word in forbidden:
             self.assertNotIn(word, p1, f'leaked {word} in case 01')
             self.assertNotIn(word, p2, f'leaked {word} in case 02')
+            self.assertNotIn(word, p3, f'leaked {word} in case 03')
 
     def test_generated_pages_current(self):
-        pages=[WEB/s/'index.html' for s in ['customer-email','quotation','order-validation','vat-reconciliation','fde-manufacturing-training','fde-dmv-automation']]
+        pages=[WEB/s/'index.html' for s in ['customer-email','quotation','order-validation','vat-reconciliation','fde-manufacturing-training','fde-dmv-automation','fde-litigation-workflow']]
         before=[p.read_bytes() for p in pages]
         subprocess.run(['python3','-B',str(ROOT/'build_cases.py')],check=True,capture_output=True)
         self.assertEqual(before,[p.read_bytes() for p in pages])
