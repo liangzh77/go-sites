@@ -96,6 +96,7 @@ class CasesTest(unittest.TestCase):
             self.assertIn(text, p1)
         for text in ['车管所', '网办', 'OCR', 'RPA', '看、读、判、填、搬', '15 分钟', '3–5 分钟', '1100 件', '98%', 'href="../#fde"']:
             self.assertIn(text, p2)
+        self.assertNotIn('半年', p2, 'should not mention 半年 in case 02')
         forbidden = ['蔡洁如', 'NovasNexus', '德国', '斯图加特', '陈景钗', '元贞', '温州', '浙江', '快递', 'Datawhale', '某地', '***']
         for word in forbidden:
             self.assertNotIn(word, p1, f'leaked {word} in case 01')
