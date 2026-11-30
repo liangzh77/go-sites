@@ -89,13 +89,25 @@ class CasesTest(unittest.TestCase):
         self.assertIn('href="../#accounting"',page)
         self.assertNotIn('/school-ai-demo/',page)
 
+    def test_fde_pages_content_and_anonymization(self):
+        p1 = (WEB / 'fde-manufacturing-training' / 'index.html').read_text()
+        p2 = (WEB / 'fde-dmv-automation' / 'index.html').read_text()
+        for text in ['停下来的点', '去问别人的点', '重复出现的点', '老师傅才做得对的点', '95%', '80%', 'href="../#fde"']:
+            self.assertIn(text, p1)
+        for text in ['车管所', '网办', 'OCR', 'RPA', '看、读、判、填、搬', '15 分钟', '3–5 分钟', '1100 件', '98%', 'href="../#fde"']:
+            self.assertIn(text, p2)
+        forbidden = ['蔡洁如', 'NovasNexus', '德国', '斯图加特', '陈景钗', '元贞', '温州', '浙江', '快递', 'Datawhale', '某地', '***']
+        for word in forbidden:
+            self.assertNotIn(word, p1, f'leaked {word} in case 01')
+            self.assertNotIn(word, p2, f'leaked {word} in case 02')
+
     def test_generated_pages_current(self):
-        pages=[WEB/s/'index.html' for s in ['customer-email','quotation','order-validation','vat-reconciliation']]
+        pages=[WEB/s/'index.html' for s in ['customer-email','quotation','order-validation','vat-reconciliation','fde-manufacturing-training','fde-dmv-automation']]
         before=[p.read_bytes() for p in pages]
         subprocess.run(['python3','-B',str(ROOT/'build_cases.py')],check=True,capture_output=True)
         self.assertEqual(before,[p.read_bytes() for p in pages])
         for p in pages:
-            if p.parent.name != 'vat-reconciliation':
+            if p.parent.name in ('customer-email', 'quotation', 'order-validation'):
                 self.assertIn('人工编写预置',p.read_text())
 
 if __name__ == '__main__': unittest.main()

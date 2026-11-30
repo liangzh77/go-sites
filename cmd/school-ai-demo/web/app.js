@@ -23,7 +23,7 @@
   // Card definitions live in this JS bundle. Only non-sensitive template
   // summaries and the selected category survive page navigation in this tab.
   const CATALOG_KEY = 'ai-demo:catalog:v1:' + BASE;
-  const isCategory = key => ['school', 'trade', 'accounting', 'production', 'tools'].includes(key);
+  const isCategory = key => ['fde', 'school', 'trade', 'accounting', 'production', 'tools'].includes(key);
   function templateSummaries(value) {
     if (!Array.isArray(value) || value.length > 100 || !value.every(t =>
       t && typeof t.slug === 'string' && /^[a-z0-9-]{1,80}$/.test(t.slug) &&
@@ -37,7 +37,7 @@
       const templates = templateSummaries(saved?.templates);
       if (templates && isCategory(saved.filter)) return { templates, filter: saved.filter };
     } catch (_) { /* Storage may be disabled or contain an older/broken value. */ }
-    return { templates: [], filter: 'school' };
+    return { templates: [], filter: 'fde' };
   }
   const cachedCatalog = readCatalog();
   const state = {
@@ -189,12 +189,40 @@
   // one more entry here: nothing in renderDemos() names a specific tool.
   // `cat` drives the filter pills, `cover` picks the decorative cover art.
   const DEMO_CATS = [
+    { key: 'fde', label: 'FDE' },
     { key: 'school', label: '学校' },
     { key: 'trade', label: '外贸' },
     { key: 'accounting', label: '会计' },
     { key: 'production', label: '制作' },
     { key: 'tools', label: '工具' },
   ];
+
+  const FDE_CASES = [
+    [
+      'fde-manufacturing-training',
+      '制造业新人培训与经验沉淀',
+      '培训',
+      '把老师傅脑子里的隐性经验，变成嵌在原有培训流程里的知识地图与高频问题自动解答系统。',
+      '跟班看一天 → 拆出高频问题<br>知识地图 + RAG → 嵌回培训流程',
+      ['跟班观察 4 个点', { text: '嵌回原流程', outline: true }],
+      '制造企业 · 知识传承',
+    ],
+    [
+      'fde-dmv-automation',
+      '车管所网办材料自动化审核',
+      '网办',
+      '面对难以二次开发的老旧业务系统，用 OCR + 大模型 + RPA 自动完成看、读、判、填、搬，代替人工审图与录单。',
+      'OCR 识图读票据 → 判核校验<br>RPA 自动填表 → 跨系统流转',
+      ['看·读·判·填·搬', { text: 'OCR + RPA', outline: true }],
+      '单件 15 分钟 → 3–5 分钟',
+    ],
+  ].map(([key, title, glyph, desc, coverText, cardTags, cardNote]) => ({
+    key, title, glyph, desc, cat: 'fde', cover: 'fde', coverText,
+    typeLabel: 'FDE 实战案例',
+    tags: () => cardTags,
+    note: () => cardNote, cta: '查看案例',
+    open: () => { window.location.href = BASE + '/' + key + '/'; },
+  }));
 
   const TRADE_CASES = [
     ['customer-email', '客户邮件与跟进', '邮件', '同一客户改了数量、包装和交期要求。接班同事如何读懂来龙去脉，准备一封不乱承诺的回复？'],
@@ -284,6 +312,7 @@
     },
   ];
 
+  DEMOS.unshift(...FDE_CASES);
   DEMOS.push(...TRADE_CASES, ...ACCOUNTING_CASES, {
     key: 'pop-sticker-studio', cat: 'production', cover: 'stickers', title: '波普贴纸工作室',
     glyph: '贴纸', typeLabel: 'Agent Skill', keepTypeEnglish: true, desc: '先画贴纸，再用代码编排动作。同一套素材可以做成滚动互动网页，也可以导出 MP4。',
@@ -342,6 +371,8 @@
       ? '<img class="shot" src="pop-sticker-studio/style-board.jpg" alt="" width="190" height="107" loading="lazy">'
       : d.cover === 'ppt'
       ? '<img class="shot" src="guizang-ppt-skill/jiangxue/poster.jpg" alt="" width="190" height="107" loading="lazy">'
+      : d.cover === 'fde'
+      ? `<div class="shot" style="padding:22px;background:#fff;border-radius:12px;font-size:14px;line-height:2">${d.coverText || ''}</div>`
       : d.cover === 'trade'
       ? '<div class="shot" style="padding:22px;background:#fff;border-radius:12px;font-size:14px;line-height:2">原始材料 → 整理校验<br>人工确认 → 再往下走</div>'
       : d.cover === 'slide'
@@ -413,7 +444,7 @@
 
   function applyFilter() {
     saveCatalog();
-    $('categoryTitle').textContent = ({ school: '学校 · 日常教学小工具', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', tools: '工具 · 常用网址' })[state.filter];
+    $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地案例', school: '学校 · 日常教学小工具', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', tools: '工具 · 常用网址' })[state.filter];
     $('demoCards').querySelectorAll('[data-demo]').forEach((card) => {
       card.hidden = state.filter !== 'all' && card.dataset.cat !== state.filter;
     });

@@ -215,6 +215,149 @@ def vat():
     path.parent.mkdir(exist_ok=True)
     path.write_text(content)
 
+
+FDE_CASES = [
+    ('fde-manufacturing-training', '制造业新人培训与经验沉淀'),
+    ('fde-dmv-automation', '车管所网办材料自动化审核'),
+]
+
+
+def fde_page(slug, title, headline, intro, meta_desc, tabs, panels):
+    nav = ''.join(
+        '<a href="../' + s + '/" ' + ('aria-current="page"' if s == slug else '') + '>' + f'{i+1:02d} ' + esc(t) + '</a>'
+        for i, (s, t) in enumerate(FDE_CASES)
+    )
+    tab_html = ''.join(
+        f'<button type="button" role="tab" id="step-{tid}" aria-controls="{tid}" aria-selected="{"true" if i == 0 else "false"}"'
+        + ('' if i == 0 else ' tabindex="-1"') + f'>{esc(label)}</button>'
+        for i, (tid, label) in enumerate(tabs)
+    )
+    first_id = tabs[0][0]
+    assets = '<link rel="icon" href="../favicon.svg?v=mark-1"><link rel="stylesheet" href="../app.css"><link rel="stylesheet" href="../cases.css"><link rel="stylesheet" href="../case-nav.css">'
+    content = f'''<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>{esc(title)} · AI Demo</title><meta name="description" content="{esc(meta_desc)}">{assets}</head>
+<body class="case-page"><header class="nav case-nav"><a class="brand" href="../#fde"><img class="brandmark" src="../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../#fde">← 全部案例</a></header>
+<main class="case-wrap"><nav class="case-siblings" aria-label="FDE 案例">{nav}</nav><header class="case-intro"><span class="case-label">FDE · {esc(title)}</span><h1>{esc(headline)}</h1><p>{esc(intro)}</p></header>
+<div class="case-workspace"><div class="case-steps" role="tablist" aria-label="案例步骤">{tab_html}</div>
+{''.join(panels)}</div>
+<p class="case-end"><a href="#{first_id}">回到第一步 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../cases.js"></script></body></html>'''
+    path = WEB / slug / 'index.html'
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(content)
+
+
+def fde():
+    # Case 01: Manufacturing training & tacit knowledge transfer (anonymized)
+    c1_points = ''.join(todo(badge, t, body) for badge, t, body in [
+        ('点 1', '停下来的点', '操作或排查中途卡住、不得不翻查资料或等待确认的环节。'),
+        ('点 2', '去问别人的点', '文档里找不到答案、必须开口请教老师傅的瞬间。'),
+        ('点 3', '重复出现的点', '不同新人反复提问、反复出错的高频问题。'),
+        ('点 4', '老师傅才做得对的点', '不能机械照搬标准参数、依赖隐性经验判断的关键处置。'),
+    ])
+    c1_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>先跟员工走完一天，再决定知识库装什么</h2>
+<p class="step-desc">零部件制造企业约七八十人规模，多条生产线、产品型号繁多。材料配比、设备参数调整与异常处置高度依赖老师傅带教，培养一名新人往往需要两三个月甚至更长，而老师傅自身生产任务繁重。</p>
+<p class="step-desc">单纯访谈很难问出真实细节——一线员工不一定愿意长时间受访，很多日常动作自己也难以口头说全。于是改用现场跟班，走完员工一天的工作，只记录四类点：</p>
+<div class="vat-diff"><h3>跟班观察的「四个点」</h3><p>这四个点不仅适用于梳理和增强培训环节，也同样适用于排查和改善企业日常工作流。</p><div class="todos">{c1_points}</div></div>
+<p class="case-note neutral">选题三判据：高频发生、容易反复出错、只有老师傅才知道。同时满足三条的内容优先结构化进入知识库，并把高频问题清单直接留作后续测试集与验收题。</p>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看四步实施 →</button></div></section>'''
+
+    c1_steps = ''.join(
+        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">STEP {i}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
+        for i, who, t, body, out in [
+            (1, '主管 + 一线现场', '进业务，把技术往后放', '先梳理生产线与新人培训流程，汇总新人常问问题、易错点与老师傅隐性经验，形成知识地图。', '知识地图与高频问题清单'),
+            (2, '工程 + 老师傅', '文档解析与隐性经验结构化', '导入已有文档做解析与 RAG 检索，再把老师傅口述的隐性经验抽象、结构化进企业知识体系。', '可检索的企业知识库'),
+            (3, '工程 + 培训平台', '嵌回原有培训流程', '不新增独立聊天工具，把能力接入企业现有平台，做成带打卡、学习进度可见与课程问答的培训流程。', '原有平台内的培训闭环'),
+            (4, '双方共同推进', '小范围测试与陪跑打磨', '前期高频问题清单直接充当测试集；先跑小范围拿基线，再与业务方共同确定验收线，上线后持续优化前端易用性与问答效果。', '可回归测试集与稳定上线'),
+        ]
+    )
+    c1_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>四步把隐性经验嵌进工作流</h2>
+<p class="step-desc">拒绝「把文档扔进去能答问题就算交付」的标准，也拒绝脱离原有工作习惯另起炉灶。项目从立项、调研到陪跑约半年（实际投入约 4 个月，其中上线陪跑近 2 个月）。</p>
+<div class="vat-days">{c1_steps}</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看分工与结果 →</button></div></section>'''
+
+    c1_div = table(['AI 负责', '老师傅负责'], [
+        ['高频重复问题的首次自动解答', '复杂参数异常、跨材料组合等需要经验的判断'],
+        ['已有文档与结构化经验的快速检索', '补充和校准尚未沉淀到知识库的新经验'],
+        ['新人课程打卡、学习进度记录与基础问答验收', '在平台查看新人学习进度，把关关键节点'],
+    ])
+    c1_res = table(['维度', '落地结果与沉淀资产'], [
+        ['验收指标', '文档解析率约 95%，问题召回片段准确率 80% 以上（小范围测试及双方约定验收线）'],
+        ['组织变化', '分散在个人脑中的经验被系统化；老师傅从重复答疑中解放；新人培训进度由口头观察变为平台可见'],
+        ['长期资产', '知识地图、由高频问题构成的可回归测试集、双方确认的验收标准文本、跑在原有平台上的培训流程'],
+    ])
+    c1_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>重新分配人在培训流程里的角色</h2>
+<p class="step-desc">不是用 AI 替代带教师傅，而是把高频重复问答交给系统，把老师傅的时间留给真正复杂的判断与进度把关。</p>
+{c1_div}
+<h3>验收结果与留下的资产</h3>
+{c1_res}
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-manufacturing-training',
+        '制造业新人培训与经验沉淀',
+        '把老师傅的隐性经验，变成新人培训流程',
+        '面对「把老师傅的经验沉淀下来」的诉求，不急着搭聊天机器人，而是先跟着员工走完一天，把需求翻译成高频问题清单，再让这张清单同时充当知识地图、测试集和验收口径。',
+        '零部件制造企业如何通过现场跟班观察四个点，将老师傅隐性经验沉淀为嵌在原有培训流程中的知识地图与高频问题自动解答系统。',
+        [('diagnosis', '① 现场调研与四个点'), ('implementation', '② 四步实施'), ('outcome', '③ 分工与结果')],
+        [c1_p1, c1_p2, c1_p3],
+    )
+
+    # Case 02: DMV online service document review automation (anonymized, no location, no courier)
+    c2_verbs = ''.join(todo(badge, t, body) for badge, t, body in [
+        ('看 / 读', '识别图片与票据', '打开群众上传的各类图片与票据，识别材料类型并提取关键字段（机器视觉 + OCR + 大模型）。'),
+        ('判', '核对合规与完整性', '按业务规则判断材料是否齐全、信息是否一致；常规件放行，异常件转人工核验。'),
+        ('填', '自动填写业务表单', '将核验通过的结构化字段自动填入既有业务系统表单，消除手工敲录（RPA）。'),
+        ('搬', '跨系统流转数据', '在多个互不打通的老旧业务系统之间自动搬运数据，串联完整办件链路（RPA）。'),
+    ])
+    c2_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>老旧系统改不动，先把人工动作拆成五个动词</h2>
+<p class="step-desc">车管所网办业务中，群众在线上提交身份证、营业执照、合同、发票等图片材料，拍摄质量参差不齐。原有业务系统老旧、文档缺失，在原系统上继续二次开发的可行性很低。</p>
+<p class="step-desc">前台虽已数字化，后台仍靠工作人员一张张点开图片、肉眼判断、手工填表并录入不同系统。单件全流程审核约 15 分钟，日均办件约七八百件，慢、累、量上不去。拆解人工动作后，技术路径自然浮现：</p>
+<div class="vat-diff"><h3>用自动化代替人工完成「看、读、判、填、搬」</h3><p>不推翻原有老旧系统，通过 OCR、大模型与 RPA 组合，接管重复的审图、填表与跨系统数据流转。</p><div class="todos">{c2_verbs}</div></div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看四步落地 →</button></div></section>'''
+
+    c2_steps = ''.join(
+        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">STEP {i}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
+        for i, who, t, body, out in [
+            (1, '长期驻场观察', '看清真实卡点，不先选模型', '从既有系统运维切入现场，持续观察网办业务每天重复发生的环节，定位限制办件产能的审图与录单瓶颈。', '拆解到动作层的问题清单'),
+            (2, '真实异常样本', '用半年打磨 9 类材料识别', '围绕合同、发票、营业执照、身份证复印件等约 9 类图像材料，不断回收现场异常样本、补正负样本并调参，识别率从 70% 多提升至 98% 左右。', '9 类材料样本库与高准识别能力'),
+            (3, 'OCR + 大模型 + RPA', '串联老旧系统，嵌回原流程', '不做孤立的识图 Demo，用 RPA 把识别、审核、填单与跨系统流转串成一条链，工作人员无需改变原有习惯。', '端到端自动化办件链路'),
+            (4, '规则灰区对齐', '数据呈现给业务，由业务拍板', '自动审核暴露出过去人工尺度的松紧差异时，客观列出不同尺度下的异常量与办件量，交由业务负责人决定平衡点。', '效率、合规与办件量的平衡方案'),
+        ]
+    )
+    c2_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>不推翻老旧系统，四步跑通自动化办件</h2>
+<p class="step-desc">面对「以前也是这么干的」顾虑，先用小范围真实效果建立信任，再逐步把 9 类材料识别与跨系统流转接入正式流程。</p>
+<div class="vat-days">{c2_steps}</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看分工与成效 →</button></div></section>'''
+
+    c2_div = table(['自动化链路做', '工作人员做'], [
+        ['机器视觉 + OCR 识别 9 类图片材料类型并读取关键字段', '仅在材料异常或规则边界模糊时人工介入核验'],
+        ['大模型辅助提取格式多样的合同等复杂文本信息', '查看审核结果与运行报表，不再逐张肉眼审图'],
+        ['RPA 自动填写表单并在多个既有业务系统间流转数据', '把握业务合规尺度与管理规则的最终决策'],
+    ])
+    c2_res = table(['指标', '上线前', '上线后'], [
+        ['单件全流程审核耗时', '约 15 分钟', '3–5 分钟'],
+        ['日均办件量', '约 700–800 件', '1100 件左右'],
+        ['9 类材料识别率', '初期 70% 多', '约 98%（约半年迭代）'],
+    ])
+    c2_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>正常件自动走完，异常件人工复核</h2>
+<p class="step-desc">大部分常规业务由 OCR + 大模型 + RPA 自动流转，工作人员从重复看图录单转为看结果、看报表与处理异常。</p>
+{c2_div}
+<h3>量化成效</h3>
+{c2_res}
+<p class="case-note neutral">自动化并没有凭空创造业务需求，而是把原本卡在人工审核环节的办件产能释放了出来。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-dmv-automation',
+        '车管所网办材料自动化审核',
+        '从人工审材料到自动化办件',
+        '网办前台已经数字化，后台却仍靠人工逐张审图、填表并在多个老旧系统间搬运数据。不推翻既有系统，用 OCR、大模型与 RPA 自动实现看、读、判、填、搬。',
+        '车管所网办业务在不改造老旧系统的前提下，通过 OCR、大模型与 RPA 自动完成看、读、判、填、搬，将单件审核从 15 分钟压缩至 3–5 分钟。',
+        [('diagnosis', '① 痛点与五个动词'), ('implementation', '② 四步落地'), ('outcome', '③ 分工与成效')],
+        [c2_p1, c2_p2, c2_p3],
+    )
+
+
 if __name__ == '__main__':
-    email(); quotation(); order(); vat()
-    print('Built 3 synthetic trade case pages and 1 accounting case page')
+    email(); quotation(); order(); vat(); fde()
+    print('Built 3 synthetic trade case pages, 1 accounting case page, and 2 FDE case pages')
