@@ -460,6 +460,53 @@
     applyFilter();
   }
 
+  const FDE_EXP_CATS = ['全部', '与客户沟通', '深入业务流程', '思考与边界', '确定产品形态', '拓展业务'];
+  const FDE_EXPERIENCES = [
+    { cat: '与客户沟通', title: '接到「我们想用 AI 赋能」时的标准四问', body: '不先谈技术，先反问四个问题：你们现在的业务到底怎么跑（流程）？哪个环节最慢（瓶颈）？谁每天最累（负荷）？哪里最容易出错（质量风险）？问完再谈方案。' },
+    { cat: '与客户沟通', title: '对上对下同时访谈，不只找老板', body: '老板决定战略目标，但真正使用系统、知道「每天到底卡在哪里」的是一线员工。从老板到部门负责人再到各小组负责人逐层访谈，两边拼起来系统才可能落地。' },
+    { cat: '与客户沟通', title: '反替代话术，先消除一线抵触', body: '企业听到 AI 第一反应常是「是不是要裁人」。进场就把定位讲透：「这套系统是来帮忙的，不是来换人的。」' },
+    { cat: '与客户沟通', title: '遇到规则灰区，只呈现数据不做裁决', body: '系统上线暴露出过去人工尺度的松紧差异时，客观列出不同尺度下的异常量与业务量变化，让业务负责人拍板，既保住项目也明确责任边界。' },
+    { cat: '深入业务流程', title: '跟班走完一天，只记四个点', body: '单纯访谈很难问出真实细节。跟着员工走一遍一天的工作，重点记录：停下来的点、去问别人的点、重复出现的点、老师傅才做得对的点——培训与工作流改善都适用。' },
+    { cat: '深入业务流程', title: '画业务链路五问', body: '沿完整业务链路逐段追问五个问题：这一步是谁在做？输入是什么？输出是什么？需要什么判断？哪些必须由人完成、哪些可以交给机器？' },
+    { cat: '深入业务流程', title: '把人工动作拆成动词，技术选型自然浮现', body: '不要先问「要不要上大模型」，先把一线每天重复的工作拆到动词层（如看、读、判、填、搬），再逐个匹配 OCR、规则、大模型或 RPA。' },
+    { cat: '思考与边界', title: '分工红线一句话', body: '并不是所有环节都适合自动化，目标是 AI 和人重新分工：高频、重复、有明确规则 → AI / 系统自动化；依赖信任、关系与微妙商务判断 → 人，并用「一句话说错的损失」来算这笔账。' },
+    { cat: '思考与边界', title: '一句话划清人机信任边界', body: '深度访谈业务骨干时直接问：「哪些地方即使省了时间，你们也不放心？」凡是不放心的环节，一律留给人做终审或拍板。' },
+    { cat: '思考与边界', title: '数据合规与权限前置排查', body: '涉及跨境或敏感数据时，第一周就核查数据能不能出境、留在哪里、账号权限如何申请与服务器怎么部署，不要等系统做完才发现拿不到数据。' },
+    { cat: '确定产品形态', title: '长期项目不要默认做成聊天框', body: '先判断业务是「一次性问答」还是「长期项目」。后者必须提供一个承载上下文的容器（如案件/项目工作台），先建档再交互，持续跟踪历史事件并维护专属知识库。' },
+    { cat: '确定产品形态', title: '嵌回原有流程，不另起一套新入口', body: '只给员工一个独立新工具往往用不起来。尽量复用企业已有平台和既有系统；老旧系统改不动时，用 OCR + RPA 在外围串联，不强迫一线改变原有习惯。' },
+    { cat: '确定产品形态', title: '首次使用即见价值，用结果代替说教', body: '用户进系统还在找输入框时，不必先做长篇培训，直接引导上传第一份真实业务材料，当场输出概要、图谱或初稿，亲眼见到价值比任何解释都有效。' },
+    { cat: '拓展业务', title: '找「利他」切口，拉高甲方接受度', body: '不要只盯着甲方内部提效，找一个能让对方生态伙伴也受益的功能（如帮合作达人生成拍摄脚本），项目推进阻力会明显下降。' },
+    { cat: '拓展业务', title: '调研清单直通测试集与验收口径', body: '前期调研产出的高频问题清单直接留作测试集和验收题；先跑小范围拿到真实基线，再和客户共同定下验收线，让一期稳妥落地并自然引出二期需求。' },
+  ];
+  let fdeExpFilter = '全部';
+
+  function renderFdeExp() {
+    const tabs = $('fdeExpTabs');
+    const list = $('fdeExpList');
+    if (!tabs || !list) return;
+    tabs.innerHTML = FDE_EXP_CATS.map((cat) => {
+      const on = cat === fdeExpFilter;
+      return `<button type="button" class="${on ? 'on' : ''}" data-exp-cat="${escapeHTML(cat)}" aria-pressed="${on}">${escapeHTML(cat)}</button>`;
+    }).join('');
+    tabs.querySelectorAll('button[data-exp-cat]').forEach((b) => {
+      b.addEventListener('click', () => { fdeExpFilter = b.dataset.expCat; renderFdeExp(); });
+    });
+    const rows = fdeExpFilter === '全部'
+      ? FDE_EXPERIENCES
+      : FDE_EXPERIENCES.filter((x) => x.cat === fdeExpFilter);
+    list.innerHTML = rows.map((item, idx) => `
+      <li class="fde-exp-item">
+        <span class="fde-exp-no">${String(idx + 1).padStart(2, '0')}</span>
+        <div class="fde-exp-main">
+          <div class="fde-exp-head">
+            <h4>${escapeHTML(item.title)}</h4>
+            <span class="tg o">${escapeHTML(item.cat)}</span>
+          </div>
+          <p>${escapeHTML(item.body)}</p>
+        </div>
+      </li>`).join('');
+  }
+
   function applyFilter() {
     saveCatalog();
     $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地案例', school: '学校 · 日常教学小工具', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', tools: '工具 · 常用网址' })[state.filter];
@@ -469,6 +516,11 @@
     // The "next up" slot is a placeholder, not a demo: it is never counted and
     // only shows while everything is on screen.
     $('demoSoon').hidden = state.filter !== 'all';
+    const exp = $('fdeExp');
+    if (exp) {
+      exp.hidden = state.filter !== 'fde';
+      if (!exp.hidden && !$('fdeExpList').children.length) renderFdeExp();
+    }
     $('demoFilters').querySelectorAll('button[data-cat]').forEach((b) => {
       const on = b.dataset.cat === state.filter;
       b.classList.toggle('on', on);
