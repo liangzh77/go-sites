@@ -225,6 +225,15 @@
       ['先建案再交互', { text: '长期项目记忆', outline: true }],
       '百万字材料 1 天梳理 · 效率 +70%',
     ],
+    [
+      'fde-influencer-pipeline',
+      '跨境电商达人营销链路管理',
+      '达人',
+      '面对「怎么用 AI 赋能」的模糊需求，用调研四问与链路五问重新划分人机边界，把「大海捞针」变成可追踪的链路管理。',
+      '调研四问 → 拆解链路<br>找配写催统 → 谈留给人',
+      ['调研四问 · 链路五问', { text: '人机分工红线', outline: true }],
+      '履约周期 1 个月 → 18 天',
+    ],
   ].map(([key, title, glyph, desc, coverText, cardTags, cardNote]) => ({
     key, title, glyph, desc, cat: 'fde', cover: 'fde', coverText,
     typeLabel: 'FDE 实战案例',
