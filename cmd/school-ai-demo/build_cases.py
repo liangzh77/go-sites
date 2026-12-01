@@ -521,7 +521,64 @@ def fde():
         [c5_p1, c5_p2, c5_p3],
     )
 
+    # Case 06 (from Case 07): Fund company R&D team Spec Coding transformation (anonymized)
+    c6_points = ''.join(todo(badge, t, body) for badge, t, body in [
+        ('痛点 1', '个人提效 ≠ 组织提效', '团队并非没用 AI，而是各用各的编程工具，个人习惯越熟、统一工具阻力越大；管理层要的是整个研发团队的组织能力。'),
+        ('痛点 2', '介质改变导致分工边界失效', '工作介质从单一在线 PRD 转向十几份 Markdown / TXT 文档后，谁写哪份、同时修改如何避免冲突、前后端与测试边界全部要重划。'),
+        ('痛点 3', '四层角色诉求完全不同', '老板关注组织转型与投入产出，研发关注工具是否真提效，产品关注研发流程怎么变，HR 关注每期培训的实际收获。'),
+        ('切入判断', '先翻译目标，再谈方案', '不把旧方法定义为「错误」，先明确客户要的是个人提效、团队提效还是研发流程重构——三类目标的解法完全不同。'),
+    ])
+    c6_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>从「各自用 AI」到「团队共用一套研发协作方式」</h2>
+<p class="step-desc">某基金公司投研类研发团队的需求零碎且极快，业务与产品每天都会提出多个需求。团队对 AI 的真实期待不是压缩长周期，而是提升日颗粒度吞吐量——把研发每天完成的功能点从 3 个提升到 10 个。</p>
+<div class="vat-diff"><h3>组织症结与角色拆解</h3><p>预算已批、工具已定但「具体怎么落地」没有答案时，先拆清角色诉求与协作断层，而不是直接讲工具用法。</p><div class="todos">{c6_points}</div></div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看 Spec 共创与三个关键坑 →</button></div></section>'''
+
+    c6_steps = ''.join(
+        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">{esc(num)}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
+        for num, who, t, body, out in [
+            ('共创', '5.5 天 × 三期推进', '从 0 到 1 共创团队 Spec 规范', '按完整业务故事线推进（为什么转型 → 工具如何进入流程 → 角色怎么变 → 如何沉淀方法）。第一期摸清现场，第二期按反馈调优，后续将产品与业务角色一起纳入协作。', '团队共用的 Spec 文档与协作规则'),
+            ('避坑 1', '现场灵活度', '调研失真，现场必须灵活降级或升级', '企业前期描述的能力水平常不等于现场真实水平：以为团队很深却发现基础未通，当场降级从基础讲起；若现场很熟练，则拿出压箱底的高阶内容现场升级。', '用真实操作与快速原型校准交付节奏'),
+            ('避坑 2', '小步共创', '没有标准答案时，暴露不确定性快速迭代', '面对尚无行业统一标准的新做法，不假装手握 100 分答案；把不确定性坦诚暴露出来，先做一部分跟用户确认，按反馈快速迭代、灵活决策。', '分块抛出、逐块确认的共创交付法'),
+            ('避坑 3', '投入节奏', '警惕一上来大投入，坚持「由轻到重」', '避开盲目采购一体机、做模型微调、推翻全部旧工作流的误区。能用轻量工具和小改动先带来业务价值就很好，验证后再考虑重投入。', '先验证价值、再逐步加码的渐进路径'),
+        ]
+    )
+    c6_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>三层同步改造与现场踩过的三个关键坑</h2>
+<p class="step-desc">同时推进「统一工具 + 统一方法 + 调整角色协作」，并在真实落地中验证了 FDE 最重要的三项现场能力。</p>
+<div class="vat-days">{c6_steps}</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看沉淀资产与复用话术 →</button></div></section>'''
+
+    c6_assets = table(['沉淀资产', '落地内容'], [
+        ['团队 Spec 文档体系', '从 0 到 1 共创的多文档拆分规范与角色分工规则'],
+        ['研发协作方式', '明确产品、前后端、测试与运维在 AI 研发中的文档归属与协作节奏'],
+        ['5.5 天转型故事线', '从认知对齐到流程落地的完整线下推进路径，可按期次复盘迭代'],
+        ['企业自我复用能力', '方法和模板留在团队内部运转，不再依赖外部专家现场演示'],
+    ])
+    c6_playbook = table(['方法 / 话术', '具体用法'], [
+        ['先翻译目标', '把「要做 AI 转型」追问到底：是个人提效、团队提效，还是研发流程重构？三者方案完全不同。'],
+        ['分角色当「翻译官」', '对老板讲组织效率与投入产出，对研发讲工具好用度，对产品讲流程变化，对 HR 讲阶段收获。'],
+        ['不信问卷，信原型', '用真实操作与快速原型摸底；七八十分先跑起来，比讨论到 100 分再开始更有价值。'],
+        ['小步抛出共创', '没有标准答案时，把不确定性摆在台面上，分块交付、逐块确认、不对就改。'],
+        ['由轻到重反大投入', '能用轻量方案和少量改动带来业务价值就先跑通，除非有明确合规硬要求，不轻易上重资产。'],
+    ])
+    c6_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>沉淀资产与可复用方法</h2>
+<p class="step-desc">验证标准不只是单次演示效果，而是组织行为真正改变——工具统一、协作统一、方法能内部复用。</p>
+{c6_assets}
+<h3>可复用的方法与话术</h3>
+{c6_playbook}
+<p class="case-note neutral">口径说明：本案基金公司未开放可对外披露的 ROI 数据；同套 Spec Coding 方法与模板在另一家制造业客户三个小组的短期内部统计中，写代码时间节省约 1/3、写文档时间节省一半多、测试时间基本持平（属短期真实反馈，不作长期完整 ROI 结论）。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-spec-coding',
+        '基金公司研发团队 Spec Coding 协作转型',
+        '把 Spec Coding 带进基金公司研发团队',
+        '企业里「人人都会用 AI」不等于「团队能用 AI」。通过 5.5 天三期共创，把散落的个人 AI 编程工具改造为团队共用的 Spec 协作方式，并沉淀调研升降级、暴露不确定性、由轻到重三条实战经验。',
+        '基金公司研发团队如何从个人零散使用 AI 升级为团队 Spec Coding 协作，以及调研失真升降级、无标准答案小步共创、由轻到重反大投入三条实战经验。',
+        [('diagnosis', '① 组织痛点与四层诉求'), ('implementation', '② Spec 共创与三个坑'), ('outcome', '③ 沉淀资产与复用方法')],
+        [c6_p1, c6_p2, c6_p3],
+    )
+
 
 if __name__ == '__main__':
     email(); quotation(); order(); vat(); fde()
-    print('Built 3 synthetic trade case pages, 1 accounting case page, and 5 FDE case pages')
+    print('Built 3 synthetic trade case pages, 1 accounting case page, and 6 FDE case pages')
