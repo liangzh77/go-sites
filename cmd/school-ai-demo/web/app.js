@@ -538,6 +538,8 @@
     // The "next up" slot is a placeholder, not a demo: it is never counted and
     // only shows while everything is on screen.
     $('demoSoon').hidden = state.filter !== 'all';
+    const engage = $('fdeEngage');
+    if (engage) engage.hidden = state.filter !== 'fde';
     const exp = $('fdeExp');
     if (exp) {
       exp.hidden = state.filter !== 'fde';
