@@ -16,7 +16,17 @@
      studio is open, exactly like the design. -->
 <header class="nav case-nav">
   <a class="brand" href="./" data-home-link><img class="brandmark" src="logo.svg" width="26" height="26" alt="">AI Demo</a>
-  <a class="btn btn-o" id="homeSiteLink" href="https://liangz77.cn/" target="_blank" rel="noopener">liangz77.cn <span class="ar">↗</span></a>
+  <div class="nav-right" id="homeNavRight">
+    <div class="search-box" id="searchBox">
+      <button class="search-btn" id="searchToggle" type="button" aria-label="搜索案例与经验" aria-expanded="false">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"></circle><line x1="20" y1="20" x2="16.4" y2="16.4"></line></svg>
+      </button>
+      <input class="search-input" id="searchInput" type="search" placeholder="搜案例、经验…" autocomplete="off" aria-label="搜索案例与经验">
+      <span class="search-mirror" id="searchMirror" aria-hidden="true"></span>
+      <button class="search-clear" id="searchClear" type="button" aria-label="清空搜索" hidden>×</button>
+    </div>
+    <a class="btn btn-o" id="homeSiteLink" href="https://liangz77.cn/" target="_blank" rel="noopener">liangz77.cn <span class="ar">↗</span></a>
+  </div>
   <button class="case-return" id="backBtn" type="button" hidden>← 全部案例</button>
 </header>
 
@@ -50,6 +60,7 @@
           </div>
         </article>
       </div>
+      <p class="search-empty" id="searchEmpty" hidden></p>
       <section class="fde-engage" id="fdeEngage" hidden>
         <div class="fde-exp-h">
           <div>

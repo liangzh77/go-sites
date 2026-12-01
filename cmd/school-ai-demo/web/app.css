@@ -509,3 +509,26 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offs
   .fde-exp{margin-top:32px;padding-top:24px}
   .fde-exp-item{padding:14px 16px;gap:12px}
 }
+
+/* Header expandable search pill */
+.nav-right{display:flex;align-items:center;gap:8px;min-width:0}
+.search-box{position:relative;display:inline-flex;align-items:center;height:34px;min-width:34px;border-radius:999px;border:1px solid var(--line);background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.03);padding:0;transition:border-color .18s,box-shadow .18s,padding .18s}
+.search-box:hover{border-color:#cfccc5}
+.search-box.open{border-color:#1c1c1c;box-shadow:0 0 0 3px rgba(28,28,28,.07);padding-right:6px}
+.search-btn{width:32px;height:32px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;color:#444;flex:none}
+.search-btn:hover{color:var(--ink)}
+.search-input{width:0;padding:0;border:0;outline:0;background:transparent;font:inherit;font-size:13.5px;color:var(--ink);opacity:0;pointer-events:none;transition:width .18s ease,opacity .15s ease}
+.search-input::-webkit-search-cancel-button{-webkit-appearance:none}
+.search-box.open .search-input{opacity:1;pointer-events:auto;padding-right:4px}
+.search-mirror{position:fixed;left:-9999px;top:-9999px;visibility:hidden;white-space:pre;font-family:inherit;font-size:13.5px}
+.search-clear{width:20px;height:20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1;color:var(--muted);flex:none}
+.search-clear:hover{background:var(--soft);color:var(--ink)}
+.search-empty{margin-top:24px;padding:28px 20px;text-align:center;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:14px;font-size:14px}
+
+/* Distinct pastel tag colors for FDE experience categories */
+.exp-tg{border:1px solid transparent;font-weight:600}
+.exp-tg[data-exp-tag="与客户沟通"]{background:#fff4ed;color:#b54708;border-color:#fed7aa}
+.exp-tg[data-exp-tag="深入业务流程"]{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.exp-tg[data-exp-tag="思考与边界"]{background:#f5f3ff;color:#5b21b6;border-color:#ddd6fe}
+.exp-tg[data-exp-tag="确定产品形态"]{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.exp-tg[data-exp-tag="拓展业务"]{background:#fdf2f8;color:#be185d;border-color:#fbcfe8}

@@ -512,28 +512,47 @@
     { cat: '拓展业务', title: '调研清单直通测试集与验收口径', body: '前期调研产出的高频问题清单直接留作测试集和验收题；先跑小范围拿到真实基线，再和客户共同定下验收线，让一期稳妥落地并自然引出二期需求。' },
   ];
   let fdeExpFilter = '全部';
+  let searchQuery = '';
 
-  function renderFdeExp() {
+  function searchTerms() {
+    return searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  }
+  function matchesTerms(haystack, terms) {
+    const h = haystack.toLowerCase();
+    return terms.every((t) => h.includes(t));
+  }
+  function demoSearchText(d, tpls) {
+    const tags = (d.tags ? d.tags(tpls) : []).map((t) => typeof t === 'string' ? t : t.text).join(' ');
+    const note = d.note ? d.note(tpls) : '';
+    const catLabel = (DEMO_CATS.find((c) => c.key === d.cat) || {}).label || '';
+    return [d.title, d.desc, d.glyph, d.typeLabel, d.kind, d.price, tags, note, catLabel].filter(Boolean).join(' ');
+  }
+
+  function renderFdeExp(overrideRows) {
     const tabs = $('fdeExpTabs');
     const list = $('fdeExpList');
     if (!tabs || !list) return;
-    tabs.innerHTML = FDE_EXP_CATS.map((cat) => {
-      const on = cat === fdeExpFilter;
-      return `<button type="button" class="${on ? 'on' : ''}" data-exp-cat="${escapeHTML(cat)}" aria-pressed="${on}">${escapeHTML(cat)}</button>`;
-    }).join('');
-    tabs.querySelectorAll('button[data-exp-cat]').forEach((b) => {
-      b.addEventListener('click', () => { fdeExpFilter = b.dataset.expCat; renderFdeExp(); });
-    });
-    const rows = fdeExpFilter === '全部'
-      ? FDE_EXPERIENCES
-      : FDE_EXPERIENCES.filter((x) => x.cat === fdeExpFilter);
+    const searching = Array.isArray(overrideRows);
+    tabs.hidden = searching;
+    if (!searching) {
+      tabs.innerHTML = FDE_EXP_CATS.map((cat) => {
+        const on = cat === fdeExpFilter;
+        return `<button type="button" class="${on ? 'on' : ''}" data-exp-cat="${escapeHTML(cat)}" aria-pressed="${on}">${escapeHTML(cat)}</button>`;
+      }).join('');
+      tabs.querySelectorAll('button[data-exp-cat]').forEach((b) => {
+        b.addEventListener('click', () => { fdeExpFilter = b.dataset.expCat; renderFdeExp(); });
+      });
+    }
+    const rows = searching
+      ? overrideRows
+      : (fdeExpFilter === '全部' ? FDE_EXPERIENCES : FDE_EXPERIENCES.filter((x) => x.cat === fdeExpFilter));
     list.innerHTML = rows.map((item, idx) => `
       <li class="fde-exp-item">
         <span class="fde-exp-no">${String(idx + 1).padStart(2, '0')}</span>
         <div class="fde-exp-main">
           <div class="fde-exp-head">
             <h4>${escapeHTML(item.title)}</h4>
-            <span class="tg o">${escapeHTML(item.cat)}</span>
+            <span class="tg exp-tg" data-exp-tag="${escapeHTML(item.cat)}">${escapeHTML(item.cat)}</span>
           </div>
           <p>${escapeHTML(item.body)}</p>
         </div>
@@ -542,6 +561,38 @@
 
   function applyFilter() {
     saveCatalog();
+    const terms = searchTerms();
+    const engage = $('fdeEngage');
+    const exp = $('fdeExp');
+    const emptyEl = $('searchEmpty');
+    if (terms.length) {
+      const tpls = state.templates || [];
+      let caseHits = 0;
+      $('demoCards').querySelectorAll('[data-demo]').forEach((card) => {
+        const d = DEMOS.find((x) => x.key === card.dataset.demo);
+        const ok = !!d && matchesTerms(demoSearchText(d, tpls), terms);
+        card.hidden = !ok;
+        if (ok) caseHits++;
+      });
+      $('demoSoon').hidden = true;
+      if (engage) engage.hidden = true;
+      const expHits = FDE_EXPERIENCES.filter((x) => matchesTerms(x.cat + ' ' + x.title + ' ' + x.body, terms));
+      if (exp) {
+        exp.hidden = expHits.length === 0;
+        if (!exp.hidden) renderFdeExp(expHits);
+      }
+      $('categoryTitle').textContent = `搜索「${searchQuery.trim()}」· ${caseHits} 个案例，${expHits.length} 条经验`;
+      if (emptyEl) {
+        emptyEl.hidden = caseHits > 0 || expHits.length > 0;
+        if (!emptyEl.hidden) emptyEl.textContent = `没有找到与「${searchQuery.trim()}」相关的案例或经验。`;
+      }
+      $('demoFilters').querySelectorAll('button[data-cat]').forEach((b) => {
+        b.classList.remove('on');
+        b.setAttribute('aria-pressed', 'false');
+      });
+      return;
+    }
+    if (emptyEl) emptyEl.hidden = true;
     $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地案例', school: '学校 · 日常教学小工具', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', tools: '工具 · 常用网址' })[state.filter];
     $('demoCards').querySelectorAll('[data-demo]').forEach((card) => {
       card.hidden = state.filter !== 'all' && card.dataset.cat !== state.filter;
@@ -549,17 +600,80 @@
     // The "next up" slot is a placeholder, not a demo: it is never counted and
     // only shows while everything is on screen.
     $('demoSoon').hidden = state.filter !== 'all';
-    const engage = $('fdeEngage');
     if (engage) engage.hidden = state.filter !== 'fde';
-    const exp = $('fdeExp');
     if (exp) {
       exp.hidden = state.filter !== 'fde';
-      if (!exp.hidden && !$('fdeExpList').children.length) renderFdeExp();
+      if (!exp.hidden) renderFdeExp();
     }
     $('demoFilters').querySelectorAll('button[data-cat]').forEach((b) => {
       const on = b.dataset.cat === state.filter;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function initSearch() {
+    const box = $('searchBox');
+    const toggle = $('searchToggle');
+    const input = $('searchInput');
+    const mirror = $('searchMirror');
+    const clear = $('searchClear');
+    if (!box || !toggle || !input || !mirror || !clear) return;
+
+    function resizeInput() {
+      if (!box.classList.contains('open')) { input.style.width = ''; return; }
+      mirror.textContent = input.value || input.placeholder;
+      const maxW = Math.min(340, Math.max(120, Math.floor(window.innerWidth * 0.46)));
+      const w = Math.max(112, Math.min(maxW, Math.ceil(mirror.offsetWidth) + 14));
+      input.style.width = w + 'px';
+    }
+    function openBox() {
+      box.classList.add('open');
+      toggle.setAttribute('aria-expanded', 'true');
+      resizeInput();
+      input.focus();
+    }
+    function closeBox() {
+      box.classList.remove('open');
+      toggle.setAttribute('aria-expanded', 'false');
+      input.style.width = '';
+    }
+    function setQuery(val) {
+      searchQuery = val;
+      clear.hidden = !val;
+      resizeInput();
+      applyFilter();
+    }
+
+    toggle.addEventListener('click', () => {
+      if (box.classList.contains('open') && !input.value.trim()) closeBox();
+      else openBox();
+    });
+    input.addEventListener('input', () => setQuery(input.value));
+    clear.addEventListener('click', () => {
+      input.value = '';
+      setQuery('');
+      closeBox();
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        input.value = '';
+        setQuery('');
+        input.blur();
+        closeBox();
+      }
+    });
+    input.addEventListener('blur', () => {
+      if (!input.value.trim()) closeBox();
+    });
+    window.addEventListener('resize', resizeInput);
+    $('demoFilters')?.addEventListener('click', (e) => {
+      if (e.target.closest('button[data-cat]') && searchQuery) {
+        input.value = '';
+        searchQuery = '';
+        clear.hidden = true;
+        closeBox();
+      }
     });
   }
 
@@ -756,6 +870,8 @@
     document.body.classList.toggle('is-home', home);
     $('backBtn').hidden = home;
     $('homeSiteLink').hidden = !home;
+    const navRight = $('homeNavRight');
+    if (navRight) navRight.hidden = !home;
   }
 
   // A template is openable from the URL, so a teacher can bookmark one form
@@ -1370,6 +1486,7 @@
   // half-filled form they have to clear first.
   // Synchronous first render: static cases don't wait for any backend response.
   renderDemos();
+  initSearch();
   const initialSlug = slugFromHash();
   if (initialSlug === 'fill') openFill();
   else if (initialSlug && initialSlug !== 'demos' && !isCategory(initialSlug)) openStudio(initialSlug);
