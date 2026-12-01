@@ -221,6 +221,7 @@ FDE_CASES = [
     ('fde-dmv-automation', '车管所网办材料自动化审核'),
     ('fde-litigation-workflow', '诉讼办案工作流与长期案件记忆'),
     ('fde-influencer-pipeline', '跨境电商达人营销链路管理'),
+    ('fde-logistics-loading', '跨境物流智能装车与指导图'),
 ]
 
 
@@ -470,7 +471,61 @@ def fde():
         [c4_p1, c4_p2, c4_p3],
     )
 
+    # Case 05 (from Case 06): Cross-border logistics loading & visual guide (anonymized)
+    c5_points = ''.join(todo(badge, t, body) for badge, t, body in [
+        ('归因 1', '空间数据不准', '车辆多只有外部尺寸，实际可用内部空间受壁厚、保温层影响，往往比理论数据少 5%–8%。'),
+        ('归因 2', '复杂组合算不出', '缺乏标准三维规划，不同人装出不同结果，整体利用率常只有 60%–65%；多车型、多规格组合超出人工经验。'),
+        ('归因 3', '算得出 ≠ 现场能执行', '传统工具只生成复杂三维视图，现场工人看不懂也无法钻进车厢反复挪货，最终还是退回人工经验。'),
+        ('目标重设', '效率、安全与便利平衡', '把可执行性当第一约束：从哪开始放？顺序合理吗？要不要钻进车厢？符合安全要求吗？'),
+    ])
+    c5_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>先算清经济账，再把「现场可执行性」当第一约束</h2>
+<p class="step-desc">跨境公路物流按「方」计费，本质是一场关于车厢容积的生意：一辆约 110 方的货车，老师傅人工装载通常需 5 小时、装到 95–98 方；98 方是保本线，每超保本线 1 立方米即可额外增收 100 美元运费。装载率不是技术指标，而是利润开关。</p>
+<div class="vat-diff"><h3>三层归因与核心矛盾</h3><p>听到「装不满」「效率低」，先拆数据、规划与执行三层原因，再定优化目标。</p><div class="todos">{c5_points}</div></div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看架构与形态降维 →</button></div></section>'''
+
+    c5_steps = ''.join(
+        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">{esc(num)}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
+        for num, who, t, body, out in [
+            ('分工', '大模型 + 专业算法', '大模型调度，算法负责计算', '三维装箱涉及复杂空间计算，大模型难以直接胜任。大模型负责理解业务需求、调用工具与解释结果；Python 算法（3D 高度图追踪、贪心放置、多策略排序、遗传算法）负责精确求解。', '可复用的装箱算法工具集'),
+            ('降维', '输出形态重构', '放弃三维界面，压成一张指导图', '装车现场工人不适合频繁操作手机或电脑。将复杂算法结果转化为可打印的一张装车指导图：货物编号、摆放方向、截面示意、装载顺序一目了然。', '现场可直接照做的装车指导图'),
+            ('创新', '现场作业方法', '「截面法」站车门口作业', '按车厢截面从里向外规划装载顺序，工人只需站在车门位置按图依次摆放，无需踩踏货物钻进车厢内部搬运。', '可写进作业标准的截面法规则'),
+            ('采集', '低成本硬件', '用约 8500 元解决真实尺寸采集', '专业三维扫描设备成本高、企业难以接受，改用 iPad Pro LiDAR + 激光测距获取车厢真实内净尺寸，兼顾精度与投入。', '低成本车厢内净尺寸采集方案'),
+        ]
+    )
+    c5_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>大模型调度专业算法，再把结果降维到一张纸</h2>
+<p class="step-desc">交付技术只是起点，判断方案好坏的标准不是界面多炫酷，而是「现场工人能不能照着做」。</p>
+<div class="vat-days">{c5_steps}</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看验证结果与三方收益 →</button></div></section>'''
+
+    c5_res = table(['指标', '传统人工方式', '原型验证表现'], [
+        ['单车装载量（保本线 98 方）', '约 95–98 方（高度依赖老师傅经验）', '实测稳定约 99 方（内净约 108 方车辆 + 11 种规格模拟装载）'],
+        ['单车装车耗时', '约 5 小时', '预计可压缩至约 2 小时，同工时可装车次接近翻倍'],
+        ['尺寸采集硬件成本', '依赖外部尺寸估算或昂贵扫描设备', '约 8500 元（iPad Pro LiDAR + 激光测距）'],
+    ])
+    c5_win = table(['参与方', '增量收益'], [
+        ['装车工人', '按车次计收入，装车时间压缩后同等工时可装更多车次，收入提升'],
+        ['物流公司', '单车装车更快、车辆周转效率显著提高'],
+        ['货主', '每车稳定越过 98 方保本线，每超 1 方多增收 100 美元运费'],
+    ])
+    c5_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>原型验证结果与三方增量共赢</h2>
+<p class="step-desc">不讲「省了多少人」，而是把多出来的车次和方数让工人、物流公司与货主三方共享，显著降低一线抵触。</p>
+{c5_res}
+<h3>三方利益账</h3>
+{c5_win}
+<p class="case-note neutral">口径说明：当前处于原型验证阶段，99 方为真实车辆与真实规格模拟装载的实测值，装车耗时压至约 2 小时为预计值。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-logistics-loading',
+        '跨境物流智能装车与指导图',
+        '把老师傅装车经验，变成一张现场指导图',
+        '算得出最优解，不代表现场能够执行。面对跨境公路物流「装不满、耗时久」的痛点，用大模型调度专业三维装箱算法，再把结果降维成一张站车门口就能照做的打印装车指导图。',
+        '跨境公路物流如何用大模型调度三维装箱算法、发明截面法并输出打印装车指导图，在约 8500 元硬件成本下实现单车稳定装载约 99 方。',
+        [('diagnosis', '① 经济账与现场约束'), ('implementation', '② 架构与形态降维'), ('outcome', '③ 验证与三方收益')],
+        [c5_p1, c5_p2, c5_p3],
+    )
+
 
 if __name__ == '__main__':
     email(); quotation(); order(); vat(); fde()
-    print('Built 3 synthetic trade case pages, 1 accounting case page, and 4 FDE case pages')
+    print('Built 3 synthetic trade case pages, 1 accounting case page, and 5 FDE case pages')

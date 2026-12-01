@@ -94,6 +94,7 @@ class CasesTest(unittest.TestCase):
         p2 = (WEB / 'fde-dmv-automation' / 'index.html').read_text()
         p3 = (WEB / 'fde-litigation-workflow' / 'index.html').read_text()
         p4 = (WEB / 'fde-influencer-pipeline' / 'index.html').read_text()
+        p5 = (WEB / 'fde-logistics-loading' / 'index.html').read_text()
         for text in ['停下来的点', '去问别人的点', '重复出现的点', '老师傅才做得对的点', '95%', '80%', 'href="../#fde"']:
             self.assertIn(text, p1)
         for text in ['车管所', '网办', 'OCR', 'RPA', '看、读、判、填、搬', '15 分钟', '3–5 分钟', '1100 件', '98%', 'href="../#fde"']:
@@ -102,16 +103,19 @@ class CasesTest(unittest.TestCase):
             self.assertIn(text, p3)
         for text in ['标准四问', '链路五问', '分工红线', '利他', '数据合规前置', '反替代话术', '18 天', 'href="../#fde"']:
             self.assertIn(text, p4)
+        for text in ['截面法', '装车指导图', '98 方', '99 方', '8500 元', 'href="../#fde"']:
+            self.assertIn(text, p5)
         self.assertNotIn('半年', p2, 'should not mention 半年 in case 02')
-        forbidden = ['蔡洁如', 'NovasNexus', '德国', '斯图加特', '陈景钗', '元贞', '温州', '浙江', '快递', '程子洋', '法索', '北大法宝', '威科先行', '孙斌', 'KevinSun', '117AI', 'Datawhale', '某地', '***']
+        forbidden = ['蔡洁如', 'NovasNexus', '德国', '斯图加特', '陈景钗', '元贞', '温州', '浙江', '快递', '程子洋', '法索', '北大法宝', '威科先行', '孙斌', 'KevinSun', '117AI', '刘春生', '图南', '黑河', '俄罗斯', '俄方', '中俄', 'Datawhale', '某地', '***']
         for word in forbidden:
             self.assertNotIn(word, p1, f'leaked {word} in case 01')
             self.assertNotIn(word, p2, f'leaked {word} in case 02')
             self.assertNotIn(word, p3, f'leaked {word} in case 03')
             self.assertNotIn(word, p4, f'leaked {word} in case 04')
+            self.assertNotIn(word, p5, f'leaked {word} in case 05')
 
     def test_generated_pages_current(self):
-        pages=[WEB/s/'index.html' for s in ['customer-email','quotation','order-validation','vat-reconciliation','fde-manufacturing-training','fde-dmv-automation','fde-litigation-workflow','fde-influencer-pipeline']]
+        pages=[WEB/s/'index.html' for s in ['customer-email','quotation','order-validation','vat-reconciliation','fde-manufacturing-training','fde-dmv-automation','fde-litigation-workflow','fde-influencer-pipeline','fde-logistics-loading']]
         before=[p.read_bytes() for p in pages]
         subprocess.run(['python3','-B',str(ROOT/'build_cases.py')],check=True,capture_output=True)
         self.assertEqual(before,[p.read_bytes() for p in pages])

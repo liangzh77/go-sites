@@ -234,6 +234,15 @@
       ['调研四问 · 链路五问', { text: '人机分工红线', outline: true }],
       '履约周期 1 个月 → 18 天',
     ],
+    [
+      'fde-logistics-loading',
+      '跨境物流智能装车与指导图',
+      '装车',
+      '算得出最优解不代表现场能执行。放弃复杂三维界面，用大模型调度专业算法，输出一张工人站车门口就能照做的装车指导图。',
+      '三维装箱 → 截面法<br>算法降维 → 指导图',
+      ['截面法 · 指导图', { text: '大模型 + 算法', outline: true }],
+      '稳定 ~99 方 · 硬件约 8500 元',
+    ],
   ].map(([key, title, glyph, desc, coverText, cardTags, cardNote]) => ({
     key, title, glyph, desc, cat: 'fde', cover: 'fde', coverText,
     typeLabel: 'FDE 实战案例',
