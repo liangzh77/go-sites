@@ -266,7 +266,7 @@
       '外贸企业本地资产整理与能力交付',
       '资产',
       '不搬走企业核心资料，而是把规范和任务包部署到客户本地 Agent。先修内网、当场破冰，再把散落文件变成可检索资产。',
-      '修内网 → 建文件关系<br>数据留本地 → 能力送入',
+      '修内网 → 建文件关系<br>数据留存 → 能力送入',
       ['数据不出门', { text: '本地 Agent 交付', outline: true }],
       '10 分钟破冰 · 催生十几个新需求',
     ],
@@ -427,7 +427,7 @@
       : d.cover === 'ppt'
       ? '<img class="shot" src="guizang-ppt-skill/jiangxue/poster.jpg" alt="" width="190" height="107" loading="lazy">'
       : d.cover === 'fde'
-      ? `<div class="shot" style="padding:22px;background:#fff;border-radius:12px;font-size:14px;line-height:2">${d.coverText || ''}</div>`
+      ? `<div class="shot" style="padding:22px;background:#fff;border-radius:12px;font-size:14px;line-height:2;white-space:nowrap">${d.coverText || ''}</div>`
       : d.cover === 'trade'
       ? '<div class="shot" style="padding:22px;background:#fff;border-radius:12px;font-size:14px;line-height:2">原始材料 → 整理校验<br>人工确认 → 再往下走</div>'
       : d.cover === 'slide'
