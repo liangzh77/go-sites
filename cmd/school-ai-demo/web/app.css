@@ -467,9 +467,14 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offs
 .fde-box-note{margin-top:auto;padding-top:10px;border-top:1px dashed var(--line);color:#444!important;font-size:13px!important}
 .fde-plan-accent{border-color:#e5d3da;background:linear-gradient(180deg,#fffafb 0%,#fff 48%)}
 .fde-plan-top{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line2)}
-.fde-price{display:flex;align-items:baseline;gap:6px}
+.fde-price{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .fde-price strong{font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
 .fde-price span{font-size:13.5px;color:var(--muted)}
+.fde-price-sub{font-size:13px;color:var(--muted);line-height:1.5}
+.fde-price-share{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;line-height:1.45}
+.fde-price-share strong{font-size:19px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.fde-price-share span{font-size:13px;color:var(--muted)}
+.fde-price-share em{font-style:normal;font-size:13.5px;font-weight:600;color:var(--brand)}
 .fde-plan ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.68;color:var(--muted)}
 .fde-plan li strong{color:var(--ink);font-weight:650}
 .fde-principles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
