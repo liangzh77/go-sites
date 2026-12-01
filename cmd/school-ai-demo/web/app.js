@@ -252,6 +252,15 @@
       ['Spec Coding · 协作重构', { text: '三期共创', outline: true }],
       '可迁移参考：写码 -1/3 · 文档省半',
     ],
+    [
+      'fde-ecommerce-inventory-ads',
+      '跨境电商库存—补货—广告联动',
+      '库存',
+      '客户起初只问「能不能把 SaaS 和飞书打通」。通过录屏还原整条链路，用中转库 + Agent 串起库存、物流、补货与广告投放。',
+      '录屏摸链 → 数据中转<br>识图补货 → 联动广告',
+      ['录屏调研 · 中转库', { text: '人机协同', outline: true }],
+      '物流识图 4–5 小时 → 1 小时内',
+    ],
   ].map(([key, title, glyph, desc, coverText, cardTags, cardNote]) => ({
     key, title, glyph, desc, cat: 'fde', cover: 'fde', coverText,
     typeLabel: 'FDE 实战案例',

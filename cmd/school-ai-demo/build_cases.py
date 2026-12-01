@@ -578,7 +578,55 @@ def fde():
         [c6_p1, c6_p2, c6_p3],
     )
 
+    # Case 07 (from Case 22): Cross-border e-commerce inventory -> restock -> ads (anonymized)
+    c7_points = ''.join(todo(badge, t, body) for badge, t, body in [
+        ('痛点 1', '物流靠人工看图录单', '工厂发货不用扫码枪，靠拍照、人工看图填单号与进度，1 人每天耗 4–5 小时。'),
+        ('痛点 2', '补货靠人工跨表搬运', '从聚合 SaaS 扒数、填 Excel、套自有公式再出 PDF 发供应商，原逻辑有效却被埋在重复搬运里。'),
+        ('痛点 3', '低库存仍在烧广告费', 'Google、TikTok 广告持续投放，某 SKU 库存见底仍继续烧钱，用户下单却发不出货。'),
+        ('判断准则', '能写脚本就别硬上 Agent', '先画清全链路再选技术：规则确定的同步用脚本/定时任务，只有识图、语义理解与跨系统判断才引入 Agent。'),
+    ])
+    c7_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>不把「打通两个系统」当接口活，先用录屏还原全链路</h2>
+<p class="step-desc">十几人规模的服装跨境电商，每个颜色 × 每个尺码都是独立 SKU，全年约 2500–3000 个。客户最初只问一句：「能不能把多平台聚合 SaaS 和飞书打通？」</p>
+<p class="step-desc">团队没有直接报价写接口，而是花一周连开三四轮会，<strong>让客户录屏演示每天实际怎么工作</strong>，把割裂的环节串成「订单与库存 → 物流 → 补货 → 供应商下单 → 广告投放」完整业务链：</p>
+<div class="vat-diff"><h3>录屏浮现的三大痛点与技术判断</h3><p>客户知道痛点，只是习惯用「打通系统」来表达。看清真实动作后，才知道哪里该写脚本、哪里该上 Agent。</p><div class="todos">{c7_points}</div></div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看四步推进与中转架构 →</button></div></section>'''
+
+    c7_steps = ''.join(
+        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">STEP {i}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
+        for i, who, t, body, out in [
+            (1, '数据层中转', '用云端数据库中转绕过 API 限制', '对方 SaaS 接口开放度低、Key 有失效机制且无法多团队共用，于是加一层云端数据库（Supabase）做中转：SaaS → 中转库 → 飞书多维表。', '可多团队共享的实时库存底座'),
+            (2, '物流识图', 'Agent 识图回填 + 人工核对', '数据打通后人工看图瓶颈立刻显形，由 Agent 识别发货照片并自动回填单号与进度，保留人工最后确认。', '物流单据自动识图回填流程'),
+            (3, '补货计算', '固化客户自有补货公式', '沿用客户原本有效的补货逻辑（近三月销量 + 预测），由 Agent 自动筛出需补货 SKU、周期与数量，人工确认后直接生成 PDF 发供应商。', '可执行的补货 Agent 与自动出单'),
+            (4, '库存联动广告', '由库存反推广告投放动作', '实时库存可见后，客户主动提出让库存影响广告：库存跌破阈值时自动提示调低预算甚至暂停投放，避免无货空烧。', '库存—广告联动规则与阈值机制'),
+        ]
+    )
+    c7_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>打通数据 → 看见新问题 → 自然长出联动场景</h2>
+<p class="step-desc">不新增独立客户端，全部落在客户熟悉的飞书多维表、原有 SaaS 与自动生成的 PDF 里；全程采用人机协同（Human in the loop），不追求 100% 无人化。</p>
+<div class="vat-days">{c7_steps}</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看成效与复盘提醒 →</button></div></section>'''
+
+    c7_res = table(['环节', '改造前', '改造后（AI 处理 + 人工确认）'], [
+        ['物流照片与数据录入', '1 人每天 4–5 小时肉眼看图、手工填单', '压缩至 1 小时以内（Agent 识图回填 + 人工核对）'],
+        ['补货计算与下单', '2–3 小时跨表扒数、套 Excel 公式、整理订单', 'Agent 按原公式自动算结果，人工确认后自动出 PDF 订单'],
+        ['跨环节协同', '库存、补货、广告各自为战，低库存仍烧广告', '数据自动流动，库存阈值直接联动广告预算调整与暂停'],
+    ])
+    c7_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>从「人工搬数据」到「库存驱动业务决策」</h2>
+<p class="step-desc">AI 做第一轮识别与计算，人做最后核对与拍板——把团队时间从重复搬运中释放出来。</p>
+{c7_res}
+<p class="case-note neutral">复盘提醒：项目一开始就应设计好「效果基线」（上线前记录各环节人工耗时与业务指标），并在交付中持续追踪，避免后期权限收回后无法完成财务侧 ROI 归因。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-ecommerce-inventory-ads',
+        '跨境电商库存—补货—广告联动',
+        '从「打通两个系统」到库存—补货—广告全链联动',
+        '客户起初只问「能不能把聚合 SaaS 和飞书打通」。团队用一周录屏还原真实操作，通过云端数据库中转绕过 API 限制，再逐步串起物流识图、自动补货与库存联动广告。',
+        '十几人规模服装跨境电商如何通过录屏调研、云端数据库中转与人机协同 Agent，将物流照片录入从 4–5 小时压至 1 小时内并实现库存联动广告。',
+        [('diagnosis', '① 录屏还原全链路'), ('implementation', '② 四步推进与中转架构'), ('outcome', '③ 成效与复盘提醒')],
+        [c7_p1, c7_p2, c7_p3],
+    )
+
 
 if __name__ == '__main__':
     email(); quotation(); order(); vat(); fde()
-    print('Built 3 synthetic trade case pages, 1 accounting case page, and 6 FDE case pages')
+    print('Built 3 synthetic trade case pages, 1 accounting case page, and 7 FDE case pages')
