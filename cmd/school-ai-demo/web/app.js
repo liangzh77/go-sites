@@ -374,7 +374,8 @@
   DEMOS.push(
     { key: 'wogg', cat: 'tools', title: 'WOGG', url: 'https://www.wogg.cool', price: '每月 19 元' },
     { key: 'ikuuu', cat: 'tools', title: 'iKuuu', url: 'https://ikuuu.top', price: '每月 12 元' },
-    { key: 'codex-app', cat: 'tools', title: 'Codex App', url: 'https://developers.openai.com/codex/app/', kind: '编程助手', desc: '在桌面上使用 OpenAI 的编程助手。' },
+    { key: 'antigravity', cat: 'tools', title: 'Antigravity', url: 'https://antigravity.google/', kind: '编程助手', desc: 'Google 推出的智能体开发环境与编程助手。' },
+    { key: 'codex-app', cat: 'tools', title: 'Codex', url: 'https://developers.openai.com/codex/app/', kind: '编程助手', desc: '在桌面上使用 OpenAI 的编程助手。' },
     { key: 'deepseek-harness', cat: 'tools', title: 'DeepSeek Harness', url: 'https://www.deepseek.com/harness/', kind: 'Agent 框架', desc: '用插件搭建和扩展自己的 DeepSeek 智能体。' },
     { key: 'pi-agent', cat: 'tools', title: 'Pi Agent', url: 'https://pi.dev/', kind: '终端编程助手', desc: '在终端里读写代码，按需添加扩展。' },
     { key: 'paseo', cat: 'tools', title: 'Paseo', url: 'https://paseo.sh/', kind: 'Agent 管理', desc: '从电脑或手机查看和管理多个编程助手。' },
