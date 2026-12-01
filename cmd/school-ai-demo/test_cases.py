@@ -97,6 +97,7 @@ class CasesTest(unittest.TestCase):
         p5 = (WEB / 'fde-logistics-loading' / 'index.html').read_text()
         p6 = (WEB / 'fde-spec-coding' / 'index.html').read_text()
         p7 = (WEB / 'fde-ecommerce-inventory-ads' / 'index.html').read_text()
+        p8 = (WEB / 'fde-trade-local-agent' / 'index.html').read_text()
         for text in ['停下来的点', '去问别人的点', '重复出现的点', '老师傅才做得对的点', '95%', '80%', 'href="../#fde"']:
             self.assertIn(text, p1)
         for text in ['车管所', '网办', 'OCR', 'RPA', '看、读、判、填、搬', '15 分钟', '3–5 分钟', '1100 件', '98%', 'href="../#fde"']:
@@ -111,8 +112,10 @@ class CasesTest(unittest.TestCase):
             self.assertIn(text, p6)
         for text in ['录屏', 'Supabase', '1 小时以内', '库存—广告联动', '效果基线', 'href="../#fde"']:
             self.assertIn(text, p7)
+        for text in ['数据不出门', 'Harness', '三角尺', '10 分钟', '夜间长任务', 'href="../#fde"']:
+            self.assertIn(text, p8)
         self.assertNotIn('半年', p2, 'should not mention 半年 in case 02')
-        forbidden = ['蔡洁如', 'NovasNexus', '德国', '斯图加特', '陈景钗', '元贞', '温州', '浙江', '快递', '程子洋', '法索', '北大法宝', '威科先行', '孙斌', 'KevinSun', '117AI', '刘春生', '图南', '黑河', '俄罗斯', '俄方', '中俄', '吕昭波', 'MumuLab', '阿里', '张新卓', 'Pathwyze', '拓径', '杭州', '东南亚', 'Datawhale', '某地', '***']
+        forbidden = ['蔡洁如', 'NovasNexus', '德国', '斯图加特', '陈景钗', '元贞', '温州', '浙江', '快递', '程子洋', '法索', '北大法宝', '威科先行', '孙斌', 'KevinSun', '117AI', '刘春生', '图南', '黑河', '俄罗斯', '俄方', '中俄', '吕昭波', 'MumuLab', '阿里', '张新卓', 'Pathwyze', '拓径', '杭州', '东南亚', '张晨曦', 'Nature', '通向智流', 'Datawhale', '某地', '***']
         for word in forbidden:
             self.assertNotIn(word, p1, f'leaked {word} in case 01')
             self.assertNotIn(word, p2, f'leaked {word} in case 02')
@@ -121,9 +124,10 @@ class CasesTest(unittest.TestCase):
             self.assertNotIn(word, p5, f'leaked {word} in case 05')
             self.assertNotIn(word, p6, f'leaked {word} in case 06')
             self.assertNotIn(word, p7, f'leaked {word} in case 07')
+            self.assertNotIn(word, p8, f'leaked {word} in case 08')
 
     def test_generated_pages_current(self):
-        pages=[WEB/s/'index.html' for s in ['customer-email','quotation','order-validation','vat-reconciliation','fde-manufacturing-training','fde-dmv-automation','fde-litigation-workflow','fde-influencer-pipeline','fde-logistics-loading','fde-spec-coding','fde-ecommerce-inventory-ads']]
+        pages=[WEB/s/'index.html' for s in ['customer-email','quotation','order-validation','vat-reconciliation','fde-manufacturing-training','fde-dmv-automation','fde-litigation-workflow','fde-influencer-pipeline','fde-logistics-loading','fde-spec-coding','fde-ecommerce-inventory-ads','fde-trade-local-agent']]
         before=[p.read_bytes() for p in pages]
         subprocess.run(['python3','-B',str(ROOT/'build_cases.py')],check=True,capture_output=True)
         self.assertEqual(before,[p.read_bytes() for p in pages])

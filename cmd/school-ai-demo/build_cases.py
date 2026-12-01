@@ -626,7 +626,55 @@ def fde():
         [c7_p1, c7_p2, c7_p3],
     )
 
+    # Case 08 (from Case 11): Foreign trade local asset organization & local agent delivery (anonymized)
+    c8_points = ''.join(todo(badge, t, body) for badge, t, body in [
+        ('底层 1', '数字资产未被组织', '样图、美工图、客户交付图与产品模板散落在各台电脑和文件夹里，彼此关系缺失，AI 找不到，人也未必知道在哪。'),
+        ('底层 2', '先修基础设施再谈 AI', '内网经多年自行调整（4 台路由器、2 台光猫、1 台交换机、1 个软路由），串得极乱；进场第一天先当网络工程师把环境理顺。'),
+        ('破冰', '10 分钟现场解决真难题', '老板手上一个带不规则刻度的三角尺样件卡了很久（原估研究一两天）。不写一行代码，直接把照片丢给 AI 查来源、判含义，10 分钟确认刻度是角度并当场做出矢量图。'),
+        ('转折', '从怀疑到冒出十几个新需求', '当场解决一个真实痛点后，老板从「要不要试一下 AI」直接变成「公司还有哪些问题可以这样解决」，很快提出十几到二十个新需求。'),
+    ])
+    c8_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>不急着讲大架构，先修内网、再当场解一个小难题</h2>
+<p class="step-desc">外贸礼品企业，团队十几人、年销售额数亿元。老板曾花约 5 万元购买标准化数字化服务，但遇到个性化碎需求无人继续陪跑。最初提的四个需求很朴素：一句话找历史客户模板、看外贸 B2B 平台关键词、网站持续发文、产品海报自动套模板。</p>
+<div class="vat-diff"><h3>表面小需求背后的底层问题与破冰瞬间</h3><p>企业里同时存在几十上百个零碎小需求，很多甚至没清晰到能写成需求文档——先用一次当场见效建立信任。</p><div class="todos">{c8_points}</div></div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看「数据不出门」四层交付 →</button></div></section>'''
+
+    c8_steps = ''.join(
+        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">{esc(num)}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
+        for num, who, t, body, out in [
+            ('环境层', '统一现场环境', '把环境当成第一现场问题', '避免「本地跑得好、客户电脑反复报错」的返工循环，先花时间把每台电脑的网络、权限与运行环境摸清并统一。', '稳定的内网与本地运行环境'),
+            ('资产层', '建立文件关联', '理清归属与关系再文档化', '比「把文件塞进知识库」更关键：先梳理每份资料属于哪个客户、产品和项目，建立文件间关系并文档化沉淀。', '可检索的文件关系图谱与规范'),
+            ('交付层', '数据留本地', '把开发能力送进客户电脑', '合同、客户资料与产品图不可带走。将 Harness 整理成任务包（框架、原则、规范、Demo）部署到客户本地 Codex：几小时搭框架，本地跑约 40 小时，日志由本地 AI 整理回传。', '数据不出门的本地 Agent 开发机制'),
+            ('协同层', '错峰迭代', '远程通道 + 夜间长任务', '解决老板常不在场、员工白天要办公无法调试的难题：通过远程通道后台连接客户侧 AI，不影响正常办公，长任务放晚上跑。', '不打扰一线办公的持续迭代通道'),
+        ]
+    )
+    c8_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>把数据留在企业，把开发能力送进去</h2>
+<p class="step-desc">AI 要发挥作用必须接触核心资料，而核心资料恰恰是企业最不愿交出去的——把方法论打包送进客户本地环境，让客户自己的 Agent 按规范跑起来。</p>
+<div class="vat-days">{c8_steps}</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看阶段成效与资产 →</button></div></section>'''
+
+    c8_res = table(['维度', '落地进展与沉淀资产'], [
+        ['破冰实效', '10 分钟定位三角尺产品来源并确认「不规则刻度 = 角度」（老板原估 1–2 天），当场产出矢量图'],
+        ['需求释放', '从 1 个低试错成本的小切口，迅速延伸出十几到二十个真实业务新需求'],
+        ['技术与工程资产', '可复用的 Harness 任务包（框架 + 原则 + 规范 + Demo）、文件关系图谱、找图/关键词/发文/海报工作流与 Skill、远程通道工具'],
+        ['长期目标', '交付「企业自己解决下一批问题的能力」，不再每遇到一个小需求都要重新找外包'],
+    ])
+    c8_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>阶段成效与沉淀资产</h2>
+<p class="step-desc">比单个效率数字更能说明问题的是：企业从「要不要试一下 AI」转变为「公司还有哪些问题可以这样解决」。</p>
+{c8_res}
+<p class="case-note neutral">口径说明：该项目仍处于第一阶段、交付尚未全部完成，暂不宣称整体效率提升百分比。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-trade-local-agent',
+        '外贸企业本地资产整理与能力交付',
+        '把外贸企业的散乱资料变成可用资产，数据不出门',
+        '不搬走企业核心数据，而是把开发规范和任务包部署到客户本地 Agent。进场先修内网、10 分钟当场解决一个卡壳难题建立信任，再逐步把散落在各电脑里的文件变成可检索的企业资产。',
+        '外贸礼品企业如何通过先修基础设施、10 分钟现场破冰与「数据留本地、能力送进去」的本地 Agent 交付模式，把散乱资料转化为可用资产。',
+        [('diagnosis', '① 散乱资产与现场破冰'), ('implementation', '② 数据不出门四层交付'), ('outcome', '③ 阶段成效与资产')],
+        [c8_p1, c8_p2, c8_p3],
+    )
+
 
 if __name__ == '__main__':
     email(); quotation(); order(); vat(); fde()
-    print('Built 3 synthetic trade case pages, 1 accounting case page, and 7 FDE case pages')
+    print('Built 3 synthetic trade case pages, 1 accounting case page, and 8 FDE case pages')

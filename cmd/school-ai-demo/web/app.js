@@ -261,6 +261,15 @@
       ['录屏调研 · 中转库', { text: '人机协同', outline: true }],
       '物流识图 4–5 小时 → 1 小时内',
     ],
+    [
+      'fde-trade-local-agent',
+      '外贸企业本地资产整理与能力交付',
+      '资产',
+      '不搬走企业核心资料，而是把规范和任务包部署到客户本地 Agent。先修内网、当场破冰，再把散落文件变成可检索资产。',
+      '修内网 → 建文件关系<br>数据留本地 → 能力送入',
+      ['数据不出门', { text: '本地 Agent 交付', outline: true }],
+      '10 分钟破冰 · 催生十几个新需求',
+    ],
   ].map(([key, title, glyph, desc, coverText, cardTags, cardNote]) => ({
     key, title, glyph, desc, cat: 'fde', cover: 'fde', coverText,
     typeLabel: 'FDE 实战案例',
