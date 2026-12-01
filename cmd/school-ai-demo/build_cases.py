@@ -226,10 +226,6 @@ FDE_CASES = [
 
 
 def fde_page(slug, title, headline, intro, meta_desc, tabs, panels):
-    nav = ''.join(
-        '<a href="../' + s + '/" ' + ('aria-current="page"' if s == slug else '') + '>' + f'{i+1:02d} ' + esc(t) + '</a>'
-        for i, (s, t) in enumerate(FDE_CASES)
-    )
     tab_html = ''.join(
         f'<button type="button" role="tab" id="step-{tid}" aria-controls="{tid}" aria-selected="{"true" if i == 0 else "false"}"'
         + ('' if i == 0 else ' tabindex="-1"') + f'>{esc(label)}</button>'
@@ -240,7 +236,7 @@ def fde_page(slug, title, headline, intro, meta_desc, tabs, panels):
     content = f'''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>{esc(title)} · AI Demo</title><meta name="description" content="{esc(meta_desc)}">{assets}</head>
 <body class="case-page"><header class="nav case-nav"><a class="brand" href="../#fde"><img class="brandmark" src="../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../#fde">← 全部案例</a></header>
-<main class="case-wrap"><nav class="case-siblings" aria-label="FDE 案例">{nav}</nav><header class="case-intro"><span class="case-label">FDE · {esc(title)}</span><h1>{esc(headline)}</h1><p>{esc(intro)}</p></header>
+<main class="case-wrap"><header class="case-intro"><span class="case-label">FDE · {esc(title)}</span><h1>{esc(headline)}</h1><p>{esc(intro)}</p></header>
 <div class="case-workspace"><div class="case-steps" role="tablist" aria-label="案例步骤">{tab_html}</div>
 {''.join(panels)}</div>
 <p class="case-end"><a href="#{first_id}">回到第一步 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../cases.js"></script></body></html>'''
