@@ -5,6 +5,14 @@
         root * /srv/sites/liangz77.cn/vias/current
         file_server
     }
+
+    # FDE 案例学习手册静态浏览页
+    redir /fde-playbook /fde-playbook/ 308
+    handle_path /fde-playbook/* {
+        root * /srv/apps/fde-playbook/current
+        header Cache-Control "no-cache"
+        file_server
+    }
     redir /mu /mu/ permanent
 
     @legacy_works path_regexp legacy_works ^/apps/works/(.*)$
