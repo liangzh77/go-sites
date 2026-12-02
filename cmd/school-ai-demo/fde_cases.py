@@ -156,7 +156,7 @@ def build_remaining_fde_cases(fde_page, table):
     own2_p4 = '''<section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果：消除跨模块与测试等待，效率与质量同步跃升</h2>
 <div class="fde-metrics">
   <div class="fde-metric"><div class="fde-metric-val">无限开火权</div><div class="fde-metric-label">跨模块沟通等待大幅消除</div><div class="fde-metric-sub">大模型通盘协调与修改不仅更快，实际运行质量也高于分段人肉联调</div></div>
-  <div class="fde-metric"><div class="fde-metric-val">自助闭环</div><div class="fde-metric-label">测试积压瓶颈彻底松绑</div><div class="fde-metric-sub">常规问题全自动验证闭环，测试人员只需聚焦核心端到端测试</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">自动化测试</div><div class="fde-metric-label">测试积压瓶颈彻底松绑</div><div class="fde-metric-sub">常规问题全自动验证闭环，测试人员只需聚焦核心端到端测试</div></div>
   <div class="fde-metric"><div class="fde-metric-val">全员提档</div><div class="fde-metric-label">业务理解 + AI 技巧双升</div><div class="fde-metric-sub">开发者能准确把业务需求转译给大模型，团队整体开发能力显著提高</div></div>
 </div>
 <h3>新旧协作模式对比</h3>''' + table(['环节', '改造前（传统分段协作）', '改造后（AI 原生协作）'], [
