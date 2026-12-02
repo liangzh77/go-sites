@@ -532,3 +532,19 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offs
 .exp-tg[data-exp-tag="思考与边界"]{background:#f5f3ff;color:#5b21b6;border-color:#ddd6fe}
 .exp-tg[data-exp-tag="确定产品形态"]{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
 .exp-tg[data-exp-tag="拓展业务"]{background:#fdf2f8;color:#be185d;border-color:#fbcfe8}
+
+/* FDE top-level sub-tabs (落地案例 / 报价体系 / 经验清单) */
+.fde-subtabs{display:inline-flex;gap:4px;padding:4px;background:var(--soft);border:1px solid var(--line);border-radius:12px;margin:0 0 22px}
+.fde-subtabs button{height:34px;padding:0 18px;border-radius:9px;font-size:14px;font-weight:500;color:var(--muted);transition:all .15s}
+.fde-subtabs button:hover{color:var(--ink)}
+.fde-subtabs button.on{background:#fff;color:var(--ink);font-weight:650;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.fde-engage.fde-subview,.fde-exp.fde-subview{margin-top:0;padding-top:0;border-top:0}
+.fde-exp-action{font-size:14px;line-height:1.7;color:var(--ink);margin-top:4px}
+.fde-exp-action strong{font-weight:650;color:#1c1c1c}
+.fde-exp-why{font-size:13.5px;line-height:1.68;color:var(--muted);margin-top:3px}
+.fde-exp-why strong{font-weight:600;color:var(--muted)}
+.exp-tg[data-exp-tag="客户沟通与对齐"]{background:#fff4ed;color:#b54708;border-color:#fed7aa}
+.exp-tg[data-exp-tag="现场调研与拆解"]{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.exp-tg[data-exp-tag="边界与场景筛选"]{background:#f5f3ff;color:#5b21b6;border-color:#ddd6fe}
+.exp-tg[data-exp-tag="产品形态与交付"]{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.exp-tg[data-exp-tag="商务与长期复购"]{background:#fdf2f8;color:#be185d;border-color:#fbcfe8}

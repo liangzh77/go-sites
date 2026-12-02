@@ -199,6 +199,24 @@
 
   const FDE_CASES = [
     [
+      'fde-auto-video-editing',
+      '智能自动视频剪辑与自建云渲染',
+      '剪辑',
+      '自动识别素材高光点与钩子点，一次批量生成数百条带配乐、贴纸、动画与字幕的投放视频，并用按需云渲染将单条成本压至 2 分钱以内。',
+      '高光识别 → 批量剪辑<br>自建渲染 → 2 分钱/条',
+      ['批量生成数百条', { text: '按需云渲染', outline: true }],
+      '单条成本 1 毛 3 → 2 分钱以内',
+    ],
+    [
+      'fde-ai-team-transformation',
+      'AI 时代研发团队流程与协作改造',
+      '协作',
+      '打破按模块等接口、等人工测试的协作瓶颈：赋予开发者跨模块「无限开火权」、建成自动化测试闭环，并系统培训业务理解与 AI 开发技巧。',
+      '打破壁垒 → 无限开火权<br>自动测试 → 全员提效',
+      ['无限开火权', { text: '自动化测试闭环', outline: true }],
+      '消除跨模块等待 · 效率与质量双升',
+    ],
+    [
       'fde-manufacturing-training',
       '制造业新人培训与经验沉淀',
       '培训',
@@ -506,33 +524,100 @@
     applyFilter();
   }
 
-  const FDE_EXP_CATS = ['全部', '与客户沟通', '深入业务流程', '思考与边界', '确定产品形态', '拓展业务'];
+  const FDE_EXP_CATS = ['全部', '客户沟通与对齐', '现场调研与拆解', '边界与场景筛选', '产品形态与交付', '商务与长期复购'];
   const FDE_EXPERIENCES = [
-    { cat: '与客户沟通', title: '接到「我们想用 AI 赋能」时的标准四问', body: '不先谈技术，先反问四个问题：你们现在的业务到底怎么跑（流程）？哪个环节最慢（瓶颈）？谁每天最累（负荷）？哪里最容易出错（质量风险）？问完再谈方案。' },
-    { cat: '与客户沟通', title: '对上对下同时访谈，不只找老板', body: '老板决定战略目标，但真正使用系统、知道「每天到底卡在哪里」的是一线员工。从老板到部门负责人再到各小组负责人逐层访谈，两边拼起来系统才可能落地。' },
-    { cat: '与客户沟通', title: '反替代话术，先消除一线抵触', body: '企业听到 AI 第一反应常是「是不是要裁人」。进场就把定位讲透：「这套系统是来帮忙的，不是来换人的。」' },
-    { cat: '与客户沟通', title: '遇到规则灰区，只呈现数据不做裁决', body: '系统上线暴露出过去人工尺度的松紧差异时，客观列出不同尺度下的异常量与业务量变化，让业务负责人拍板，既保住项目也明确责任边界。' },
-    { cat: '与客户沟通', title: '没有标准答案时，暴露不确定性、小步共创迭代', body: '面对尚无行业统一标准的新场景，不要假装手握 100 分答案。坦诚暴露不确定性，先做一部分跟用户确认，七八十分先跑起来，按真实反馈快速迭代、灵活决策。' },
-    { cat: '与客户沟通', title: '跨部门隐性冲突，大会定共识、会前一对一解分歧', body: '涉及十几个团队的流程调整，很多冲突不会在大会上说出来，必须在大会前提前和不同利益相关方单独沟通。' },
-    { cat: '深入业务流程', title: '跟班走完一天，只记四个点', body: '单纯访谈很难问出真实细节。跟着员工走一遍一天的工作，重点记录：停下来的点、去问别人的点、重复出现的点、老师傅才做得对的点——培训与工作流改善都适用。' },
-    { cat: '深入业务流程', title: '画业务链路五问', body: '沿完整业务链路逐段追问五个问题：这一步是谁在做？输入是什么？输出是什么？需要什么判断？哪些必须由人完成、哪些可以交给机器？' },
-    { cat: '深入业务流程', title: '把人工动作拆成动词，技术选型自然浮现', body: '不要先问「要不要上大模型」，先把一线每天重复的工作拆到动词层（如看、读、判、填、搬），再逐个匹配 OCR、规则、大模型或 RPA。' },
-    { cat: '深入业务流程', title: '把「现场可执行性」当第一约束', body: '算得出最优解不代表现场能执行。任何优化方案先过四问：从哪开始放？顺序合理吗？要不要钻进设备或车厢？符合安全要求吗？' },
-    { cat: '深入业务流程', title: '调研会失真，FDE 必须具备现场升降级的灵活度', body: '企业自己描述的能力水平经常不等于现场真实水平，不要盲信前期调研或问卷。到场通过真实操作与快速原型立刻校准，基础未通就当场降级，团队熟练就迅速升级。' },
-    { cat: '深入业务流程', title: '用「客户录屏演示」代替口头问答', body: '客户说「能不能把两个系统打通」时，别当成纯 API 集成活；让客户录屏演示每天怎么干活（连聊三四轮），真正的高价值痛点和完整业务链才会浮现。' },
-    { cat: '深入业务流程', title: '肯花时间啃「脏活累活」，避免在错误的问题上做得更漂亮', body: '把模糊抱怨追问三连（为什么？然后呢？最终影响了什么？）直到财务损失；不做底层流程拆解，后面的 AI 只是把错题做漂亮。' },
-    { cat: '思考与边界', title: '分工红线一句话', body: '并不是所有环节都适合自动化，目标是 AI 和人重新分工：高频、重复、有明确规则 → AI / 系统自动化；依赖信任、关系与微妙商务判断 → 人，并用「一句话说错的损失」来算这笔账。' },
-    { cat: '思考与边界', title: '一句话划清人机信任边界', body: '深度访谈业务骨干时直接问：「哪些地方即使省了时间，你们也不放心？」凡是不放心的环节，一律留给人做终审或拍板。' },
-    { cat: '思考与边界', title: '数据合规与权限前置排查', body: '涉及跨境或敏感数据时，第一周就核查数据能不能出境、留在哪里、账号权限如何申请与服务器怎么部署，不要等系统做完才发现拿不到数据。' },
-    { cat: '思考与边界', title: '警惕一上来就大投入，坚持「由轻到重」', body: '很多企业容易一上来就想买一体机、做模型微调、推翻全部旧工作流。除非有明确合规硬要求，否则应由轻到重——用尽量少的改动先跑出业务价值，验证后再谈重投入。' },
-    { cat: '思考与边界', title: '正式构建前先多维打分，排掉四类「能做但落地会死」的坑', body: '提前核查数据是否存在、老系统是否允许写回、业务是否愿系统被碰、一线是否信任 AI 输出，并让业务代表投票排优先级。' },
-    { cat: '确定产品形态', title: '长期项目不要默认做成聊天框', body: '先判断业务是「一次性问答」还是「长期项目」。后者必须提供一个承载上下文的容器（如案件/项目工作台），先建档再交互，持续跟踪历史事件并维护专属知识库。' },
-    { cat: '确定产品形态', title: '嵌回原有流程，不另起一套新入口', body: '只给员工一个独立新工具往往用不起来。尽量复用企业已有平台和既有系统；老旧系统改不动时，用 OCR + RPA 在外围串联，不强迫一线改变原有习惯。' },
-    { cat: '确定产品形态', title: '首次使用即见价值，用结果代替说教', body: '用户进系统还在找输入框时，不必先做长篇培训，直接引导上传第一份真实业务材料，当场输出概要、图谱或初稿，亲眼见到价值比任何解释都有效。' },
-    { cat: '拓展业务', title: '找「利他」切口，拉高甲方接受度', body: '不要只盯着甲方内部提效，找一个能让对方生态伙伴也受益的功能（如帮合作达人生成拍摄脚本），项目推进阻力会明显下降。' },
-    { cat: '拓展业务', title: '调研清单直通测试集与验收口径', body: '前期调研产出的高频问题清单直接留作测试集和验收题；先跑小范围拿到真实基线，再和客户共同定下验收线，让一期稳妥落地并自然引出二期需求。' },
-    { cat: '拓展业务', title: '先摘低垂果实（两周见效），允许中途反复校准', body: '从历史数据建基线，争取两周到几周就让业务看到初步结果保住信心；发现问题定义不对或范围太大就立刻回退缩回。' },
+    {
+      cat: '客户沟通与对齐',
+      title: '接到「怎么用 AI 赋能」，先抛标准四问再谈技术',
+      action: '反问四句：业务现在怎么跑（流程）？哪个环节最慢（瓶颈）？谁每天最累（负荷）？哪里最容易出错（质量风险）？',
+      why: '把宽泛的「AI 赋能」翻译成可诊断的业务痛点，避免一上来陷入技术自嗨。',
+    },
+    {
+      cat: '客户沟通与对齐',
+      title: '上中下全访谈；大会定共识，会前一对一解分歧',
+      action: '从老板、部门负责人到一线小组逐层聊；涉及跨部门流程调整，提前找各利益相关方单独沟通再开大会。',
+      why: '老板给战略目标，一线才知道「每天到底卡在哪里」；很多部门冲突不会在大会上说出口。',
+    },
+    {
+      cat: '客户沟通与对齐',
+      title: '先消一线抵触，遇到规则灰区只呈数据不代裁决',
+      action: '进场就讲清「系统是来帮忙的，不是来换人的」；遇到过去人工尺度的灰区，客观列出不同尺度下的异常量与业务量，交业务负责人拍板。',
+      why: '既避免一线把 AI 当成裁员威胁而抵制，也避免 FDE 越权替业务背管理责任。',
+    },
+    {
+      cat: '客户沟通与对齐',
+      title: '没有标准答案时，坦诚暴露不确定性、小步共创',
+      action: '面对尚无统一标准的新场景，先做出 70–80 分分块抛出、逐块确认，按真实反馈快速校准。',
+      why: '假装手握 100 分方案闭门憋大招，上线往往与真实预期脱节；小步共创反而更快建立信任。',
+    },
+    {
+      cat: '现场调研与拆解',
+      title: '不盲信访谈与汇报：用「跟班四点」和「录屏演示」看现场',
+      action: '跟员工走完一天只记四点：停下来的点、去问别人的点、重复出现的点、老师傅才做得对的点；系统操作类让客户录屏演示，并随时按现场真实水平升降级方案。',
+      why: '员工在会议室里说不全日常细节，企业自述水平也常与现场有落差，亲眼看到的动作才可靠。',
+    },
+    {
+      cat: '现场调研与拆解',
+      title: '追问三连啃透旧流程，把抱怨一路连到财务损失',
+      action: '听到「系统不好用 / 效率低」，连追「为什么 → 然后呢 → 最终影响了什么」，画出从操作摩擦到真实成本/损失的因果链。',
+      why: '不做底层流程拆解的「脏活累活」，后面的 AI 往往只是在错误的问题上做得更漂亮。',
+    },
+    {
+      cat: '现场调研与拆解',
+      title: '沿业务链路做「五问」，把人工动作拆到动词层',
+      action: '沿完整链路每步追问：谁做？输入？输出？什么判断？哪些必须人做？再把重复工作拆成动词（如看、读、判、填、搬）。',
+      why: '拆到动作与动词层，该用 OCR、规则、大模型还是 RPA 会自然浮现，不用硬凑技术。',
+    },
+    {
+      cat: '现场调研与拆解',
+      title: '把「现场可执行性」当第一约束',
+      action: '任何优化方案先过四问：从哪开始放？顺序合理吗？要不要钻进设备或车厢？符合安全与现场习惯吗？',
+      why: '算法算得出最优解不代表一线能照着做；脱离现场环境的「完美方案」最终会被退回人工。',
+    },
+    {
+      cat: '边界与场景筛选',
+      title: 'AI 与人重新分工：三条红线 + 一句信任边界',
+      action: '高频重复 → AI；明确规则/可判定状态 → 系统自动化；依赖信任、关系与微妙商务判断 → 人。直接问骨干：「哪些地方即使省了时间，你们也不放心？」',
+      why: '高价值客户/关键决策上「一句话说错的损失」远超省下的人力，不放心的环节必须留给人终审。',
+    },
+    {
+      cat: '边界与场景筛选',
+      title: '正式构建前先多维打分，排掉四类「能做但落地会死」的坑',
+      action: '开工前逐项核查：数据是否存在？老系统是否允许写回？业务是否愿系统被碰？一线是否信任 AI 输出？再请业务代表投票排优先级。',
+      why: '技术能跑通不等于业务能上线，提前排雷比写完代码返工便宜十倍。',
+    },
+    {
+      cat: '边界与场景筛选',
+      title: '坚持「由轻到重」，数据合规第一周前置查清',
+      action: '除非有明确合规硬要求，拒绝一上来就买一体机、微调模型或推翻旧系统；跨境/敏感数据项目第一周查清出境、留存、账号权限与部署要求。',
+      why: '先用最小改动验证业务价值，避免重资产投入后才发现数据拿不到或 ROI 算不过来。',
+    },
+    {
+      cat: '产品形态与交付',
+      title: '长期项目别做成聊天框，要给承载上下文的「容器」',
+      action: '先分清是一次性问答还是长期项目；后者必须提供专属工作台（先建档/建案、再交互），持续跟踪历史事件并维护知识库。',
+      why: '复杂长周期项目每次提问都重述背景反而增加负担，容器化才能让 AI 持续陪伴全过程。',
+    },
+    {
+      cat: '产品形态与交付',
+      title: '嵌回既有流程与系统，首次使用即见价值',
+      action: '尽量复用企业原有平台，不另起独立新入口；老旧系统改不动时用 OCR + RPA 外围串联。用户首次上手不靠长篇培训，直接上传一份真实材料当场出结果。',
+      why: '独立新工具极易闲置；让员工在熟悉环境里第一眼见到真实产出，胜过任何说教。',
+    },
+    {
+      cat: '商务与长期复购',
+      title: '先摘两周见效的低垂果实，找「利他」切口拉高接受度',
+      action: '从历史数据建基线，优先挑几周甚至两周就能让业务见到初步结果的切口；尽量包含能让对方生态伙伴也受益的功能（如帮合作方生成脚本）。',
+      why: '拖几个月没结果会迅速耗尽客户耐心；早见效 + 利他切口能把阻力变成推动力。',
+    },
+    {
+      cat: '商务与长期复购',
+      title: '调研清单直通验收题，允许中途反复校准',
+      action: '把前期调研统计出的高频问题直接留作测试集和验收题，小范围跑出基线后双方共定验收线；中途发现问题定义偏差或范围铺大立刻缩回重校。',
+      why: '让验收标准成为业务沟通的一部分，避免「技术达标但客户不认账」，为二期复购打好底子。',
+    },
   ];
+  let fdeSubtab = 'cases';
   let fdeExpFilter = '全部';
   let searchQuery = '';
 
@@ -576,21 +661,37 @@
             <h4>${escapeHTML(item.title)}</h4>
             <span class="tg exp-tg" data-exp-tag="${escapeHTML(item.cat)}">${escapeHTML(item.cat)}</span>
           </div>
-          <p>${escapeHTML(item.body)}</p>
+          <p class="fde-exp-action"><strong>怎么做：</strong>${escapeHTML(item.action)}</p>
+          <p class="fde-exp-why"><strong>为什么：</strong>${escapeHTML(item.why)}</p>
         </div>
       </li>`).join('');
+  }
+
+  function initFdeSubtabs() {
+    const bar = $('fdeSubtabs');
+    if (!bar) return;
+    bar.querySelectorAll('button[data-fde-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        fdeSubtab = btn.dataset.fdeTab;
+        applyFilter();
+      });
+    });
   }
 
   function applyFilter() {
     saveCatalog();
     const terms = searchTerms();
+    const subtabs = $('fdeSubtabs');
+    const cardsBox = $('demoCards');
     const engage = $('fdeEngage');
     const exp = $('fdeExp');
     const emptyEl = $('searchEmpty');
     if (terms.length) {
       const tpls = state.templates || [];
       let caseHits = 0;
-      $('demoCards').querySelectorAll('[data-demo]').forEach((card) => {
+      if (subtabs) subtabs.hidden = true;
+      if (cardsBox) cardsBox.hidden = false;
+      cardsBox.querySelectorAll('[data-demo]').forEach((card) => {
         const d = DEMOS.find((x) => x.key === card.dataset.demo);
         const ok = !!d && matchesTerms(demoSearchText(d, tpls), terms);
         card.hidden = !ok;
@@ -598,8 +699,9 @@
       });
       $('demoSoon').hidden = true;
       if (engage) engage.hidden = true;
-      const expHits = FDE_EXPERIENCES.filter((x) => matchesTerms(x.cat + ' ' + x.title + ' ' + x.body, terms));
+      const expHits = FDE_EXPERIENCES.filter((x) => matchesTerms(x.cat + ' ' + x.title + ' ' + x.action + ' ' + x.why, terms));
       if (exp) {
+        exp.classList.remove('fde-subview');
         exp.hidden = expHits.length === 0;
         if (!exp.hidden) renderFdeExp(expHits);
       }
@@ -615,16 +717,30 @@
       return;
     }
     if (emptyEl) emptyEl.hidden = true;
-    $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地案例', school: '学校 · 日常教学小工具', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', tools: '工具 · 常用网址' })[state.filter];
-    $('demoCards').querySelectorAll('[data-demo]').forEach((card) => {
+    const isFde = state.filter === 'fde';
+    $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地', school: '学校 · 日常教学小工具', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', tools: '工具 · 常用网址' })[state.filter];
+    if (subtabs) {
+      subtabs.hidden = !isFde;
+      subtabs.querySelectorAll('button[data-fde-tab]').forEach((b) => {
+        const on = b.dataset.fdeTab === fdeSubtab;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+    if (cardsBox) cardsBox.hidden = isFde && fdeSubtab !== 'cases';
+    cardsBox.querySelectorAll('[data-demo]').forEach((card) => {
       card.hidden = state.filter !== 'all' && card.dataset.cat !== state.filter;
     });
     // The "next up" slot is a placeholder, not a demo: it is never counted and
     // only shows while everything is on screen.
     $('demoSoon').hidden = state.filter !== 'all';
-    if (engage) engage.hidden = state.filter !== 'fde';
+    if (engage) {
+      engage.classList.toggle('fde-subview', isFde);
+      engage.hidden = !(isFde && fdeSubtab === 'pricing');
+    }
     if (exp) {
-      exp.hidden = state.filter !== 'fde';
+      exp.classList.toggle('fde-subview', isFde);
+      exp.hidden = !(isFde && fdeSubtab === 'experience');
       if (!exp.hidden) renderFdeExp();
     }
     $('demoFilters').querySelectorAll('button[data-cat]').forEach((b) => {
@@ -1507,6 +1623,7 @@
   // someone who refreshed is about to type their own data and does not want a
   // half-filled form they have to clear first.
   // Synchronous first render: static cases don't wait for any backend response.
+  initFdeSubtabs();
   renderDemos();
   initSearch();
   const initialSlug = slugFromHash();

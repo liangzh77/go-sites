@@ -90,6 +90,8 @@ class CasesTest(unittest.TestCase):
         self.assertNotIn('/school-ai-demo/',page)
 
     def test_fde_pages_content_and_anonymization(self):
+        p0a = (WEB / 'fde-auto-video-editing' / 'index.html').read_text()
+        p0b = (WEB / 'fde-ai-team-transformation' / 'index.html').read_text()
         p1 = (WEB / 'fde-manufacturing-training' / 'index.html').read_text()
         p2 = (WEB / 'fde-dmv-automation' / 'index.html').read_text()
         p3 = (WEB / 'fde-litigation-workflow' / 'index.html').read_text()
@@ -117,6 +119,13 @@ class CasesTest(unittest.TestCase):
             self.assertIn(text, p8)
         for text in ['ERP 不好用', '语义检索', '两周', '允许中途反复', '提前一对一沟通', '这笔钱确实省下来了', 'href="../#fde"']:
             self.assertIn(text, p9)
+        for text in ['高光点', '钩子点', '1 毛 3', '2 分钱', '按需租用', 'href="../#fde"']:
+            self.assertIn(text, p0a)
+        for text in ['无限开火权', '用户故事', '自动化测试', 'AI 开发技巧', 'href="../#fde"']:
+            self.assertIn(text, p0b)
+        for p in (p0a, p0b, p1, p2, p3, p4, p5, p6, p7, p8, p9):
+            for tab in ['客户简介', '客户诉求', '交付物', '产出成果', '工作流程', '经验教训']:
+                self.assertIn(tab, p)
         self.assertNotIn('半年', p2, 'should not mention 半年 in case 02')
         forbidden = ['蔡洁如', 'NovasNexus', '德国', '斯图加特', '陈景钗', '元贞', '温州', '浙江', '快递', '程子洋', '法索', '北大法宝', '威科先行', '孙斌', 'KevinSun', '117AI', '刘春生', '图南', '黑河', '俄罗斯', '俄方', '中俄', '吕昭波', 'MumuLab', '阿里', '张新卓', 'Pathwyze', '拓径', '杭州', '东南亚', '张晨曦', 'Nature', '通向智流', '马诺', 'Datawhale', '某地', '***']
         for word in forbidden:
@@ -131,7 +140,7 @@ class CasesTest(unittest.TestCase):
             self.assertNotIn(word, p9, f'leaked {word} in case 09')
 
     def test_generated_pages_current(self):
-        pages=[WEB/s/'index.html' for s in ['customer-email','quotation','order-validation','vat-reconciliation','fde-manufacturing-training','fde-dmv-automation','fde-litigation-workflow','fde-influencer-pipeline','fde-logistics-loading','fde-spec-coding','fde-ecommerce-inventory-ads','fde-trade-local-agent','fde-industrial-procurement']]
+        pages=[WEB/s/'index.html' for s in ['customer-email','quotation','order-validation','vat-reconciliation','fde-auto-video-editing','fde-ai-team-transformation','fde-manufacturing-training','fde-dmv-automation','fde-litigation-workflow','fde-influencer-pipeline','fde-logistics-loading','fde-spec-coding','fde-ecommerce-inventory-ads','fde-trade-local-agent','fde-industrial-procurement']]
         before=[p.read_bytes() for p in pages]
         subprocess.run(['python3','-B',str(ROOT/'build_cases.py')],check=True,capture_output=True)
         self.assertEqual(before,[p.read_bytes() for p in pages])

@@ -232,64 +232,146 @@ def fde_page(slug, title, headline, intro, meta_desc, tabs, panels):
         for i, (tid, label) in enumerate(tabs)
     )
     first_id = tabs[0][0]
+    steps_cls = 'case-steps fde-6tabs' if len(tabs) >= 5 else 'case-steps'
     assets = '<link rel="icon" href="../favicon.svg?v=mark-1"><link rel="stylesheet" href="../app.css"><link rel="stylesheet" href="../cases.css"><link rel="stylesheet" href="../case-nav.css">'
     content = f'''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>{esc(title)} · AI Demo</title><meta name="description" content="{esc(meta_desc)}">{assets}</head>
 <body class="case-page"><header class="nav case-nav"><a class="brand" href="../#fde"><img class="brandmark" src="../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../#fde">← 全部案例</a></header>
 <main class="case-wrap"><header class="case-intro"><span class="case-label">FDE · {esc(title)}</span><h1>{esc(headline)}</h1><p>{esc(intro)}</p></header>
-<div class="case-workspace"><div class="case-steps" role="tablist" aria-label="案例步骤">{tab_html}</div>
+<div class="case-workspace"><div class="{steps_cls}" role="tablist" aria-label="案例模块">{tab_html}</div>
 {''.join(panels)}</div>
-<p class="case-end"><a href="#{first_id}">回到第一步 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../cases.js"></script></body></html>'''
+<p class="case-end"><a href="#{first_id}">回到第一个标签 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../cases.js"></script></body></html>'''
     path = WEB / slug / 'index.html'
     path.parent.mkdir(exist_ok=True)
     path.write_text(content)
 
 
 def fde():
-    # Case 01: Manufacturing training & tacit knowledge transfer (anonymized)
-    c1_points = ''.join(todo(badge, t, body) for badge, t, body in [
-        ('点 1', '停下来的点', '操作或排查中途卡住、不得不翻查资料或等待确认的环节。'),
-        ('点 2', '去问别人的点', '文档里找不到答案、必须开口请教老师傅的瞬间。'),
-        ('点 3', '重复出现的点', '不同新人反复提问、反复出错的高频问题。'),
-        ('点 4', '老师傅才做得对的点', '不能机械照搬标准参数、依赖隐性经验判断的关键处置。'),
-    ])
-    c1_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>先跟员工走完一天，再决定知识库装什么</h2>
-<p class="step-desc">零部件制造企业约七八十人规模，多条生产线、产品型号繁多。材料配比、设备参数调整与异常处置高度依赖老师傅带教，培养一名新人往往需要两三个月甚至更长，而老师傅自身生产任务繁重。</p>
-<p class="step-desc">单纯访谈很难问出真实细节——一线员工不一定愿意长时间受访，很多日常动作自己也难以口头说全。于是改用现场跟班，走完员工一天的工作，只记录四类点：</p>
-<div class="vat-diff"><h3>跟班观察的「四个点」</h3><p>这四个点不仅适用于梳理和增强培训环节，也同样适用于排查和改善企业日常工作流。</p><div class="todos">{c1_points}</div></div>
-<p class="case-note neutral">选题三判据：高频发生、容易反复出错、只有老师傅才知道。同时满足三条的内容优先结构化进入知识库，并把高频问题清单直接留作后续测试集与验收题。</p>
-<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看四步实施 →</button></div></section>'''
+    # Case 01: Manufacturing training & tacit knowledge transfer (6-tab redesign, anonymized)
+    c1_p1 = '''<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>客户简介：经验高度依赖老师傅的零部件制造企业</h2>
+<p class="step-desc">在精密零部件制造行业，真正决定成品质量的知识往往不只写在操作手册里，而是沉淀在老师傅多年的生产直觉与异常处置经验中。</p>
+<div class="fde-kv">
+  <div class="fde-kv-item"><div class="fde-kv-k">所属行业</div><div class="fde-kv-v">零部件制造业（多条生产线、多型号产品）</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">企业规模</div><div class="fde-kv-v">约 70–80 名员工</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">工艺与质量特点</div><div class="fde-kv-v">不同零部件面对不同使用环境（如抗强酸、耐磨损），金属材料配比、设备参数调整与设备异常处置直接决定成品质量。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">原有培训方式</div><div class="fde-kv-v">纯师徒制「人带人」，新人入职后需要经历较长实习期，培养一名能独立上手的新人往往需要 <strong>2–3 个月甚至更长</strong>。</div></div>
+  <div class="fde-kv-item full"><div class="fde-kv-k">知识分布现状</div><div class="fde-kv-v">一部分存在于企业已有文档里，相当一部分只在老师傅脑子里——例如「某个产品该怎么调参数、什么情况下不能机械照搬标准答案、设备出现某种状态该如何处置」。</div></div>
+</div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section>'''
 
-    c1_steps = ''.join(
-        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">STEP {i}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
-        for i, who, t, body, out in [
-            (1, '主管 + 一线现场', '进业务，把技术往后放', '先梳理生产线与新人培训流程，汇总新人常问问题、易错点与老师傅隐性经验，形成知识地图。', '知识地图与高频问题清单'),
-            (2, '工程 + 老师傅', '文档解析与隐性经验结构化', '导入已有文档做解析与 RAG 检索，再把老师傅口述的隐性经验抽象、结构化进企业知识体系。', '可检索的企业知识库'),
-            (3, '工程 + 培训平台', '嵌回原有培训流程', '不新增独立聊天工具，把能力接入企业现有平台，做成带打卡、学习进度可见与课程问答的培训流程。', '原有平台内的培训闭环'),
-            (4, '双方共同推进', '小范围测试与陪跑打磨', '前期高频问题清单直接充当测试集；先跑小范围拿基线，再与业务方共同确定验收线，上线后持续优化前端易用性与问答效果。', '可回归测试集与稳定上线'),
-        ]
-    )
-    c1_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>四步把隐性经验嵌进工作流</h2>
-<p class="step-desc">拒绝「把文档扔进去能答问题就算交付」的标准，也拒绝脱离原有工作习惯另起炉灶。项目从立项、调研到陪跑约半年（实际投入约 4 个月，其中上线陪跑近 2 个月）。</p>
-<div class="vat-days">{c1_steps}</div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看分工与结果 →</button></div></section>'''
+    c1_p2 = '''<section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>客户诉求：把老师傅的「个人资产」变成「组织资产」</h2>
+<div class="fde-quote">
+  <span class="fde-quote-label">客户原话</span>
+  <p>「我们想把老师傅的经验沉淀下来。」</p>
+  <small>企业真正焦虑的是：如果这批老师傅退休或离开，积累多年的工艺经验会不会也跟着一起流失？</small>
+</div>
+<h3>为什么过去的师徒制走不下去了？</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">压力 1</span><h3>老师傅没时间一直带人</h3><p>老师傅自身承担繁重的生产任务，每天还要反复回答新人类似的基础问题，精力被严重消耗。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">压力 2</span><h3>老员工陆续接近退休</h3><p>一批经验丰富的老师傅接近退休，隐性经验随时面临断层，光靠口口相传留不住。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">压力 3</span><h3>培训周期长且效果难追踪</h3><p>培养一名新人耗时 2–3 个月甚至更久，学到哪、掌握多少全靠带教师傅主观观察，不够高效也不透明。</p></article>
+</div>
+<div class="vat-diff">
+  <h3>FDE 的关键翻译：把一句话诉求拆成三个可执行问题</h3>
+  <p>「把经验沉淀下来」不能直接交给工程师开发，必须先往下推一层，明确项目的真实落点：</p>
+  <ul class="fde-bullets">
+    <li><strong>缺什么：</strong>新人在学习与上岗过程中，到底卡在哪些具体知识上？</li>
+    <li><strong>在哪儿：</strong>这些知识分别藏在现有文档里，还是只存在于老师傅脑子里？</li>
+    <li><strong>怎么用：</strong>怎样让新人在真正需要的时候快速找到，并且让培训结果可追踪、可验收？</li>
+  </ul>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section>'''
 
-    c1_div = table(['AI 负责', '老师傅负责'], [
-        ['高频重复问题的首次自动解答', '复杂参数异常、跨材料组合等需要经验的判断'],
-        ['已有文档与结构化经验的快速检索', '补充和校准尚未沉淀到知识库的新经验'],
-        ['新人课程打卡、学习进度记录与基础问答验收', '在平台查看新人学习进度，把关关键节点'],
+    c1_div = table(['AI 与系统负责', '老师傅负责'], [
+        ['高频重复问题的首次自动解答，降低新人开口门槛', '复杂参数异常、跨材料组合等需要临场经验的判断'],
+        ['企业已有文档与结构化隐性经验的快速检索与溯源', '补充、校准尚未沉淀进知识库的新工艺经验'],
+        ['新人在线课程打卡、学习进度记录与每节基础问答验收', '回到平台查看新人学习进度，在关键节点把关带教'],
     ])
-    c1_res = table(['维度', '落地结果与沉淀资产'], [
-        ['验收指标', '文档解析率约 95%，问题召回片段准确率 80% 以上（小范围测试及双方约定验收线）'],
-        ['组织变化', '分散在个人脑中的经验被系统化；老师傅从重复答疑中解放；新人培训进度由口头观察变为平台可见'],
-        ['长期资产', '知识地图、由高频问题构成的可回归测试集、双方确认的验收标准文本、跑在原有平台上的培训流程'],
-    ])
-    c1_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>重新分配人在培训流程里的角色</h2>
-<p class="step-desc">不是用 AI 替代带教师傅，而是把高频重复问答交给系统，把老师傅的时间留给真正复杂的判断与进度把关。</p>
+    c1_p3 = f'''<section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>交付物：不止一个问答系统，而是四项可运营的组织资产</h2>
+<p class="step-desc">客户最终拿到的不是一个孤立的「聊天机器人」，而是直接嵌在原有平台里、可追踪、可回归测试的完整培训闭环：</p>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 01</span><h3>企业知识地图</h3><p>覆盖生产线、新人培训流程、高频问题清单与必须结构化的老师傅隐性经验，明确哪些知识最不能流失。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 02</span><h3>企业知识库与高频问题自动解答系统</h3><p>基于文档解析与 RAG 检索，导入已有标准文档，并将老师傅口述的隐性经验抽象结构化，使 AI 能准确理解与检索。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 03</span><h3>嵌回原有平台的在线培训流程</h3><p>不新增独立聊天工具，接入企业日常使用的原有平台，设计类似在线课程打卡的流程：包含学习打卡、进度可见与每节课程问答验收。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 04</span><h3>可回归测试集与验收标准文本</h3><p>将前期调研统计出的高频问题直接固化为问答测试集，并形成双方共同确认的文档解析率与召回准确率验收文档。</p></article>
+</div>
+<h3>人机分工：重新分配人在培训流程里的角色</h3>
 {c1_div}
-<h3>验收结果与留下的资产</h3>
-{c1_res}
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section>'''
+
+    c1_p4 = '''<section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果：验收达标 + 培训流程从「靠感觉」变为「可追踪」</h2>
+<div class="fde-metrics">
+  <div class="fde-metric"><div class="fde-metric-val">~95%</div><div class="fde-metric-label">文档解析率</div><div class="fde-metric-sub">小范围测试及双方共同约定的技术验收线</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">80%+</div><div class="fde-metric-label">问题召回片段准确率</div><div class="fde-metric-sub">基于前期调研高频问题构成的测试集验证</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">约 4 个月</div><div class="fde-metric-label">实际投入周期（全程约半年）</div><div class="fde-metric-sub">包含上线后近 2 个月的持续陪跑与界面打磨</div></div>
+</div>
+<h3>业务侧三项明确变化</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">变化 1</span><h3>隐性经验首次系统化</h3><p>过去散落在老师傅个人脑子里的工艺经验被系统盘点，企业第一次完整清楚「哪些经验真正不能随退休流失」。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">变化 2</span><h3>老师傅从重复答疑中解放</h3><p>重复的基础问答交给系统完成第一次解答，老师傅把精力转向查看新人进度与处理真正复杂的工艺判断。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">变化 3</span><h3>培训过程全程可见、可追踪</h3><p>过去新人学到哪、掌握多少全靠带教师傅自己观察，现在平台直接呈现打卡完成度与每节课程问答验收结果。</p></article>
+</div>
+<p class="case-note neutral">口径说明：新人培养周期具体缩短天数、上岗合格率与财务节省金额在原始案例中未披露，此处不做补充推测。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section>'''
+
+    c1_p5 = '''<section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>工作流程：从进场跟班到上线陪跑的四步闭环</h2>
+<p class="step-desc">整个项目真正花时间的地方不在选模型，而在「进现场看动作 → 拆出知识地图 → 用真实问题验收 → 嵌回原流程陪跑」四个环节的串联：</p>
+<div class="fde-flow">
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 1<br>进场调研</span>
+    <div class="fde-stage-body">
+      <h3>先找主管理清流程，再跟班员工走完一天，重点记「四个点」</h3>
+      <p>先找主管把生产线和新人培训流程梳理出来。随后发现纯访谈效果不好——一线员工不愿久聊，日常细节自己也说不全——于是立刻改为<strong>直接跟着员工走一遍每天的工作流程</strong>，只记录四类点：</p>
+      <ul class="fde-bullets">
+        <li><strong>停下来的点：</strong>操作或排查中途卡住、不得不翻查资料或停下确认的环节；</li>
+        <li><strong>去问别人的点：</strong>靠文档解决不了、必须开口请教老师傅的瞬间；</li>
+        <li><strong>重复出现的点：</strong>不同新人反复提问、反复出错的高频问题；</li>
+        <li><strong>老师傅才做得对的点：</strong>不能机械照搬标准答案、依赖隐性经验判断的关键处置。</li>
+      </ul>
+      <div class="fde-stage-out">本阶段产出：知识地图 + 新人高频问题清单</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 2<br>问题拆解</span>
+    <div class="fde-stage-body">
+      <h3>收窄到「新人培训流程」，用三条判据决定谁进知识库</h3>
+      <p>主动把范围从庞大的「生产工艺全流程」收窄为「新人培训流程」，并用三条判据筛选内容：<strong>高频发生、容易反复出错、只有老师傅才知道</strong>。三条都中的优先结构化进知识库；只满足前两条的靠文档解决；同时明确 AI 做首答、老师傅做复杂判断的新分工。</p>
+      <div class="fde-stage-out">本阶段产出：收窄后的业务边界 + 人机分工方案</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 3<br>知识构建</span>
+    <div class="fde-stage-body">
+      <h3>文档解析 + 隐性经验结构化，用前期高频问题直接当验收测试集</h3>
+      <p>导入企业已有文档做解析与 RAG 检索，同时把老师傅口述的隐性经验抽象、结构化进入知识体系。拒绝「把文档扔进去能答问题就算交付」的标准——<strong>前期调研统计出的高频问题直接成为测试集</strong>，先做小范围测试拿到当前基线，再和客户沟通共同确定约 95% 解析率与 80%+ 召回准确率的验收线。</p>
+      <div class="fde-stage-out">本阶段产出：可检索企业知识库 + 高频问答测试集 + 双方确认的验收标准</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 4<br>嵌入陪跑</span>
+    <div class="fde-stage-body">
+      <h3>接入原有平台做成课程打卡，上线后持续陪跑近 2 个月</h3>
+      <p>不新增独立聊天入口，把知识能力接进企业日常使用的原有平台，设计「课程打卡 + 学习进度可见 + 每节问答验收」的培训流程。上线后持续近 2 个月陪跑，根据新人能不能看懂、老师傅愿不愿意看、前端哪里顺手不断修改页面与问答效果，打通落地「最后一公里」。</p>
+      <div class="fde-stage-out">本阶段产出：一线真正用起来的在线培训闭环</div>
+    </div>
+  </article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section>'''
+
+    c1_pits = table(['踩过的真坑', '为什么会出问题', '现场改法'], [
+        ['只靠访谈拿不到真实细节', '一线员工不愿花很久接受访谈，且很多日常隐性习惯靠问答根本说不全', '停止只问「你有什么痛点」，直接跟着员工走一遍一天的工作，只记录「四个点」'],
+        ['用「能答问题」当完成标准，或 FDE 关门定指标', '行业没有可直接照抄的准确率标准，技术跑通不代表业务真的可用', '把前期调研的高频问题直接写成测试集；先跑小范围拿基线，再和客户共同定验收线'],
+        ['技术跑通了，但员工不愿用新工具', '另起独立聊天机器人需要员工改变工作习惯，上线后极易闲置', '尽量复用客户已有平台与技术栈，不推翻重做；嵌回原有培训流程，上线后留足陪跑期改易用性'],
+    ])
+    c1_p6 = f'''<section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>经验教训：三个真坑与两条可直接复用的思考</h2>
+<h3>实施中踩过的三个坑与改法</h3>
+{c1_pits}
+<h3>可直接迁移的方法与商业提醒</h3>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">可迁移方法</span><h3>「跟班四个点」不只用于培训，更适用于改善工作流</h3><p>停下来的点、去问别人的点、重复出现的点、老师傅才做得对的点——不仅能梳理新人培训，拿去排查任何企业的日常工作流、寻找 AI 介入切口同样管用。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">商业算账提醒</span><h3>重度驻场周期长，必须提前想清怎么赚钱</h3><p>本案实际投入约 4 个月、仅上线陪跑就近 2 个月，人工成本很高。面向 70–80 人规模的中小制造企业时，要么锁定足够高的客单价，要么把「知识地图 + 测试集 + 培训闭环」沉淀为可在同类企业复用的方法资产来摊薄成本。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="workflow">← 工作流程</button><span></span></div></section>'''
 
     fde_page(
         'fde-manufacturing-training',
@@ -297,430 +379,19 @@ def fde():
         '把老师傅的隐性经验，变成新人培训流程',
         '面对「把老师傅的经验沉淀下来」的诉求，不急着搭聊天机器人，而是先跟着员工走完一天，把需求翻译成高频问题清单，再让这张清单同时充当知识地图、测试集和验收口径。',
         '零部件制造企业如何通过现场跟班观察四个点，将老师傅隐性经验沉淀为嵌在原有培训流程中的知识地图与高频问题自动解答系统。',
-        [('diagnosis', '① 现场调研与四个点'), ('implementation', '② 四步实施'), ('outcome', '③ 分工与结果')],
-        [c1_p1, c1_p2, c1_p3],
+        [
+            ('profile', '客户简介'),
+            ('needs', '客户诉求'),
+            ('deliverables', '交付物'),
+            ('results', '产出成果'),
+            ('workflow', '工作流程'),
+            ('lessons', '经验教训'),
+        ],
+        [c1_p1, c1_p2, c1_p3, c1_p4, c1_p5, c1_p6],
     )
 
-    # Case 02: DMV online service document review automation (anonymized, no location, no courier)
-    c2_verbs = ''.join(todo(badge, t, body) for badge, t, body in [
-        ('看 / 读', '识别图片与票据', '打开群众上传的各类图片与票据，识别材料类型并提取关键字段（机器视觉 + OCR + 大模型）。'),
-        ('判', '核对合规与完整性', '按业务规则判断材料是否齐全、信息是否一致；常规件放行，异常件转人工核验。'),
-        ('填', '自动填写业务表单', '将核验通过的结构化字段自动填入既有业务系统表单，消除手工敲录（RPA）。'),
-        ('搬', '跨系统流转数据', '在多个互不打通的老旧业务系统之间自动搬运数据，串联完整办件链路（RPA）。'),
-    ])
-    c2_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>老旧系统改不动，先把人工动作拆成五个动词</h2>
-<p class="step-desc">车管所网办业务中，群众在线上提交身份证、营业执照、合同、发票等图片材料，拍摄质量参差不齐。原有业务系统老旧、文档缺失，在原系统上继续二次开发的可行性很低。</p>
-<p class="step-desc">前台虽已数字化，后台仍靠工作人员一张张点开图片、肉眼判断、手工填表并录入不同系统。单件全流程审核约 15 分钟，日均办件约七八百件，慢、累、量上不去。拆解人工动作后，技术路径自然浮现：</p>
-<div class="vat-diff"><h3>用自动化代替人工完成「看、读、判、填、搬」</h3><p>不推翻原有老旧系统，通过 OCR、大模型与 RPA 组合，接管重复的审图、填表与跨系统数据流转。</p><div class="todos">{c2_verbs}</div></div>
-<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看四步落地 →</button></div></section>'''
-
-    c2_steps = ''.join(
-        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">STEP {i}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
-        for i, who, t, body, out in [
-            (1, '长期驻场观察', '看清真实卡点，不先选模型', '从既有系统运维切入现场，持续观察网办业务每天重复发生的环节，定位限制办件产能的审图与录单瓶颈。', '拆解到动作层的问题清单'),
-            (2, '真实异常样本', '持续打磨 9 类材料识别', '围绕合同、发票、营业执照、身份证复印件等约 9 类图像材料，不断回收现场异常样本、补正负样本并调参，将识别率从 70% 多提升至 98% 左右。', '9 类材料样本库与高准识别能力'),
-            (3, 'OCR + 大模型 + RPA', '串联老旧系统，嵌回原流程', '不做孤立的识图 Demo，用 RPA 把识别、审核、填单与跨系统流转串成一条链，工作人员无需改变原有习惯。', '端到端自动化办件链路'),
-            (4, '规则灰区对齐', '数据呈现给业务，由业务拍板', '自动审核暴露出过去人工尺度的松紧差异时，客观列出不同尺度下的异常量与办件量，交由业务负责人决定平衡点。', '效率、合规与办件量的平衡方案'),
-        ]
-    )
-    c2_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>不推翻老旧系统，四步跑通自动化办件</h2>
-<p class="step-desc">面对「以前也是这么干的」顾虑，先用小范围真实效果建立信任，再逐步把 9 类材料识别与跨系统流转接入正式流程。</p>
-<div class="vat-days">{c2_steps}</div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看分工与成效 →</button></div></section>'''
-
-    c2_div = table(['自动化链路做', '工作人员做'], [
-        ['机器视觉 + OCR 识别 9 类图片材料类型并读取关键字段', '仅在材料异常或规则边界模糊时人工介入核验'],
-        ['大模型辅助提取格式多样的合同等复杂文本信息', '查看审核结果与运行报表，不再逐张肉眼审图'],
-        ['RPA 自动填写表单并在多个既有业务系统间流转数据', '把握业务合规尺度与管理规则的最终决策'],
-    ])
-    c2_res = table(['指标', '上线前', '上线后'], [
-        ['单件全流程审核耗时', '约 15 分钟', '3–5 分钟'],
-        ['日均办件量', '约 700–800 件', '1100 件左右'],
-        ['9 类材料识别率', '初期 70% 多', '约 98%（持续迭代）'],
-    ])
-    c2_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>正常件自动走完，异常件人工复核</h2>
-<p class="step-desc">大部分常规业务由 OCR + 大模型 + RPA 自动流转，工作人员从重复看图录单转为看结果、看报表与处理异常。</p>
-{c2_div}
-<h3>量化成效</h3>
-{c2_res}
-<p class="case-note neutral">自动化并没有凭空创造业务需求，而是把原本卡在人工审核环节的办件产能释放了出来。</p>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
-
-    fde_page(
-        'fde-dmv-automation',
-        '车管所网办材料自动化审核',
-        '从人工审材料到自动化办件',
-        '网办前台已经数字化，后台却仍靠人工逐张审图、填表并在多个老旧系统间搬运数据。不推翻既有系统，用 OCR、大模型与 RPA 自动实现看、读、判、填、搬。',
-        '车管所网办业务在不改造老旧系统的前提下，通过 OCR、大模型与 RPA 自动完成看、读、判、填、搬，将单件审核从 15 分钟压缩至 3–5 分钟。',
-        [('diagnosis', '① 痛点与五个动词'), ('implementation', '② 四步落地'), ('outcome', '③ 分工与成效')],
-        [c2_p1, c2_p2, c2_p3],
-    )
-
-    # Case 03: Litigation workflow & long-running case memory (anonymized)
-    c3_points = ''.join(todo(badge, t, body) for badge, t, body in [
-        ('痛点 1', '大规模非结构化材料', '单个复杂案件包含合同、聊天记录、财务凭证、证据文件等数十种材料，动辄上千页，仅材料整理就常耗 3–5 个工作日。'),
-        ('痛点 2', '口语转化为要件事实', '当事人讲述的是日常用语，需要提炼为有法律意义的要件事实并匹配请求权基础，新人与资深律师效率差距可达 3–5 倍。'),
-        ('痛点 3', '案件信息的持续维护', '诉讼周期长达数月甚至一年以上，新证据与新争议不断涌入，每次重新进入案件都要花大量时间恢复记忆。'),
-        ('形态重构', '从聊天框改为案件工作台', '最初做成对话框，现场发现律师每次提问都要重述案情，反而增加负担；改为「先建案、再交互」，让长期项目持续跟踪、记忆、梳理与沉淀。'),
-    ])
-    c3_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>长期项目不是一次性问答，必须有承载上下文的容器</h2>
-<p class="step-desc">商事合同纠纷、公司股权争议等复杂诉讼案件，瓶颈往往不在「查法条慢」，而在海量非结构化信息处理与长周期上下文割裂——律师既是决策者，又被大量案头整理困住。</p>
-<div class="vat-diff"><h3>三大核心痛点与入口重构</h3><p>先上传案件材料建立专属空间与知识图谱，AI 带着完整上下文协作，而不是每次从零对话。</p><div class="todos">{c3_points}</div></div>
-<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看架构与落地 →</button></div></section>'''
-
-    c3_steps = ''.join(
-        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">STEP {i}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
-        for i, who, t, body, out in [
-            (1, '贴身跟班 + 访谈', '带时间轴观察，划清人机边界', '从早上九点打开电脑起跟班观察真实办案动作、旁听案件讨论会，并追问「哪些地方即使省了时间，你们也不放心」。', '真实交付物清单与信任边界'),
-            (2, '流程与思维拆解', '拆出 7 个标准办案模块', '不改变律师原有工作方式，沿接案、读材料、梳事实、找依据、定策略、写文书拆出 7 个标准模块，将专家思维框架沉淀为系统节点。', '可执行办案模块与流程规则'),
-            (3, '大模型 + 专业系统', '理解与检索各司其职', '大模型负责非结构化材料理解、摘要与要件事实提炼；专业系统负责案件知识图谱、法条结构化检索与判例精确匹配，确保可追溯。', '统一案件工作空间与知识库'),
-            (4, '现场反馈驱动', '首次上传即见价值', '用户习惯找输入框时不靠培训说教，直接引导上传第一份案件材料，当场生成案件概要与人物关系图。', '持续演进的长期项目协作系统'),
-        ]
-    )
-    c3_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>大模型负责理解，专业系统承载长期记忆与知识库</h2>
-<p class="step-desc">律师无需学习提示词工程，在案件空间内直接用专业语言下达指令，所有分析结果、策略建议与文书草稿都沉淀为可追溯的案件记录。</p>
-<div class="vat-days">{c3_steps}</div>
-<p class="case-note neutral">可泛化价值：「历史事件持续跟踪 + 专属知识库维护」的模式不仅适用于诉讼案件，也适用于任何长周期项目场景，可定制为长期项目智能梳理 Agent。</p>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看分工与成效 →</button></div></section>'''
-
-    c3_div = table(['AI 与案件系统做', '律师做'], [
-        ['通读大规模非结构化材料，整理案件概要、证据清单与人物关系图谱', '把握核心法律判断与最终诉讼策略选择'],
-        ['把当事人日常用语提炼为要件事实，匹配法条与判例并附依据', '复核关键事实认定与对外法律文书定稿'],
-        ['在统一案件空间持续跟踪历史事件、新证据与过程记录', '面对客户与法庭沟通，承担专业决策责任'],
-    ])
-    c3_res = table(['真实案件场景', '传统方式', 'AI 辅助后'], [
-        ['14 名被告的复杂案件（请求权基础分析）', '单被告 2–3 小时，全部约 2–3 天', '1 个晚上完成'],
-        ['100 万字材料、距开庭 3 天的临期案件', '纯人工整理需数天', '1 天内完成整体梳理与开庭策略，整理效率提升约 70%'],
-        ['沉淀资产', '经验停留在个人脑中与散落文档', '7 个标准模块 + 可追溯的案件知识图谱与工作空间'],
-    ])
-    c3_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>让律师从案头执行者回到决策者</h2>
-<p class="step-desc">把信息梳理、事实提炼和长期记忆交给系统，把策略判断和专业把关留给律师。</p>
-{c3_div}
-<h3>真实案件成效</h3>
-{c3_res}
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
-
-    fde_page(
-        'fde-litigation-workflow',
-        '诉讼办案工作流与长期案件记忆',
-        '把 AI 嵌进完整办案工作流，持续维护长期案件记忆',
-        '面对上千页非结构化材料与跨越数月甚至一年以上的复杂诉讼，放弃一次性聊天框，改用「先建案、再交互」的案件工作台，实现历史事件跟踪、要件事实提炼与知识库持续沉淀。',
-        '商事诉讼团队如何用案件工作台替代聊天框，分析大规模非结构化材料、提炼要件事实并持续维护长期案件记忆，将百万字材料整理效率提升约 70%。',
-        [('diagnosis', '① 三大痛点与入口重构'), ('implementation', '② 架构与落地'), ('outcome', '③ 分工与成效')],
-        [c3_p1, c3_p2, c3_p3],
-    )
-
-    # Case 04 (from Case 05): Cross-border influencer marketing pipeline (anonymized)
-    c4_points = ''.join(todo(badge, t, body) for badge, t, body in [
-        ('调研原则', '对上对下同时访谈', '从老板到部门负责人再到各小组负责人逐层访谈。老板决定战略目标，一线才知道「每天到底卡在哪里」，两边拼起来系统才可能落地。'),
-        ('标准四问', '先反问，再谈技术', '面对「怎么用 AI 赋能」，先问：业务怎么跑（流程）？哪个环节最慢（瓶颈）？谁每天最累（负荷）？哪里最容易出错（质量风险）？'),
-        ('链路五问', '沿业务链路逐段拆解', '从达人进入 → 建联 → 选品匹配 → 拿样 → 创作 → 履约 → 数据复盘，每步追问：谁在做？输入？输出？需要什么判断？哪些必须人做？'),
-        ('分工红线', 'AI 和人重新分工', '高频重复 → AI；明确规则/可判定状态 → 系统自动化；依赖信任、关系与微妙商务判断 → 人。高粉丝达人沟通必须人工，避免「一句话说错」的重大损失。'),
-    ])
-    c4_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>面对「怎么用 AI 赋能」，先用四问与五问画清链路</h2>
-<p class="step-desc">跨境电商海外短视频达人营销平台（TAP）面对上万个商品与海量达人，存在找人难、选品匹配难、履约周期长达一个月、数据分散在多张表格四大痛点。业务起量后，靠表格与人工记忆难以为继，但并不是所有环节都适合自动化。</p>
-<div class="vat-diff"><h3>进场调研与问题拆解方法论</h3><p>不急着推荐模型，先通过逐层访谈与链路拆解，把「全自动幻想」拉回「人机重新分工」。</p><div class="todos">{c4_points}</div></div>
-<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看五段方案与避坑 →</button></div></section>'''
-
-    c4_steps = ''.join(
-        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">{esc(num)}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
-        for num, who, t, body, out in [
-            ('找 / 配', 'AI 初筛 + 运营确认', 'AI 找对人 & 做选品匹配', '提取商品卖点与达人内容属性，先筛出高匹配度达人名单与选品建议，运营在此基础上确认建联，告别大海捞针。', '精准建联名单与匹配规则'),
-            ('写', '利他切口', 'AI 帮达人生成拍摄脚本', '结合达人特点、商品卖点与爆款参考提供可选拍摄脚本，解决达人「拿到样品不知道怎么拍」的卡点，生态伙伴受益后接受度更高。', '可复用拍摄脚本生成能力'),
-            ('催 / 统', '状态机 + 统一视图', '履约自动提醒与数据贯通', '按收样、拍摄、截止节点自动提醒，超时再升级给人工；把建联、履约、样品成本与 GMV 串进统一业务漏斗。', '履约状态机与统一数据视图'),
-            ('避坑', '合规与组织共识', '数据合规前置 & 反替代沟通', '跨境项目第一周就核查数据出境、留存、账号权限与服务器部署；同时向团队明确「系统是来帮忙的，不是来换人的」，并主动放弃重要达人的全自动建联。', '可落地的合规与人机边界'),
-        ]
-    )
-    c4_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>把「找、配、写、催、统」交给系统，把「谈」留给人</h2>
-<p class="step-desc">围绕拆解出的业务链路分模块落地，关注稳定性与 ROI，不为了技术先进而堆砌复杂方案。</p>
-<div class="vat-days">{c4_steps}</div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看成效与复用清单 →</button></div></section>'''
-
-    c4_res = table(['维度', '改造前', '改造后'], [
-        ['达人平均履约周期', '约 1 个月（大量时间花在人工翻表催进度）', '约 18 天（系统自动按状态提醒，超时转人工）'],
-        ['运营日常重心', '找人、配品、盯表格、反复催样', '聚焦高价值达人沟通与商务关系维护'],
-        ['管理视角', '数据分散在平台、表格与财务，难以追溯', '从「管理一堆表格」变成「管理一条业务链路」'],
-    ])
-    c4_playbook = table(['方法 / 话术', '具体用法'], [
-        ['标准四问', '接到「我们想用 AI 赋能」时先问：业务怎么跑？哪个环节最慢？谁每天最累？哪里最容易出错？——问完再谈技术。'],
-        ['画链路五问', '每一步追问：谁在做？输入？输出？需要什么判断？哪些必须人做？'],
-        ['分工红线一句话', '高频、重复、有明确规则 → AI；依赖信任、关系、判断 → 人。并用「一句话说错的损失」来算这笔账。'],
-        ['找「利他」切口', '不只做甲方内部提效，找一个能让生态伙伴受益的功能（如帮达人写脚本），接受度会明显更高。'],
-        ['数据合规前置', '跨境项目第一周就查数据能不能出境、留在哪、账号怎么申请，别等系统做完。'],
-        ['对上对下同时访谈', '老板给业务目标，一线给日常卡点，两边拼起来系统才可能落地。'],
-        ['反替代话术', '向一线明确：「这套系统是来帮忙的，不是来换人的。」'],
-    ])
-    c4_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>成效与可复用的方法话术</h2>
-<p class="step-desc">以前团队是在管理一堆表格，现在是在管理一条清晰的业务链路。</p>
-{c4_res}
-<h3>可复用的方法与话术清单</h3>
-{c4_playbook}
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
-
-    fde_page(
-        'fde-influencer-pipeline',
-        '跨境电商达人营销链路管理',
-        '把达人营销从「大海捞针」变成链路管理',
-        '面对「我们团队怎么用 AI 赋能」的模糊诉求，通过逐层访谈与调研四问摸清真实卡点，用链路五问与三条红线重新划分人机分工，把「找、配、写、催、统」交给系统，把「谈」留给人。',
-        '跨境电商达人营销平台如何通过调研四问、链路五问与人机分工红线，将达人平均履约周期从约 1 个月缩短至约 18 天，并沉淀七条可复用方法话术。',
-        [('diagnosis', '① 调研四问与链路五问'), ('implementation', '② 五段方案与避坑'), ('outcome', '③ 成效与复用清单')],
-        [c4_p1, c4_p2, c4_p3],
-    )
-
-    # Case 05 (from Case 06): Cross-border logistics loading & visual guide (anonymized)
-    c5_points = ''.join(todo(badge, t, body) for badge, t, body in [
-        ('归因 1', '空间数据不准', '车辆多只有外部尺寸，实际可用内部空间受壁厚、保温层影响，往往比理论数据少 5%–8%。'),
-        ('归因 2', '复杂组合算不出', '缺乏标准三维规划，不同人装出不同结果，整体利用率常只有 60%–65%；多车型、多规格组合超出人工经验。'),
-        ('归因 3', '算得出 ≠ 现场能执行', '传统工具只生成复杂三维视图，现场工人看不懂也无法钻进车厢反复挪货，最终还是退回人工经验。'),
-        ('目标重设', '效率、安全与便利平衡', '把可执行性当第一约束：从哪开始放？顺序合理吗？要不要钻进车厢？符合安全要求吗？'),
-    ])
-    c5_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>先算清经济账，再把「现场可执行性」当第一约束</h2>
-<p class="step-desc">跨境公路物流按「方」计费，本质是一场关于车厢容积的生意：一辆约 110 方的货车，老师傅人工装载通常需 5 小时、装到 95–98 方；98 方是保本线，每超保本线 1 立方米即可额外增收 100 美元运费。装载率不是技术指标，而是利润开关。</p>
-<div class="vat-diff"><h3>三层归因与核心矛盾</h3><p>听到「装不满」「效率低」，先拆数据、规划与执行三层原因，再定优化目标。</p><div class="todos">{c5_points}</div></div>
-<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看架构与形态降维 →</button></div></section>'''
-
-    c5_steps = ''.join(
-        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">{esc(num)}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
-        for num, who, t, body, out in [
-            ('分工', '大模型 + 专业算法', '大模型调度，算法负责计算', '三维装箱涉及复杂空间计算，大模型难以直接胜任。大模型负责理解业务需求、调用工具与解释结果；Python 算法（3D 高度图追踪、贪心放置、多策略排序、遗传算法）负责精确求解。', '可复用的装箱算法工具集'),
-            ('降维', '输出形态重构', '放弃三维界面，压成一张指导图', '装车现场工人不适合频繁操作手机或电脑。将复杂算法结果转化为可打印的一张装车指导图：货物编号、摆放方向、截面示意、装载顺序一目了然。', '现场可直接照做的装车指导图'),
-            ('创新', '现场作业方法', '「截面法」站车门口作业', '按车厢截面从里向外规划装载顺序，工人只需站在车门位置按图依次摆放，无需踩踏货物钻进车厢内部搬运。', '可写进作业标准的截面法规则'),
-            ('采集', '低成本硬件', '用约 8500 元解决真实尺寸采集', '专业三维扫描设备成本高、企业难以接受，改用 iPad Pro LiDAR + 激光测距获取车厢真实内净尺寸，兼顾精度与投入。', '低成本车厢内净尺寸采集方案'),
-        ]
-    )
-    c5_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>大模型调度专业算法，再把结果降维到一张纸</h2>
-<p class="step-desc">交付技术只是起点，判断方案好坏的标准不是界面多炫酷，而是「现场工人能不能照着做」。</p>
-<div class="vat-days">{c5_steps}</div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看验证结果与三方收益 →</button></div></section>'''
-
-    c5_res = table(['指标', '传统人工方式', '原型验证表现'], [
-        ['单车装载量（保本线 98 方）', '约 95–98 方（高度依赖老师傅经验）', '实测稳定约 99 方（内净约 108 方车辆 + 11 种规格模拟装载）'],
-        ['单车装车耗时', '约 5 小时', '预计可压缩至约 2 小时，同工时可装车次接近翻倍'],
-        ['尺寸采集硬件成本', '依赖外部尺寸估算或昂贵扫描设备', '约 8500 元（iPad Pro LiDAR + 激光测距）'],
-    ])
-    c5_win = table(['参与方', '增量收益'], [
-        ['装车工人', '按车次计收入，装车时间压缩后同等工时可装更多车次，收入提升'],
-        ['物流公司', '单车装车更快、车辆周转效率显著提高'],
-        ['货主', '每车稳定越过 98 方保本线，每超 1 方多增收 100 美元运费'],
-    ])
-    c5_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>原型验证结果与三方增量共赢</h2>
-<p class="step-desc">不讲「省了多少人」，而是把多出来的车次和方数让工人、物流公司与货主三方共享，显著降低一线抵触。</p>
-{c5_res}
-<h3>三方利益账</h3>
-{c5_win}
-<p class="case-note neutral">口径说明：当前处于原型验证阶段，99 方为真实车辆与真实规格模拟装载的实测值，装车耗时压至约 2 小时为预计值。</p>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
-
-    fde_page(
-        'fde-logistics-loading',
-        '跨境物流智能装车与指导图',
-        '把老师傅装车经验，变成一张现场指导图',
-        '算得出最优解，不代表现场能够执行。面对跨境公路物流「装不满、耗时久」的痛点，用大模型调度专业三维装箱算法，再把结果降维成一张站车门口就能照做的打印装车指导图。',
-        '跨境公路物流如何用大模型调度三维装箱算法、发明截面法并输出打印装车指导图，在约 8500 元硬件成本下实现单车稳定装载约 99 方。',
-        [('diagnosis', '① 经济账与现场约束'), ('implementation', '② 架构与形态降维'), ('outcome', '③ 验证与三方收益')],
-        [c5_p1, c5_p2, c5_p3],
-    )
-
-    # Case 06 (from Case 07): Fund company R&D team Spec Coding transformation (anonymized)
-    c6_points = ''.join(todo(badge, t, body) for badge, t, body in [
-        ('痛点 1', '个人提效 ≠ 组织提效', '团队并非没用 AI，而是各用各的编程工具，个人习惯越熟、统一工具阻力越大；管理层要的是整个研发团队的组织能力。'),
-        ('痛点 2', '介质改变导致分工边界失效', '工作介质从单一在线 PRD 转向十几份 Markdown / TXT 文档后，谁写哪份、同时修改如何避免冲突、前后端与测试边界全部要重划。'),
-        ('痛点 3', '四层角色诉求完全不同', '老板关注组织转型与投入产出，研发关注工具是否真提效，产品关注研发流程怎么变，HR 关注每期培训的实际收获。'),
-        ('切入判断', '先翻译目标，再谈方案', '不把旧方法定义为「错误」，先明确客户要的是个人提效、团队提效还是研发流程重构——三类目标的解法完全不同。'),
-    ])
-    c6_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>从「各自用 AI」到「团队共用一套研发协作方式」</h2>
-<p class="step-desc">某基金公司投研类研发团队的需求零碎且极快，业务与产品每天都会提出多个需求。团队对 AI 的真实期待不是压缩长周期，而是提升日颗粒度吞吐量——把研发每天完成的功能点从 3 个提升到 10 个。</p>
-<div class="vat-diff"><h3>组织症结与角色拆解</h3><p>预算已批、工具已定但「具体怎么落地」没有答案时，先拆清角色诉求与协作断层，而不是直接讲工具用法。</p><div class="todos">{c6_points}</div></div>
-<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看 Spec 共创与三个关键坑 →</button></div></section>'''
-
-    c6_steps = ''.join(
-        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">{esc(num)}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
-        for num, who, t, body, out in [
-            ('共创', '5.5 天 × 三期推进', '从 0 到 1 共创团队 Spec 规范', '按完整业务故事线推进（为什么转型 → 工具如何进入流程 → 角色怎么变 → 如何沉淀方法）。第一期摸清现场，第二期按反馈调优，后续将产品与业务角色一起纳入协作。', '团队共用的 Spec 文档与协作规则'),
-            ('避坑 1', '现场灵活度', '调研失真，现场必须灵活降级或升级', '企业前期描述的能力水平常不等于现场真实水平：以为团队很深却发现基础未通，当场降级从基础讲起；若现场很熟练，则拿出压箱底的高阶内容现场升级。', '用真实操作与快速原型校准交付节奏'),
-            ('避坑 2', '小步共创', '没有标准答案时，暴露不确定性快速迭代', '面对尚无行业统一标准的新做法，不假装手握 100 分答案；把不确定性坦诚暴露出来，先做一部分跟用户确认，按反馈快速迭代、灵活决策。', '分块抛出、逐块确认的共创交付法'),
-            ('避坑 3', '投入节奏', '警惕一上来大投入，坚持「由轻到重」', '避开盲目采购一体机、做模型微调、推翻全部旧工作流的误区。能用轻量工具和小改动先带来业务价值就很好，验证后再考虑重投入。', '先验证价值、再逐步加码的渐进路径'),
-        ]
-    )
-    c6_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>三层同步改造与现场踩过的三个关键坑</h2>
-<p class="step-desc">同时推进「统一工具 + 统一方法 + 调整角色协作」，并在真实落地中验证了 FDE 最重要的三项现场能力。</p>
-<div class="vat-days">{c6_steps}</div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看沉淀资产与复用话术 →</button></div></section>'''
-
-    c6_assets = table(['沉淀资产', '落地内容'], [
-        ['团队 Spec 文档体系', '从 0 到 1 共创的多文档拆分规范与角色分工规则'],
-        ['研发协作方式', '明确产品、前后端、测试与运维在 AI 研发中的文档归属与协作节奏'],
-        ['5.5 天转型故事线', '从认知对齐到流程落地的完整线下推进路径，可按期次复盘迭代'],
-        ['企业自我复用能力', '方法和模板留在团队内部运转，不再依赖外部专家现场演示'],
-    ])
-    c6_playbook = table(['方法 / 话术', '具体用法'], [
-        ['先翻译目标', '把「要做 AI 转型」追问到底：是个人提效、团队提效，还是研发流程重构？三者方案完全不同。'],
-        ['分角色当「翻译官」', '对老板讲组织效率与投入产出，对研发讲工具好用度，对产品讲流程变化，对 HR 讲阶段收获。'],
-        ['不信问卷，信原型', '用真实操作与快速原型摸底；七八十分先跑起来，比讨论到 100 分再开始更有价值。'],
-        ['小步抛出共创', '没有标准答案时，把不确定性摆在台面上，分块交付、逐块确认、不对就改。'],
-        ['由轻到重反大投入', '能用轻量方案和少量改动带来业务价值就先跑通，除非有明确合规硬要求，不轻易上重资产。'],
-    ])
-    c6_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>沉淀资产与可复用方法</h2>
-<p class="step-desc">验证标准不只是单次演示效果，而是组织行为真正改变——工具统一、协作统一、方法能内部复用。</p>
-{c6_assets}
-<h3>可复用的方法与话术</h3>
-{c6_playbook}
-<p class="case-note neutral">口径说明：本案基金公司未开放可对外披露的 ROI 数据；同套 Spec Coding 方法与模板在另一家制造业客户三个小组的短期内部统计中，写代码时间节省约 1/3、写文档时间节省一半多、测试时间基本持平（属短期真实反馈，不作长期完整 ROI 结论）。</p>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
-
-    fde_page(
-        'fde-spec-coding',
-        '基金公司研发团队 Spec Coding 协作转型',
-        '把 Spec Coding 带进基金公司研发团队',
-        '企业里「人人都会用 AI」不等于「团队能用 AI」。通过 5.5 天三期共创，把散落的个人 AI 编程工具改造为团队共用的 Spec 协作方式，并沉淀调研升降级、暴露不确定性、由轻到重三条实战经验。',
-        '基金公司研发团队如何从个人零散使用 AI 升级为团队 Spec Coding 协作，以及调研失真升降级、无标准答案小步共创、由轻到重反大投入三条实战经验。',
-        [('diagnosis', '① 组织痛点与四层诉求'), ('implementation', '② Spec 共创与三个坑'), ('outcome', '③ 沉淀资产与复用方法')],
-        [c6_p1, c6_p2, c6_p3],
-    )
-
-    # Case 07 (from Case 22): Cross-border e-commerce inventory -> restock -> ads (anonymized)
-    c7_points = ''.join(todo(badge, t, body) for badge, t, body in [
-        ('痛点 1', '物流靠人工看图录单', '工厂发货不用扫码枪，靠拍照、人工看图填单号与进度，1 人每天耗 4–5 小时。'),
-        ('痛点 2', '补货靠人工跨表搬运', '从聚合 SaaS 扒数、填 Excel、套自有公式再出 PDF 发供应商，原逻辑有效却被埋在重复搬运里。'),
-        ('痛点 3', '低库存仍在烧广告费', 'Google、TikTok 广告持续投放，某 SKU 库存见底仍继续烧钱，用户下单却发不出货。'),
-        ('判断准则', '能写脚本就别硬上 Agent', '先画清全链路再选技术：规则确定的同步用脚本/定时任务，只有识图、语义理解与跨系统判断才引入 Agent。'),
-    ])
-    c7_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>不把「打通两个系统」当接口活，先用录屏还原全链路</h2>
-<p class="step-desc">十几人规模的服装跨境电商，每个颜色 × 每个尺码都是独立 SKU，全年约 2500–3000 个。客户最初只问一句：「能不能把多平台聚合 SaaS 和飞书打通？」</p>
-<p class="step-desc">团队没有直接报价写接口，而是花一周连开三四轮会，<strong>让客户录屏演示每天实际怎么工作</strong>，把割裂的环节串成「订单与库存 → 物流 → 补货 → 供应商下单 → 广告投放」完整业务链：</p>
-<div class="vat-diff"><h3>录屏浮现的三大痛点与技术判断</h3><p>客户知道痛点，只是习惯用「打通系统」来表达。看清真实动作后，才知道哪里该写脚本、哪里该上 Agent。</p><div class="todos">{c7_points}</div></div>
-<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看四步推进与中转架构 →</button></div></section>'''
-
-    c7_steps = ''.join(
-        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">STEP {i}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
-        for i, who, t, body, out in [
-            (1, '数据层中转', '用云端数据库中转绕过 API 限制', '对方 SaaS 接口开放度低、Key 有失效机制且无法多团队共用，于是加一层云端数据库（Supabase）做中转：SaaS → 中转库 → 飞书多维表。', '可多团队共享的实时库存底座'),
-            (2, '物流识图', 'Agent 识图回填 + 人工核对', '数据打通后人工看图瓶颈立刻显形，由 Agent 识别发货照片并自动回填单号与进度，保留人工最后确认。', '物流单据自动识图回填流程'),
-            (3, '补货计算', '固化客户自有补货公式', '沿用客户原本有效的补货逻辑（近三月销量 + 预测），由 Agent 自动筛出需补货 SKU、周期与数量，人工确认后直接生成 PDF 发供应商。', '可执行的补货 Agent 与自动出单'),
-            (4, '库存联动广告', '由库存反推广告投放动作', '实时库存可见后，客户主动提出让库存影响广告：库存跌破阈值时自动提示调低预算甚至暂停投放，避免无货空烧。', '库存—广告联动规则与阈值机制'),
-        ]
-    )
-    c7_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>打通数据 → 看见新问题 → 自然长出联动场景</h2>
-<p class="step-desc">不新增独立客户端，全部落在客户熟悉的飞书多维表、原有 SaaS 与自动生成的 PDF 里；全程采用人机协同（Human in the loop），不追求 100% 无人化。</p>
-<div class="vat-days">{c7_steps}</div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看成效与复盘提醒 →</button></div></section>'''
-
-    c7_res = table(['环节', '改造前', '改造后（AI 处理 + 人工确认）'], [
-        ['物流照片与数据录入', '1 人每天 4–5 小时肉眼看图、手工填单', '压缩至 1 小时以内（Agent 识图回填 + 人工核对）'],
-        ['补货计算与下单', '2–3 小时跨表扒数、套 Excel 公式、整理订单', 'Agent 按原公式自动算结果，人工确认后自动出 PDF 订单'],
-        ['跨环节协同', '库存、补货、广告各自为战，低库存仍烧广告', '数据自动流动，库存阈值直接联动广告预算调整与暂停'],
-    ])
-    c7_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>从「人工搬数据」到「库存驱动业务决策」</h2>
-<p class="step-desc">AI 做第一轮识别与计算，人做最后核对与拍板——把团队时间从重复搬运中释放出来。</p>
-{c7_res}
-<p class="case-note neutral">复盘提醒：项目一开始就应设计好「效果基线」（上线前记录各环节人工耗时与业务指标），并在交付中持续追踪，避免后期权限收回后无法完成财务侧 ROI 归因。</p>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
-
-    fde_page(
-        'fde-ecommerce-inventory-ads',
-        '跨境电商库存—补货—广告联动',
-        '从「打通两个系统」到库存—补货—广告全链联动',
-        '客户起初只问「能不能把聚合 SaaS 和飞书打通」。团队用一周录屏还原真实操作，通过云端数据库中转绕过 API 限制，再逐步串起物流识图、自动补货与库存联动广告。',
-        '十几人规模服装跨境电商如何通过录屏调研、云端数据库中转与人机协同 Agent，将物流照片录入从 4–5 小时压至 1 小时内并实现库存联动广告。',
-        [('diagnosis', '① 录屏还原全链路'), ('implementation', '② 四步推进与中转架构'), ('outcome', '③ 成效与复盘提醒')],
-        [c7_p1, c7_p2, c7_p3],
-    )
-
-    # Case 08 (from Case 11): Foreign trade local asset organization & local agent delivery (anonymized)
-    c8_points = ''.join(todo(badge, t, body) for badge, t, body in [
-        ('底层 1', '数字资产未被组织', '样图、美工图、客户交付图与产品模板散落在各台电脑和文件夹里，彼此关系缺失，AI 找不到，人也未必知道在哪。'),
-        ('底层 2', '先修基础设施再谈 AI', '内网经多年自行调整（4 台路由器、2 台光猫、1 台交换机、1 个软路由），串得极乱；进场第一天先当网络工程师把环境理顺。'),
-        ('破冰', '10 分钟现场解决真难题', '老板手上一个带不规则刻度的三角尺样件卡了很久（原估研究一两天）。不写一行代码，直接把照片丢给 AI 查来源、判含义，10 分钟确认刻度是角度并当场做出矢量图。'),
-        ('转折', '从怀疑到冒出十几个新需求', '当场解决一个真实痛点后，老板从「要不要试一下 AI」直接变成「公司还有哪些问题可以这样解决」，很快提出十几到二十个新需求。'),
-    ])
-    c8_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>不急着讲大架构，先修内网、再当场解一个小难题</h2>
-<p class="step-desc">外贸礼品企业，团队十几人、年销售额数亿元。老板曾花约 5 万元购买标准化数字化服务，但遇到个性化碎需求无人继续陪跑。最初提的四个需求很朴素：一句话找历史客户模板、看外贸 B2B 平台关键词、网站持续发文、产品海报自动套模板。</p>
-<div class="vat-diff"><h3>表面小需求背后的底层问题与破冰瞬间</h3><p>企业里同时存在几十上百个零碎小需求，很多甚至没清晰到能写成需求文档——先用一次当场见效建立信任。</p><div class="todos">{c8_points}</div></div>
-<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看「数据不出门」四层交付 →</button></div></section>'''
-
-    c8_steps = ''.join(
-        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">{esc(num)}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">产出：{esc(out)}</p></article>'
-        for num, who, t, body, out in [
-            ('环境层', '统一现场环境', '把环境当成第一现场问题', '避免「本地跑得好、客户电脑反复报错」的返工循环，先花时间把每台电脑的网络、权限与运行环境摸清并统一。', '稳定的内网与本地运行环境'),
-            ('资产层', '建立文件关联', '理清归属与关系再文档化', '比「把文件塞进知识库」更关键：先梳理每份资料属于哪个客户、产品和项目，建立文件间关系并文档化沉淀。', '可检索的文件关系图谱与规范'),
-            ('交付层', '数据留本地', '把开发能力送进客户电脑', '合同、客户资料与产品图不可带走。将 Harness 整理成任务包（框架、原则、规范、Demo）部署到客户本地 Codex：几小时搭框架，本地跑约 40 小时，日志由本地 AI 整理回传。', '数据不出门的本地 Agent 开发机制'),
-            ('协同层', '错峰迭代', '远程通道 + 夜间长任务', '解决老板常不在场、员工白天要办公无法调试的难题：通过远程通道后台连接客户侧 AI，不影响正常办公，长任务放晚上跑。', '不打扰一线办公的持续迭代通道'),
-        ]
-    )
-    c8_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>把数据留在企业，把开发能力送进去</h2>
-<p class="step-desc">AI 要发挥作用必须接触核心资料，而核心资料恰恰是企业最不愿交出去的——把方法论打包送进客户本地环境，让客户自己的 Agent 按规范跑起来。</p>
-<div class="vat-days">{c8_steps}</div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看阶段成效与资产 →</button></div></section>'''
-
-    c8_res = table(['维度', '落地进展与沉淀资产'], [
-        ['破冰实效', '10 分钟定位三角尺产品来源并确认「不规则刻度 = 角度」（老板原估 1–2 天），当场产出矢量图'],
-        ['需求释放', '从 1 个低试错成本的小切口，迅速延伸出十几到二十个真实业务新需求'],
-        ['技术与工程资产', '可复用的 Harness 任务包（框架 + 原则 + 规范 + Demo）、文件关系图谱、找图/关键词/发文/海报工作流与 Skill、远程通道工具'],
-        ['长期目标', '交付「企业自己解决下一批问题的能力」，不再每遇到一个小需求都要重新找外包'],
-    ])
-    c8_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>阶段成效与沉淀资产</h2>
-<p class="step-desc">比单个效率数字更能说明问题的是：企业从「要不要试一下 AI」转变为「公司还有哪些问题可以这样解决」。</p>
-{c8_res}
-<p class="case-note neutral">口径说明：该项目仍处于第一阶段、交付尚未全部完成，暂不宣称整体效率提升百分比。</p>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
-
-    fde_page(
-        'fde-trade-local-agent',
-        '外贸企业本地资产整理与能力交付',
-        '把外贸企业的散乱资料变成可用资产，数据不出门',
-        '不搬走企业核心数据，而是把开发规范和任务包部署到客户本地 Agent。进场先修内网、10 分钟当场解决一个卡壳难题建立信任，再逐步把散落在各电脑里的文件变成可检索的企业资产。',
-        '外贸礼品企业如何通过先修基础设施、10 分钟现场破冰与「数据留本地、能力送进去」的本地 Agent 交付模式，把散乱资料转化为可用资产。',
-        [('diagnosis', '① 散乱资产与现场破冰'), ('implementation', '② 数据不出门四层交付'), ('outcome', '③ 阶段成效与资产')],
-        [c8_p1, c8_p2, c8_p3],
-    )
-
-    # Case 09 (from Case 08): Industrial procurement waste reduction & semantic search (anonymized)
-    c9_points = ''.join(todo(badge, t, body) for badge, t, body in [
-        ('根因链', '从抱怨追到财务损失', '搜索困难 → 重复录入 → 数据污染 → 错误/重复采购 → 库存积压 → 最终报废 → 真实财务损失。错买退不回去，损失藏在报废库存里。'),
-        ('业务筛', '四问过滤真实需求', '问题是否真的存在？根因在哪里？AI 能不能解决？解决后能产生多少业务价值？全部通过才进候选。'),
-        ('落地筛', '多维打分排四类死坑', '构建前从七八个维度评估，提前排雷：数据不存在、老系统不允许写回、业务不愿系统被碰、一线不相信 AI 输出。'),
-        ('定排序', '业务代表投票定优先级', '不靠工程师拍脑袋，把约 15 个功能点交由十几个部门负责人与代表逐项确认并投票排序。'),
-    ])
-    c9_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>不带现成产品进场，从「ERP 不好用」一路追到财务损失</h2>
-<p class="step-desc">工业企业将小到手套、螺丝钉，大到卡车、机械臂的海量物料全部放进同一套运行多年的 ERP，围绕它协作的团队约 15 个。访谈几乎所有部门都在抱怨「ERP 不好用」——团队直接坐到业务人员旁边看真实操作，把模糊抱怨收敛为约 15 个功能点，并画出直指财务损失的因果链。</p>
-<div class="vat-diff"><h3>问题拆解与两层筛选机制</h3><p>工业物料多名称、多描述、多单位，传统关键词搜索先顶不住；找不到就重录，越录越脏，最终演变为错误采购与库存报废。</p><div class="todos">{c9_points}</div></div>
-<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看实施原则与三大避坑 →</button></div></section>'''
-
-    c9_steps = ''.join(
-        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">{esc(num)}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">要点：{esc(out)}</p></article>'
-        for num, who, t, body, out in [
-            ('原则 1', '历史基线 + 两周快赢', '先做容易见效的场景', '从历史数据建基线，用小规模实验逐步扩围；争取几周甚至两周就让业务看到初步结果，避免拖几个月耗尽客户耐心与信心。', '用早期可见成效换取后续配合'),
-            ('原则 2', '允许中途反复', '持续验证三者关系', '做到一半发现问题定义不对就回到问题发现，范围铺得太大就立刻缩回——持续验证问题、方案、业务价值，每一步建立在前一步验证上。', '宁可缩回重校，不盲目推进'),
-            ('避坑 1–2', '肯啃脏活 + 会前单聊', '吃透旧流程与化解隐性冲突', '肯花时间理解看似和 AI 无关的 ERP 流程，避免「在错误问题上做得更漂亮」；面对十几个部门的隐性冲突，不只开大会，提前一对一沟通。', '大会定共识，会前解分歧'),
-            ('避坑 3', '上线不是结束', '移交后持续盯效果衰减', '项目移交业务部门决定是否采纳后，继续追踪效果还在不在、与启动目标是否偏离及原因——绝不「东西做完、钱到账、人撤走」。', '让业务价值在上线后持续成立'),
-        ]
-    )
-    c9_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>方案一点都不性感：数据清洗 + 语义检索，胜在实施节奏</h2>
-<p class="step-desc">不把采购决策权塞给大模型——先清洗标准化历史数据，再用语义检索把同一物料的不同叫法对上号；最终买不买、买多少仍由业务人员拍板。</p>
-<div class="vat-days">{c9_steps}</div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看验收口径与资产 →</button></div></section>'''
-
-    c9_val = table(['维度', '做法与判定标准'], [
-        ['过程指标（仅参考）', '模型准确率、员工主观觉得搜索变快了多少——只作为过程参考，不当最终交付口径'],
-        ['业务指标（真验收）', '对比历史基线分阶段验证四件事：重复数据是否减少、数据库清洁度是否提高、错误采购是否下降、采购浪费是否被避免'],
-        ['价值确认方式', '价值不能由 FDE 自己宣布，须用严格计算方式得出，并由客户业务人员亲口确认「这笔钱确实省下来了」才算成立'],
-        ['沉淀资产', '约 15 个功能点诊断与投票清单、从操作摩擦追到财务报表的因果链模板、历史数据基线与可跨客户复用的 ROI 验证方法论'],
-    ])
-    c9_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>验收口径：由业务人员确认「这笔钱确实省下来了」</h2>
-<p class="step-desc">AI 落地和 AI 演示最大的区别，在于把「大家都知道有问题、但没人知道值多少钱」变成可发现、可干预、可持续衡量的经营问题。</p>
-{c9_val}
-<p class="case-note neutral">口径说明：本案未对外披露具体节省金额与库存下降比例，所有价值确认均以客户内部历史基线对比与业务方签认为准。</p>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
-
-    fde_page(
-        'fde-industrial-procurement',
-        '工业企业采购浪费治理与语义检索',
-        '从「ERP 不好用」一路追到减少工业采购浪费',
-        '不带现成产品进场，坐到业务旁边把「ERP 不好用」追成一条直指库存报废与财务损失的因果链；用数据清洗 + 语义检索治理重复录入，以历史基线、两周快赢与上线后持续追踪保障真实采纳。',
-        '工业企业如何通过根因追问、多维场景打分、两周快赢与业务方签认 ROI 的方法，用数据清洗与语义检索减少重复录入和采购浪费。',
-        [('diagnosis', '① 根因追问与场景筛选'), ('implementation', '② 实施原则与三大避坑'), ('outcome', '③ 验收口径与资产')],
-        [c9_p1, c9_p2, c9_p3],
-    )
+    from fde_cases import build_remaining_fde_cases
+    build_remaining_fde_cases(fde_page, table)
 
 
 if __name__ == '__main__':
