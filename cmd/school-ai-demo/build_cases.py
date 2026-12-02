@@ -674,7 +674,55 @@ def fde():
         [c8_p1, c8_p2, c8_p3],
     )
 
+    # Case 09 (from Case 08): Industrial procurement waste reduction & semantic search (anonymized)
+    c9_points = ''.join(todo(badge, t, body) for badge, t, body in [
+        ('根因链', '从抱怨追到财务损失', '搜索困难 → 重复录入 → 数据污染 → 错误/重复采购 → 库存积压 → 最终报废 → 真实财务损失。错买退不回去，损失藏在报废库存里。'),
+        ('业务筛', '四问过滤真实需求', '问题是否真的存在？根因在哪里？AI 能不能解决？解决后能产生多少业务价值？全部通过才进候选。'),
+        ('落地筛', '多维打分排四类死坑', '构建前从七八个维度评估，提前排雷：数据不存在、老系统不允许写回、业务不愿系统被碰、一线不相信 AI 输出。'),
+        ('定排序', '业务代表投票定优先级', '不靠工程师拍脑袋，把约 15 个功能点交由十几个部门负责人与代表逐项确认并投票排序。'),
+    ])
+    c9_p1 = f'''<section class="step-body" id="diagnosis" role="tabpanel" aria-labelledby="step-diagnosis" tabindex="0"><h2>不带现成产品进场，从「ERP 不好用」一路追到财务损失</h2>
+<p class="step-desc">工业企业将小到手套、螺丝钉，大到卡车、机械臂的海量物料全部放进同一套运行多年的 ERP，围绕它协作的团队约 15 个。访谈几乎所有部门都在抱怨「ERP 不好用」——团队直接坐到业务人员旁边看真实操作，把模糊抱怨收敛为约 15 个功能点，并画出直指财务损失的因果链。</p>
+<div class="vat-diff"><h3>问题拆解与两层筛选机制</h3><p>工业物料多名称、多描述、多单位，传统关键词搜索先顶不住；找不到就重录，越录越脏，最终演变为错误采购与库存报废。</p><div class="todos">{c9_points}</div></div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="implementation">下一步：看实施原则与三大避坑 →</button></div></section>'''
+
+    c9_steps = ''.join(
+        f'<article class="case-card vat-day"><div class="vat-day-head"><span class="vat-day-num">{esc(num)}</span><span class="vat-day-who">{esc(who)}</span></div><h3>{esc(t)}</h3><p>{esc(body)}</p><p class="vat-output">要点：{esc(out)}</p></article>'
+        for num, who, t, body, out in [
+            ('原则 1', '历史基线 + 两周快赢', '先做容易见效的场景', '从历史数据建基线，用小规模实验逐步扩围；争取几周甚至两周就让业务看到初步结果，避免拖几个月耗尽客户耐心与信心。', '用早期可见成效换取后续配合'),
+            ('原则 2', '允许中途反复', '持续验证三者关系', '做到一半发现问题定义不对就回到问题发现，范围铺得太大就立刻缩回——持续验证问题、方案、业务价值，每一步建立在前一步验证上。', '宁可缩回重校，不盲目推进'),
+            ('避坑 1–2', '肯啃脏活 + 会前单聊', '吃透旧流程与化解隐性冲突', '肯花时间理解看似和 AI 无关的 ERP 流程，避免「在错误问题上做得更漂亮」；面对十几个部门的隐性冲突，不只开大会，提前一对一沟通。', '大会定共识，会前解分歧'),
+            ('避坑 3', '上线不是结束', '移交后持续盯效果衰减', '项目移交业务部门决定是否采纳后，继续追踪效果还在不在、与启动目标是否偏离及原因——绝不「东西做完、钱到账、人撤走」。', '让业务价值在上线后持续成立'),
+        ]
+    )
+    c9_p2 = f'''<section class="step-body" id="implementation" role="tabpanel" aria-labelledby="step-implementation" tabindex="0" hidden><h2>方案一点都不性感：数据清洗 + 语义检索，胜在实施节奏</h2>
+<p class="step-desc">不把采购决策权塞给大模型——先清洗标准化历史数据，再用语义检索把同一物料的不同叫法对上号；最终买不买、买多少仍由业务人员拍板。</p>
+<div class="vat-days">{c9_steps}</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="diagnosis">← 上一步</button><button type="button" class="btn btn-b" data-step="outcome">下一步：看验收口径与资产 →</button></div></section>'''
+
+    c9_val = table(['维度', '做法与判定标准'], [
+        ['过程指标（仅参考）', '模型准确率、员工主观觉得搜索变快了多少——只作为过程参考，不当最终交付口径'],
+        ['业务指标（真验收）', '对比历史基线分阶段验证四件事：重复数据是否减少、数据库清洁度是否提高、错误采购是否下降、采购浪费是否被避免'],
+        ['价值确认方式', '价值不能由 FDE 自己宣布，须用严格计算方式得出，并由客户业务人员亲口确认「这笔钱确实省下来了」才算成立'],
+        ['沉淀资产', '约 15 个功能点诊断与投票清单、从操作摩擦追到财务报表的因果链模板、历史数据基线与可跨客户复用的 ROI 验证方法论'],
+    ])
+    c9_p3 = f'''<section class="step-body" id="outcome" role="tabpanel" aria-labelledby="step-outcome" tabindex="0" hidden><h2>验收口径：由业务人员确认「这笔钱确实省下来了」</h2>
+<p class="step-desc">AI 落地和 AI 演示最大的区别，在于把「大家都知道有问题、但没人知道值多少钱」变成可发现、可干预、可持续衡量的经营问题。</p>
+{c9_val}
+<p class="case-note neutral">口径说明：本案未对外披露具体节省金额与库存下降比例，所有价值确认均以客户内部历史基线对比与业务方签认为准。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="implementation">← 上一步</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-industrial-procurement',
+        '工业企业采购浪费治理与语义检索',
+        '从「ERP 不好用」一路追到减少工业采购浪费',
+        '不带现成产品进场，坐到业务旁边把「ERP 不好用」追成一条直指库存报废与财务损失的因果链；用数据清洗 + 语义检索治理重复录入，以历史基线、两周快赢与上线后持续追踪保障真实采纳。',
+        '工业企业如何通过根因追问、多维场景打分、两周快赢与业务方签认 ROI 的方法，用数据清洗与语义检索减少重复录入和采购浪费。',
+        [('diagnosis', '① 根因追问与场景筛选'), ('implementation', '② 实施原则与三大避坑'), ('outcome', '③ 验收口径与资产')],
+        [c9_p1, c9_p2, c9_p3],
+    )
+
 
 if __name__ == '__main__':
     email(); quotation(); order(); vat(); fde()
-    print('Built 3 synthetic trade case pages, 1 accounting case page, and 8 FDE case pages')
+    print('Built 3 synthetic trade case pages, 1 accounting case page, and 9 FDE case pages')

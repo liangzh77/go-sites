@@ -270,6 +270,15 @@
       ['数据不出门', { text: '本地 Agent 交付', outline: true }],
       '10 分钟破冰 · 催生十几个新需求',
     ],
+    [
+      'fde-industrial-procurement',
+      '工业企业采购浪费治理与语义检索',
+      '采购',
+      '从「ERP 不好用」一路追到采购浪费与财务损失，用数据清洗 + 语义检索治理重复录入，并按两周快赢与持续验证推进落地。',
+      '追因建链 → 场景打分<br>两周见效 → 持续衡量',
+      ['根因追问 · 场景打分', { text: '两周快赢', outline: true }],
+      '15 个团队 · 业务确认省钱才算验收',
+    ],
   ].map(([key, title, glyph, desc, coverText, cardTags, cardNote]) => ({
     key, title, glyph, desc, cat: 'fde', cover: 'fde', coverText,
     typeLabel: 'FDE 实战案例',
