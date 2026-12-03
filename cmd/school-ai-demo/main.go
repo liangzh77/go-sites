@@ -94,7 +94,7 @@ func main() {
 	} else {
 		defer usage.Close()
 		svc.usageDB = usage
-		svc.ai.recordSuccess = func() { recordModelSuccess(usage) }
+		svc.ai.recordSuccess = func() { recordModelSuccess(usage, "学校/智能填表") }
 		svc.usageAdmin = newUsageAdmin(usage, os.Getenv("AI_DEMO_ADMIN_PASSWORD"))
 	}
 	if err := svc.loadTemplates(); err != nil {

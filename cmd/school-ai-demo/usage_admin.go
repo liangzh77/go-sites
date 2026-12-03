@@ -38,20 +38,28 @@ func usageLogin(w http.ResponseWriter, status int, message string) {
 	}
 }
 
-func recordModelSuccess(db *sql.DB) {
-	if err := modelusage.Record(db, time.Now()); err != nil {
+func recordModelSuccess(db *sql.DB, source string) {
+	if err := modelusage.RecordSource(db, time.Now(), source); err != nil {
 		log.Printf("model usage record failed: %v", err)
 	}
 }
 
 type chartPoint struct {
-	X, Y  int
-	Label string
+	X, Y     int
+	Label    string
+	Date     string
+	Count    int
+	Sources  []modelusage.SourceCount
+	HitStyle template.CSS
+	DotStyle template.CSS
+	PopClass string
 }
 type adminView struct {
 	Tab                      string
 	Days                     []modelusage.Day
 	Total, Today             int
+	From, To, MaxDate        string
+	RangeLabel               string
 	Points, XLabels, YLabels []chartPoint
 	Line                     string
 	Visits                   modelusage.VisitSummary
@@ -230,19 +238,30 @@ func (s *service) handleVisit(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func usageView(days []modelusage.Day) adminView {
-	view := adminView{Days: days}
+func usageView(days []modelusage.Day, todayCount int, from, to, maxDate string) adminView {
+	view := adminView{
+		Days:       days,
+		Today:      todayCount,
+		From:       from,
+		To:         to,
+		MaxDate:    maxDate,
+		RangeLabel: fmt.Sprintf("所选区间（%d 天）", len(days)),
+	}
 	peak := 0
 	for _, d := range days {
 		peak = max(peak, d.Count)
 		view.Total += d.Count
 	}
-	if len(days) != 0 {
-		view.Today = days[len(days)-1].Count
-	}
 	step := max(1, (peak+3)/4)
 	for i := 0; i <= 4; i++ {
-		view.YLabels = append(view.YLabels, chartPoint{42, 184 - i*40, fmt.Sprint(i * step)})
+		view.YLabels = append(view.YLabels, chartPoint{X: 42, Y: 184 - i*40, Label: fmt.Sprint(i * step)})
+	}
+	wPct := 86.25 / float64(max(1, len(days)))
+	if wPct < 1.2 {
+		wPct = 1.2
+	}
+	if wPct > 12.0 {
+		wPct = 12.0
 	}
 	var line []string
 	for i, d := range days {
@@ -251,10 +270,31 @@ func usageView(days []modelusage.Day) adminView {
 			x = 324
 		}
 		y := 184 - d.Count*160/(4*step)
-		view.Points = append(view.Points, chartPoint{x, y, fmt.Sprintf("%s：%d 次", d.Date, d.Count)})
+		xPct := float64(x) * 100.0 / 640.0
+		yPct := float64(y) * 100.0 / 225.0
+		popClass := "chart-pop"
+		if xPct > 62 {
+			popClass += " right"
+		} else if xPct < 28 {
+			popClass += " left"
+		}
+		if yPct <= 46 {
+			popClass += " below"
+		}
+		view.Points = append(view.Points, chartPoint{
+			X:        x,
+			Y:        y,
+			Label:    fmt.Sprintf("%s：%d 次", d.Date, d.Count),
+			Date:     d.Date,
+			Count:    d.Count,
+			Sources:  d.Sources,
+			HitStyle: template.CSS(fmt.Sprintf("left:%.3f%%;width:%.3f%%", xPct-wPct/2, wPct)),
+			DotStyle: template.CSS(fmt.Sprintf("top:%.3f%%", yPct)),
+			PopClass: popClass,
+		})
 		line = append(line, fmt.Sprintf("%d,%d", x, y))
 		if i == 0 || i == len(days)-1 || (len(days) >= 6 && i%((len(days)+3)/4) == 0 && len(days)-1-i >= 3) {
-			view.XLabels = append(view.XLabels, chartPoint{x, 207, d.Date[5:]})
+			view.XLabels = append(view.XLabels, chartPoint{X: x, Y: 207, Label: d.Date[5:]})
 		}
 	}
 	view.Line = strings.Join(line, " ")
@@ -369,13 +409,50 @@ func newUsageAdmin(db *sql.DB, password string) http.Handler {
 			enrichVisitTitles(&vs)
 			view = adminView{Tab: "visits", Visits: vs}
 		} else {
-			days, err := modelusage.Days(r.Context(), db, now)
+			shanghaiLoc := time.FixedZone("Asia/Shanghai", 8*60*60)
+			today := now.In(shanghaiLoc)
+			todayStr := today.Format(time.DateOnly)
+			fromParam := strings.TrimSpace(r.URL.Query().Get("from"))
+			toParam := strings.TrimSpace(r.URL.Query().Get("to"))
+
+			var fromTime, toTime time.Time
+			var err error
+			if toParam != "" {
+				toTime, err = time.ParseInLocation(time.DateOnly, toParam, shanghaiLoc)
+			}
+			if toParam == "" || err != nil {
+				toTime = today
+			}
+			if fromParam != "" {
+				fromTime, err = time.ParseInLocation(time.DateOnly, fromParam, shanghaiLoc)
+			}
+			if fromParam == "" || err != nil {
+				fromTime = toTime.AddDate(0, 0, -29)
+				if start, serr := modelusage.StartDay(r.Context(), db); serr == nil && fromTime.Format(time.DateOnly) < start {
+					if st, perr := time.ParseInLocation(time.DateOnly, start, shanghaiLoc); perr == nil && !st.After(toTime) {
+						fromTime = st
+					}
+				}
+			}
+			if fromTime.After(toTime) {
+				fromTime, toTime = toTime, fromTime
+			}
+			if toTime.Sub(fromTime) > 365*24*time.Hour {
+				fromTime = toTime.AddDate(0, 0, -365)
+			}
+
+			days, err := modelusage.DaysRange(r.Context(), db, fromTime, toTime)
 			if err != nil {
 				log.Printf("model usage query failed: %v", err)
 				http.Error(w, "统计暂时不可用", http.StatusServiceUnavailable)
 				return
 			}
-			view = usageView(days)
+			todayCount, err := modelusage.TodayCount(r.Context(), db, now)
+			if err != nil {
+				log.Printf("model usage today query failed: %v", err)
+				todayCount = 0
+			}
+			view = usageView(days, todayCount, fromTime.Format(time.DateOnly), toTime.Format(time.DateOnly), todayStr)
 			view.Tab = "usage"
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

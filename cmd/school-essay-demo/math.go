@@ -166,7 +166,7 @@ func (s *service) reviewMath(w http.ResponseWriter, r *http.Request) {
 	id[8] = (id[8] & 0x3f) | 0x80
 	session := fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
 	messages := []map[string]any{{"role": "system", "content": mathInstructions(instructions)}, {"role": "user", "content": []map[string]any{{"type": "text", "text": "请识别并批改这张数学卷子，逐题核算。看不清的题目明确标为待确认，不要猜测。"}, {"type": "image_url", "image_url": map[string]string{"url": "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data), "detail": "high"}}}}}
-	raw, err := s.completeWithLimit(ctx, messages, session, 16384)
+	raw, err := s.completeWithLimit(ctx, messages, session, 16384, "学校/数学判卷")
 	if err != nil {
 		var e *failure
 		if errors.As(err, &e) {

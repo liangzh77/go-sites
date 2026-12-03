@@ -18,8 +18,15 @@ func TestUsageAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	for _, at := range []time.Time{now.AddDate(0, 0, -2), now, now} {
-		if err := modelusage.Record(db, at); err != nil {
+	for _, at := range []struct {
+		t      time.Time
+		source string
+	}{
+		{now.AddDate(0, 0, -2), "学校/批改作文"},
+		{now, "学校/智能填表"},
+		{now, "学校/数学判卷"},
+	} {
+		if err := modelusage.RecordSource(db, at.t, at.source); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -62,10 +69,26 @@ func TestUsageAdmin(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal(w.Code)
 	}
-	for _, needle := range []string{`points="48,144 324,184 600,104"`, `今日成功<strong>2</strong>`, `<td>0</td>`, `合计</th><td>3</td>`} {
-		if !strings.Contains(w.Body.String(), needle) {
+	body := w.Body.String()
+	for _, needle := range []string{`points="48,144 324,184 600,104"`, `今日成功<strong>2</strong>`, `所选区间（3 天）<strong>3</strong>`, `chart-pop`, `学校/智能填表`, `学校/数学判卷`, `学校/批改作文`, `name="from"`, `name="to"`} {
+		if !strings.Contains(body, needle) {
 			t.Errorf("missing %s", needle)
 		}
+	}
+	if strings.Contains(body, "每日明细") {
+		t.Errorf("daily breakdown table should be removed")
+	}
+	if strings.Contains(body, "ZgotmplZ") {
+		t.Errorf("template emitted unsafe CSS marker ZgotmplZ")
+	}
+	// Verify date range filter narrows the chart and total.
+	todayStr := now.In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format(time.DateOnly)
+	rangeReq := httptest.NewRequest("GET", "https://example.test/ai-demo/admin/?tab=usage&from="+todayStr+"&to="+todayStr, nil)
+	rangeReq.AddCookie(c)
+	rw := httptest.NewRecorder()
+	h.ServeHTTP(rw, rangeReq)
+	if rw.Code != 200 || !strings.Contains(rw.Body.String(), "所选区间（1 天）<strong>2</strong>") {
+		t.Fatalf("date range filter failed: code=%d", rw.Code)
 	}
 	if !strings.Contains(w.Body.String(), `value="logout"`) {
 		t.Fatal("logout button missing")

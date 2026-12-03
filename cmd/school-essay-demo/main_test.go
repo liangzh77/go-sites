@@ -337,7 +337,7 @@ func TestCanceledModelRequest(t *testing.T) {
 	s := setup(t, func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := s.complete(ctx, []map[string]any{}, "test")
+	_, err := s.complete(ctx, []map[string]any{}, "test", "学校/批改作文")
 	var f *failure
 	if !errors.As(err, &f) || f.status != 504 {
 		t.Fatal("expected timeout response", err)
