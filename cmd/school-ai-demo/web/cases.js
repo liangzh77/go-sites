@@ -1,5 +1,8 @@
 (() => {
   'use strict';
+  if (typeof navigator.sendBeacon === 'function' && /^https?:/.test(location.protocol)) {
+    try { navigator.sendBeacon('../api/visit', location.pathname); } catch (_) {}
+  }
   const $ = id => document.getElementById(id);
   const tabs = [...document.querySelectorAll('.case-steps [role="tab"]')];
   function showStep(id, updateURL = true) {

@@ -22,7 +22,15 @@ func Open(dataDir string, now time.Time) (*sql.DB, error) {
 	}
 	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS successes(day TEXT PRIMARY KEY, n INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS tracking(id INTEGER PRIMARY KEY CHECK(id=1), start_day TEXT NOT NULL);`); err != nil {
+CREATE TABLE IF NOT EXISTS tracking(id INTEGER PRIMARY KEY CHECK(id=1), start_day TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS visits(
+	ip TEXT NOT NULL,
+	day TEXT NOT NULL,
+	n INTEGER NOT NULL,
+	last_at TEXT NOT NULL,
+	last_path TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (ip, day)
+);`); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -84,4 +92,108 @@ func Days(ctx context.Context, db *sql.DB, now time.Time) ([]Day, error) {
 		out = append(out, Day{d, counts[d]})
 	}
 	return out, nil
+}
+
+// RecordVisit increments the per-IP daily page visit counter.
+func RecordVisit(db *sql.DB, now time.Time, ip, path string) error {
+	if db == nil || ip == "" {
+		return nil
+	}
+	ts := now.In(shanghai).Format("2006-01-02 15:04:05")
+	_, err := db.Exec(
+		`INSERT INTO visits(ip,day,n,last_at,last_path) VALUES(?,?,1,?,?)
+		 ON CONFLICT(ip,day) DO UPDATE SET n=n+1, last_at=excluded.last_at, last_path=excluded.last_path`,
+		ip, day(now), ts, path,
+	)
+	return err
+}
+
+type VisitIP struct {
+	IP         string
+	TodayCount int
+	TotalCount int
+	LastPath   string
+	LastAt     string
+}
+
+type VisitDay struct {
+	Date      string
+	Visits    int
+	UniqueIPs int
+}
+
+type VisitSummary struct {
+	TodayVisits int
+	TodayIPs    int
+	TotalVisits int
+	TotalIPs    int
+	IPs         []VisitIP
+	Days        []VisitDay
+}
+
+// Visits returns page visit statistics over the latest 30 Shanghai calendar days.
+func Visits(ctx context.Context, db *sql.DB, now time.Time) (VisitSummary, error) {
+	var out VisitSummary
+	today := day(now)
+	first := day(now.In(shanghai).AddDate(0, 0, -29))
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT
+			ip,
+			SUM(CASE WHEN day = ? THEN n ELSE 0 END) AS today_n,
+			SUM(n) AS total_n,
+			MAX(last_at) AS max_at,
+			(SELECT v2.last_path FROM visits v2 WHERE v2.ip = visits.ip AND v2.day BETWEEN ? AND ? ORDER BY v2.last_at DESC LIMIT 1) AS lp
+		FROM visits
+		WHERE day BETWEEN ? AND ?
+		GROUP BY ip
+		ORDER BY total_n DESC, max_at DESC
+		LIMIT 200
+	`, today, first, today, first, today)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var item VisitIP
+		if err := rows.Scan(&item.IP, &item.TodayCount, &item.TotalCount, &item.LastAt, &item.LastPath); err != nil {
+			return out, err
+		}
+		out.IPs = append(out.IPs, item)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+
+	if err := db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(SUM(CASE WHEN day = ? THEN n ELSE 0 END), 0),
+			COUNT(DISTINCT CASE WHEN day = ? THEN ip END),
+			COALESCE(SUM(n), 0),
+			COUNT(DISTINCT ip)
+		FROM visits
+		WHERE day BETWEEN ? AND ?
+	`, today, today, first, today).Scan(&out.TodayVisits, &out.TodayIPs, &out.TotalVisits, &out.TotalIPs); err != nil {
+		return out, err
+	}
+
+	drows, err := db.QueryContext(ctx, `
+		SELECT day, SUM(n), COUNT(DISTINCT ip)
+		FROM visits
+		WHERE day BETWEEN ? AND ?
+		GROUP BY day
+		ORDER BY day DESC
+	`, first, today)
+	if err != nil {
+		return out, err
+	}
+	defer drows.Close()
+	for drows.Next() {
+		var d VisitDay
+		if err := drows.Scan(&d.Date, &d.Visits, &d.UniqueIPs); err != nil {
+			return out, err
+		}
+		out.Days = append(out.Days, d)
+	}
+	return out, drows.Err()
 }

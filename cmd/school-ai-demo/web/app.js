@@ -1626,6 +1626,9 @@
   initFdeSubtabs();
   renderDemos();
   initSearch();
+  if (typeof navigator.sendBeacon === 'function' && /^https?:/.test(location.protocol)) {
+    try { navigator.sendBeacon(BASE + '/api/visit', location.pathname + (location.hash || '')); } catch (_) {}
+  }
   const initialSlug = slugFromHash();
   if (initialSlug === 'fill') openFill();
   else if (initialSlug && initialSlug !== 'demos' && !isCategory(initialSlug)) openStudio(initialSlug);

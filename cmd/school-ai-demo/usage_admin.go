@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"html/template"
 	"log"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -48,10 +49,63 @@ type chartPoint struct {
 	Label string
 }
 type adminView struct {
+	Tab                      string
 	Days                     []modelusage.Day
 	Total, Today             int
 	Points, XLabels, YLabels []chartPoint
 	Line                     string
+	Visits                   modelusage.VisitSummary
+}
+
+func clientIP(r *http.Request) string {
+	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {
+		if parsed := net.ParseIP(ip); parsed != nil {
+			return parsed.String()
+		}
+	}
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		for _, part := range strings.Split(xff, ",") {
+			if parsed := net.ParseIP(strings.TrimSpace(part)); parsed != nil {
+				return parsed.String()
+			}
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err == nil {
+		if parsed := net.ParseIP(host); parsed != nil {
+			return parsed.String()
+		}
+	}
+	if parsed := net.ParseIP(strings.TrimSpace(r.RemoteAddr)); parsed != nil {
+		return parsed.String()
+	}
+	return ""
+}
+
+func (s *service) handleVisit(w http.ResponseWriter, r *http.Request) {
+	ip := clientIP(r)
+	if ip == "" || s.usageDB == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 512)
+	var body []byte
+	if r.Body != nil {
+		buf := make([]byte, 512)
+		n, _ := r.Body.Read(buf)
+		body = buf[:n]
+	}
+	path := strings.TrimSpace(string(body))
+	if len(path) > 160 {
+		path = path[:160]
+	}
+	if path == "" || !strings.HasPrefix(path, "/") {
+		path = "/ai-demo/"
+	}
+	if err := modelusage.RecordVisit(s.usageDB, s.clock(), ip, path); err != nil {
+		log.Printf("visit record failed: %v", err)
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func usageView(days []modelusage.Day) adminView {
@@ -178,14 +232,31 @@ func newUsageAdmin(db *sql.DB, password string) http.Handler {
 			usageLogin(w, http.StatusOK, "")
 			return
 		}
-		days, err := modelusage.Days(r.Context(), db, now)
-		if err != nil {
-			log.Printf("model usage query failed: %v", err)
-			http.Error(w, "统计暂时不可用", http.StatusServiceUnavailable)
-			return
+		tab := r.URL.Query().Get("tab")
+		if tab != "visits" {
+			tab = "usage"
+		}
+		var view adminView
+		if tab == "visits" {
+			vs, err := modelusage.Visits(r.Context(), db, now)
+			if err != nil {
+				log.Printf("visit stats query failed: %v", err)
+				http.Error(w, "统计暂时不可用", http.StatusServiceUnavailable)
+				return
+			}
+			view = adminView{Tab: "visits", Visits: vs}
+		} else {
+			days, err := modelusage.Days(r.Context(), db, now)
+			if err != nil {
+				log.Printf("model usage query failed: %v", err)
+				http.Error(w, "统计暂时不可用", http.StatusServiceUnavailable)
+				return
+			}
+			view = usageView(days)
+			view.Tab = "usage"
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if err := adminTemplate.Execute(w, usageView(days)); err != nil {
+		if err := adminTemplate.Execute(w, view); err != nil {
 			log.Printf("model usage render: %v", err)
 		}
 	})

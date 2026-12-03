@@ -20,6 +20,7 @@ package main
 
 import (
 	"crypto/rand"
+	"database/sql"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
@@ -64,6 +65,7 @@ type service struct {
 	// dailyLimit caps paid model calls per Shanghai calendar day; 0 means
 	// unlimited. It is a field so tests can set it without the environment.
 	dailyLimit int
+	usageDB    *sql.DB
 	usageAdmin http.Handler
 }
 
@@ -91,6 +93,7 @@ func main() {
 		log.Printf("model usage unavailable: %v", err)
 	} else {
 		defer usage.Close()
+		svc.usageDB = usage
 		svc.ai.recordSuccess = func() { recordModelSuccess(usage) }
 		svc.usageAdmin = newUsageAdmin(usage, os.Getenv("AI_DEMO_ADMIN_PASSWORD"))
 	}
@@ -201,6 +204,7 @@ func (s *service) routes() http.Handler {
 	mux.HandleFunc("GET "+p+"/admin/{$}", admin)
 	mux.HandleFunc("POST "+p+"/admin/{$}", admin)
 	mux.HandleFunc("GET "+p+"/api/state", s.handleState)
+	mux.HandleFunc("POST "+p+"/api/visit", s.handleVisit)
 	mux.HandleFunc("GET "+p+"/api/templates/{slug}", s.handleTemplate)
 	mux.HandleFunc("POST "+p+"/api/fill", s.handleFill)
 	mux.HandleFunc("POST "+p+"/api/sessions", s.handleCreateSession)

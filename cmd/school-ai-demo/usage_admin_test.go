@@ -92,3 +92,44 @@ func TestUsageAdmin(t *testing.T) {
 		t.Fatal("not throttled", w.Code)
 	}
 }
+
+func TestUsageAdminVisitsTab(t *testing.T) {
+	now := time.Now()
+	db, err := modelusage.Open(t.TempDir(), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := modelusage.RecordVisit(db, now, "203.0.113.10", "/ai-demo/#fde"); err != nil {
+		t.Fatal(err)
+	}
+	if err := modelusage.RecordVisit(db, now, "203.0.113.10", "/ai-demo/fde-auto-video-editing/"); err != nil {
+		t.Fatal(err)
+	}
+	if err := modelusage.RecordVisit(db, now.AddDate(0, 0, -1), "198.51.100.7", "/ai-demo/"); err != nil {
+		t.Fatal(err)
+	}
+	h := newUsageAdmin(db, "liverpool")
+	login := httptest.NewRequest("POST", "https://example.test/ai-demo/admin/", strings.NewReader("password=liverpool"))
+	login.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	login.Header.Set("Origin", "https://example.test")
+	lw := httptest.NewRecorder()
+	h.ServeHTTP(lw, login)
+	if lw.Code != 303 || len(lw.Result().Cookies()) != 1 {
+		t.Fatalf("login failed: %d", lw.Code)
+	}
+	c := lw.Result().Cookies()[0]
+	req := httptest.NewRequest("GET", "https://example.test/ai-demo/admin/?tab=visits", nil)
+	req.AddCookie(c)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Fatalf("visits tab status: %d", w.Code)
+	}
+	body := w.Body.String()
+	for _, needle := range []string{"页面访问统计", "203.0.113.10", "198.51.100.7", "/ai-demo/fde-auto-video-editing/", "今日访问<strong>2</strong>", "近 30 天访问<strong>3</strong>", "近 30 天独立 IP<strong>2</strong>"} {
+		if !strings.Contains(body, needle) {
+			t.Errorf("missing %q in visits tab", needle)
+		}
+	}
+}

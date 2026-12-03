@@ -120,7 +120,9 @@
         @form_api path /ai-demo/api/* /ai-demo/health /ai-demo/admin/
         handle @form_api {
             uri replace /ai-demo/ /school-ai-demo/ 1
-            reverse_proxy 127.0.0.1:9025
+            reverse_proxy 127.0.0.1:9025 {
+                header_up X-Real-IP {remote_host}
+            }
         }
         handle {
             uri strip_prefix /ai-demo
