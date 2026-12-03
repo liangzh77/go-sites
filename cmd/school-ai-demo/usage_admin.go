@@ -58,34 +58,28 @@ type adminView struct {
 }
 
 var pageTitles = map[string]string{
-	"/ai-demo/":                              "AI Demo 首页",
-	"/ai-demo/#fde":                          "FDE 首页",
-	"/ai-demo/#school":                       "学校分类页",
-	"/ai-demo/#trade":                        "外贸分类页",
-	"/ai-demo/#accounting":                   "会计分类页",
-	"/ai-demo/#production":                   "制作分类页",
-	"/ai-demo/#tools":                        "工具分类页",
-	"/ai-demo/fde/auto-video-editing/":       "智能自动视频剪辑与自建云渲染",
-	"/ai-demo/fde/ai-team-transformation/":   "AI 时代研发团队流程与协作改造",
-	"/ai-demo/fde/manufacturing-training/":   "制造业新人培训与经验沉淀",
-	"/ai-demo/fde/dmv-automation/":           "车管所网办材料自动化审核",
-	"/ai-demo/fde/litigation-workflow/":      "诉讼办案工作流与长期案件记忆",
-	"/ai-demo/fde/influencer-pipeline/":      "跨境电商达人营销链路管理",
-	"/ai-demo/fde/logistics-loading/":        "跨境物流智能装车与指导图",
-	"/ai-demo/fde/spec-coding/":              "基金公司研发团队 Spec Coding 协作转型",
-	"/ai-demo/fde/ecommerce-inventory-ads/":  "跨境电商库存—补货—广告联动",
-	"/ai-demo/fde/trade-local-agent/":        "外贸企业本地资产整理与能力交付",
-	"/ai-demo/fde/industrial-procurement/":   "工业企业采购浪费治理与语义检索",
-	"/ai-demo/trade/customer-email/":         "客户邮件与跟进",
-	"/ai-demo/trade/quotation/":              "报价准备与审批",
-	"/ai-demo/trade/order-validation/":       "订单核对与录入",
-	"/ai-demo/accounting/vat-reconciliation/": "AI 辅助增值税（VAT）对账",
-	"/ai-demo/school/lesson-plan.html":       "生成教案",
-	"/ai-demo/school/essay-review.html":      "批改作文",
-	"/ai-demo/school/math-review.html":       "数学判卷",
-	"/ai-demo/production/pop-sticker-studio/": "波普贴纸工作室",
-	"/ai-demo/production/ink-story-film/":     "水墨视频",
-	"/ai-demo/production/guizang-ppt-skill/":  "网页 PPT",
+	"/ai-demo/fde/auto-video-editing/":                  "FDE/智能自动视频剪辑与自建云渲染",
+	"/ai-demo/fde/ai-team-transformation/":              "FDE/AI 时代研发团队流程与协作改造",
+	"/ai-demo/fde/manufacturing-training/":              "FDE/制造业新人培训与经验沉淀",
+	"/ai-demo/fde/dmv-automation/":                      "FDE/车管所网办材料自动化审核",
+	"/ai-demo/fde/litigation-workflow/":                 "FDE/诉讼办案工作流与长期案件记忆",
+	"/ai-demo/fde/influencer-pipeline/":                 "FDE/跨境电商达人营销链路管理",
+	"/ai-demo/fde/logistics-loading/":                   "FDE/跨境物流智能装车与指导图",
+	"/ai-demo/fde/spec-coding/":                         "FDE/基金公司研发团队 Spec Coding 协作转型",
+	"/ai-demo/fde/ecommerce-inventory-ads/":             "FDE/跨境电商库存—补货—广告联动",
+	"/ai-demo/fde/trade-local-agent/":                   "FDE/外贸企业本地资产整理与能力交付",
+	"/ai-demo/fde/industrial-procurement/":              "FDE/工业企业采购浪费治理与语义检索",
+	"/ai-demo/trade/customer-email/":                    "外贸/客户邮件与跟进",
+	"/ai-demo/trade/quotation/":                         "外贸/报价准备与审批",
+	"/ai-demo/trade/order-validation/":                  "外贸/订单核对与录入",
+	"/ai-demo/accounting/vat-reconciliation/":           "会计/AI 辅助增值税（VAT）对账",
+	"/ai-demo/school/lesson-plan.html":                  "学校/生成教案",
+	"/ai-demo/school/essay-review.html":                 "学校/批改作文",
+	"/ai-demo/school/math-review.html":                  "学校/数学判卷",
+	"/ai-demo/production/pop-sticker-studio/":           "制作/波普贴纸工作室",
+	"/ai-demo/production/ink-story-film/":               "制作/水墨视频",
+	"/ai-demo/production/ink-story-film/snow-night-visit/": "制作/水墨视频（雪夜访戴）",
+	"/ai-demo/production/guizang-ppt-skill/":            "制作/网页 PPT",
 }
 
 func resolvePageTitle(rawPath string) string {
@@ -203,15 +197,10 @@ func isIgnoredVisitPath(rawPath string) bool {
 	if q := strings.IndexByte(p, '?'); q >= 0 {
 		p = p[:q]
 	}
-	base, hash, hasHash := strings.Cut(p, "#")
+	base, _, _ := strings.Cut(p, "#")
 	base = strings.TrimSuffix(base, "index.html")
 	base = strings.TrimSuffix(base, "/")
-	if base == "" || base == "/ai-demo" {
-		if !hasHash || hash == "" || hash == "fde" || strings.HasPrefix(hash, "fde-") {
-			return true
-		}
-	}
-	return false
+	return base == "" || base == "/ai-demo"
 }
 
 func (s *service) handleVisit(w http.ResponseWriter, r *http.Request) {
