@@ -161,7 +161,8 @@ type VisitSummary struct {
 	Days        []VisitDay
 }
 
-// Visits returns page visit statistics over the latest 30 Shanghai calendar days.
+// Visits returns page visit statistics over the latest 30 Shanghai calendar days,
+// aggregated from visit_pages so per-IP totals always equal the sum of per-page counts.
 func Visits(ctx context.Context, db *sql.DB, now time.Time) (VisitSummary, error) {
 	var out VisitSummary
 	today := day(now)
@@ -173,8 +174,8 @@ func Visits(ctx context.Context, db *sql.DB, now time.Time) (VisitSummary, error
 			SUM(CASE WHEN day = ? THEN n ELSE 0 END) AS today_n,
 			SUM(n) AS total_n,
 			MAX(last_at) AS max_at,
-			(SELECT v2.last_path FROM visits v2 WHERE v2.ip = visits.ip AND v2.day BETWEEN ? AND ? ORDER BY v2.last_at DESC LIMIT 1) AS lp
-		FROM visits
+			(SELECT vp2.path FROM visit_pages vp2 WHERE vp2.ip = visit_pages.ip AND vp2.day BETWEEN ? AND ? ORDER BY vp2.last_at DESC LIMIT 1) AS lp
+		FROM visit_pages
 		WHERE day BETWEEN ? AND ?
 		GROUP BY ip
 		ORDER BY total_n DESC, max_at DESC
@@ -219,11 +220,7 @@ func Visits(ctx context.Context, db *sql.DB, now time.Time) (VisitSummary, error
 		return out, err
 	}
 	for i := range out.IPs {
-		pages := byIP[out.IPs[i].IP]
-		if len(pages) == 0 && out.IPs[i].LastPath != "" {
-			pages = []VisitPage{{Path: out.IPs[i].LastPath, Count: out.IPs[i].TotalCount, LastAt: out.IPs[i].LastAt}}
-		}
-		out.IPs[i].Pages = pages
+		out.IPs[i].Pages = byIP[out.IPs[i].IP]
 	}
 
 	if err := db.QueryRowContext(ctx, `
@@ -232,7 +229,7 @@ func Visits(ctx context.Context, db *sql.DB, now time.Time) (VisitSummary, error
 			COUNT(DISTINCT CASE WHEN day = ? THEN ip END),
 			COALESCE(SUM(n), 0),
 			COUNT(DISTINCT ip)
-		FROM visits
+		FROM visit_pages
 		WHERE day BETWEEN ? AND ?
 	`, today, today, first, today).Scan(&out.TodayVisits, &out.TodayIPs, &out.TotalVisits, &out.TotalIPs); err != nil {
 		return out, err
@@ -240,7 +237,7 @@ func Visits(ctx context.Context, db *sql.DB, now time.Time) (VisitSummary, error
 
 	drows, err := db.QueryContext(ctx, `
 		SELECT day, SUM(n), COUNT(DISTINCT ip)
-		FROM visits
+		FROM visit_pages
 		WHERE day BETWEEN ? AND ?
 		GROUP BY day
 		ORDER BY day DESC

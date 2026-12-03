@@ -100,13 +100,13 @@ func TestUsageAdminVisitsTab(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := modelusage.RecordVisit(db, now, "203.0.113.10", "/ai-demo/#fde"); err != nil {
+	if err := modelusage.RecordVisit(db, now, "203.0.113.10", "/ai-demo/fde/ai-team-transformation/"); err != nil {
 		t.Fatal(err)
 	}
 	if err := modelusage.RecordVisit(db, now, "203.0.113.10", "/ai-demo/fde/auto-video-editing/"); err != nil {
 		t.Fatal(err)
 	}
-	if err := modelusage.RecordVisit(db, now.AddDate(0, 0, -1), "198.51.100.7", "/ai-demo/"); err != nil {
+	if err := modelusage.RecordVisit(db, now.AddDate(0, 0, -1), "198.51.100.7", "/ai-demo/trade/quotation/"); err != nil {
 		t.Fatal(err)
 	}
 	h := newUsageAdmin(db, "liverpool")
@@ -127,9 +127,25 @@ func TestUsageAdminVisitsTab(t *testing.T) {
 		t.Fatalf("visits tab status: %d", w.Code)
 	}
 	body := w.Body.String()
-	for _, needle := range []string{"页面访问统计", "203.0.113.10", "198.51.100.7", "智能自动视频剪辑与自建云渲染", "FDE 首页", "page-pop", "今日访问<strong>2</strong>", "近 30 天访问<strong>3</strong>", "近 30 天独立 IP<strong>2</strong>"} {
+	for _, needle := range []string{"页面访问统计", "203.0.113.10", "198.51.100.7", "智能自动视频剪辑与自建云渲染", "AI 时代研发团队流程与协作改造", "报价准备与审批", "page-pop", "今日访问<strong>2</strong>", "近 30 天访问<strong>3</strong>", "近 30 天独立 IP<strong>2</strong>"} {
 		if !strings.Contains(body, needle) {
 			t.Errorf("missing %q in visits tab", needle)
+		}
+	}
+	if strings.Contains(body, `class="page-trigger" tabindex="0" title=`) {
+		t.Errorf("page-trigger should not have native title tooltip")
+	}
+}
+
+func TestIsIgnoredVisitPath(t *testing.T) {
+	for _, p := range []string{"", "/", "/ai-demo", "/ai-demo/", "/ai-demo/index.html", "/ai-demo/#fde", "/ai-demo/#fde-pricing", "/ai-demo/?from=1"} {
+		if !isIgnoredVisitPath(p) {
+			t.Errorf("expected %q to be ignored", p)
+		}
+	}
+	for _, p := range []string{"/ai-demo/fde/auto-video-editing/", "/ai-demo/trade/quotation/", "/ai-demo/#school"} {
+		if isIgnoredVisitPath(p) {
+			t.Errorf("expected %q NOT to be ignored", p)
 		}
 	}
 }

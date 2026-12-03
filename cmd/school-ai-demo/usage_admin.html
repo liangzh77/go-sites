@@ -37,7 +37,7 @@
 {{if .Visits.IPs}}
 <div class="table-wrap"><table>
 <thead><tr><th scope="col">IP 地址</th><th scope="col" class="num">今日次数</th><th scope="col" class="num">近 30 天累计</th><th scope="col">最近访问页面</th><th scope="col">最近访问时间</th></tr></thead>
-<tbody>{{range .Visits.IPs}}<tr><th scope="row" class="mono">{{.IP}}</th><td class="num">{{.TodayCount}}</td><td class="num"><strong>{{.TotalCount}}</strong></td><td class="page-cell"><span class="page-trigger" tabindex="0" title="{{.HoverText}}">{{.LastTitle}}{{if gt (len .Pages) 1}}<span class="page-more">{{len .Pages}} 页</span>{{end}}</span>{{if .Pages}}<div class="page-pop"><div class="page-pop-h">近 30 天访问页面明细</div><ul>{{range .Pages}}<li><span>{{.Title}}</span><b>{{.Count}} 次</b></li>{{end}}</ul></div>{{end}}</td><td class="muted">{{.LastAt}}</td></tr>{{end}}</tbody>
+<tbody>{{range .Visits.IPs}}<tr><th scope="row" class="mono">{{.IP}}</th><td class="num">{{.TodayCount}}</td><td class="num"><strong>{{.TotalCount}}</strong></td><td class="page-cell"><span class="page-trigger" tabindex="0">{{.LastTitle}}{{if gt (len .Pages) 1}}<span class="page-more">{{len .Pages}} 页</span>{{end}}</span>{{if .Pages}}<div class="page-pop"><div class="page-pop-h">近 30 天访问页面明细</div><ul>{{range .Pages}}<li><span>{{.Title}}</span><b>{{.Count}} 次</b></li>{{end}}</ul></div>{{end}}</td><td class="muted">{{.LastAt}}</td></tr>{{end}}</tbody>
 </table></div>
 {{else}}
 <p class="muted">暂无访问记录，页面打开后将自动开始统计。</p>

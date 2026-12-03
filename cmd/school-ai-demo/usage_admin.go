@@ -198,6 +198,22 @@ func clientIP(r *http.Request) string {
 	return ""
 }
 
+func isIgnoredVisitPath(rawPath string) bool {
+	p := strings.TrimSpace(rawPath)
+	if q := strings.IndexByte(p, '?'); q >= 0 {
+		p = p[:q]
+	}
+	base, hash, hasHash := strings.Cut(p, "#")
+	base = strings.TrimSuffix(base, "index.html")
+	base = strings.TrimSuffix(base, "/")
+	if base == "" || base == "/ai-demo" {
+		if !hasHash || hash == "" || hash == "fde" || strings.HasPrefix(hash, "fde-") {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *service) handleVisit(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
 	if ip == "" || s.usageDB == nil {
@@ -215,8 +231,9 @@ func (s *service) handleVisit(w http.ResponseWriter, r *http.Request) {
 	if len(path) > 160 {
 		path = path[:160]
 	}
-	if path == "" || !strings.HasPrefix(path, "/") {
-		path = "/ai-demo/"
+	if path == "" || !strings.HasPrefix(path, "/") || isIgnoredVisitPath(path) {
+		w.WriteHeader(http.StatusNoContent)
+		return
 	}
 	if err := modelusage.RecordVisit(s.usageDB, s.clock(), ip, path); err != nil {
 		log.Printf("visit record failed: %v", err)
