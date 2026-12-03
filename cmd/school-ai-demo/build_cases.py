@@ -65,16 +65,16 @@ def page(slug, title, intro, sections, data):
     before, after = before_after[slug]
     compare = '<section class="case-card compare-section"><h2>同一件工作，两种做法</h2><div class="compare"><div><h3>原来的做法</h3><p>'+before+'</p></div><div><h3>这个流程想改变的</h3><p>'+after+'</p></div></div><p class="draft-note">这是模拟工作方式，不是已经测得的客户成效。</p></section>'
     content = f'''<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>{title} · AI Demo</title><meta name="description" content="{esc(intro)}"><link rel="icon" href="../favicon.svg?v=mark-1"><link rel="stylesheet" href="../app.css"><link rel="stylesheet" href="../cases.css"><link rel="stylesheet" href="../case-nav.css"></head>
-<body class="case-page"><header class="nav case-nav"><a class="brand" href="../#trade"><img class="brandmark" src="../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../#trade">← 全部案例</a></header>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>{title} · AI Demo</title><meta name="description" content="{esc(intro)}"><link rel="icon" href="../../favicon.svg?v=mark-1"><link rel="stylesheet" href="../../app.css"><link rel="stylesheet" href="../../cases.css"><link rel="stylesheet" href="../../case-nav.css"></head>
+<body class="case-page"><header class="nav case-nav"><a class="brand" href="../../#trade"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../../#trade">← 全部案例</a></header>
 <main class="case-wrap"><nav class="case-siblings" aria-label="外贸案例">{nav}</nav><header class="case-intro"><span class="case-label">外贸 · {title}</span><h1>{headlines[slug]}</h1><p>{esc(intro)}</p></header>
 {note('业务模拟，非真实客户成果。公司、客户和单据均为虚构；输入与展示结果由人工编写预置，未运行真实模型、未连接邮箱或 ERP。','neutral')}
 <p class="context">宁波澄禾礼品贸易（虚构，12 人） · 德国客户 Harbor Sample Trading / Alex Demo · 2027 年 8 月</p>
 <div class="case-workspace"><div class="case-steps" role="tablist" aria-label="演示步骤"><button type="button" role="tab" id="step-materials" aria-controls="materials" aria-selected="true">① 看原始材料</button><button type="button" role="tab" id="step-result" aria-controls="result" aria-selected="false" tabindex="-1">② 看整理结果</button><button type="button" role="tab" id="step-handoff" aria-controls="handoff" aria-selected="false" tabindex="-1">③ 看如何接手</button></div>
 {sections}</div>{compare}{section('boundaries','落地时，哪些事不能自动做？',checks(data)+note('AI 理解材料、生成草稿；程序负责确定性计算和校验；人批准价格、账期、交期、外发与生产放行。当前页面只演示流程，不执行这些操作。','neutral'))}
-<p class="case-end"><a href="#materials">回到原始材料 ↑</a></p></main><footer>AI Demo · 学校 / 外贸 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../cases.js"></script></body></html>'''
-    path = WEB / slug / 'index.html'
-    path.parent.mkdir(exist_ok=True)
+<p class="case-end"><a href="#materials">回到原始材料 ↑</a></p></main><footer>AI Demo · 学校 / 外贸 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script></body></html>'''
+    path = WEB / 'trade' / slug / 'index.html'
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
 
 
@@ -203,16 +203,16 @@ def vat():
 <div class="step-controls"><button type="button" class="btn btn-o" data-step="days">← 上一步</button><span></span></div></section>'''
 
     content = f'''<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>AI 辅助增值税（VAT）对账 · AI Demo</title><meta name="description" content="用一笔小生意说明算税与对账的区别，再看英国一家 46 人事务所如何在四天里把 VAT 对账做成 AI 备稿、会计签字的流程。">{main_asset}</head>
-<body class="case-page"><header class="nav case-nav"><a class="brand" href="../#accounting"><img class="brandmark" src="../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../#accounting">← 全部案例</a></header>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>AI 辅助增值税（VAT）对账 · AI Demo</title><meta name="description" content="用一笔小生意说明算税与对账的区别，再看英国一家 46 人事务所如何在四天里把 VAT 对账做成 AI 备稿、会计签字的流程。">{main_asset.replace("../", "../../")}</head>
+<body class="case-page"><header class="nav case-nav"><a class="brand" href="../../#accounting"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../../#accounting">← 全部案例</a></header>
 <main class="case-wrap"><nav class="case-siblings" aria-label="会计案例"><a href="../vat-reconciliation/" aria-current="page">01 AI 辅助增值税（VAT）对账</a></nav><header class="case-intro"><span class="case-label">会计 · AI 辅助增值税（VAT）对账</span><h1>VAT 申报前，先把三份材料对上</h1><p>算税只是第一步。发票、账簿和申报表对不上时，差的那几十镑要从凭证里找回来。这一页用一笔小生意讲清楚区别，再看英国一家 46 人事务所的四天试点。</p></header>
 <div class="case-workspace"><div class="case-steps" role="tablist" aria-label="案例步骤"><button type="button" role="tab" id="step-basics" aria-controls="basics" aria-selected="true">① 算税与对账</button><button type="button" role="tab" id="step-days" aria-controls="days" aria-selected="false" tabindex="-1">② 四天试点</button><button type="button" role="tab" id="step-division" aria-controls="division" aria-selected="false" tabindex="-1">③ 谁签字</button></div>
 {basics}
 {days}
 {div_step}</div>
-<p class="case-end"><a href="#basics">回到第一步 ↑</a></p></main><footer>AI Demo · 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../cases.js"></script></body></html>'''
-    path = WEB / 'vat-reconciliation' / 'index.html'
-    path.parent.mkdir(exist_ok=True)
+<p class="case-end"><a href="#basics">回到第一步 ↑</a></p></main><footer>AI Demo · 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script></body></html>'''
+    path = WEB / 'accounting' / 'vat-reconciliation' / 'index.html'
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
 
 
@@ -232,17 +232,18 @@ def fde_page(slug, title, headline, intro, meta_desc, tabs, panels):
         for i, (tid, label) in enumerate(tabs)
     )
     first_id = tabs[0][0]
+    short_slug = slug[4:] if slug.startswith('fde-') else slug
     steps_cls = 'case-steps fde-6tabs' if len(tabs) >= 5 else 'case-steps'
-    assets = '<link rel="icon" href="../favicon.svg?v=mark-1"><link rel="stylesheet" href="../app.css"><link rel="stylesheet" href="../cases.css"><link rel="stylesheet" href="../case-nav.css">'
+    assets = '<link rel="icon" href="../../favicon.svg?v=mark-1"><link rel="stylesheet" href="../../app.css"><link rel="stylesheet" href="../../cases.css"><link rel="stylesheet" href="../../case-nav.css">'
     content = f'''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>{esc(title)} · AI Demo</title><meta name="description" content="{esc(meta_desc)}">{assets}</head>
-<body class="case-page"><header class="nav case-nav"><a class="brand" href="../#fde"><img class="brandmark" src="../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../#fde">← 全部案例</a></header>
+<body class="case-page"><header class="nav case-nav"><a class="brand" href="../../#fde"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../../#fde">← 全部案例</a></header>
 <main class="case-wrap"><header class="case-intro"><span class="case-label">FDE · {esc(title)}</span><h1>{esc(headline)}</h1><p>{esc(intro)}</p></header>
 <div class="case-workspace"><div class="{steps_cls}" role="tablist" aria-label="案例模块">{tab_html}</div>
 {''.join(panels)}</div>
-<p class="case-end"><a href="#{first_id}">回到第一个标签 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../cases.js"></script></body></html>'''
-    path = WEB / slug / 'index.html'
-    path.parent.mkdir(exist_ok=True)
+<p class="case-end"><a href="#{first_id}">回到第一个标签 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script></body></html>'''
+    path = WEB / 'fde' / short_slug / 'index.html'
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
 
 

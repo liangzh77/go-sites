@@ -79,49 +79,49 @@ class CasesTest(unittest.TestCase):
             self.assertIn(phrase,joined)
 
     def test_vat_page_content_and_links(self):
-        page=(WEB/'vat-reconciliation'/'index.html').read_text()
+        page=(WEB/'accounting'/'vat-reconciliation'/'index.html').read_text()
         for text in ['£200','£100','£120','£20','46 人','17 类','DAY 4','AI 备稿，会计签字','vat-diff']:
             self.assertIn(text,page)
         # Removed by client request: four notices and the note/tag that carried them.
         for text in ['公开案例 + 教学示例','天试点 · 来源','教学示例，不是真实客户数据','都是为了讲清概念编的','class="context"','vat-demo-tag','三条边界','不是把整家事务所自动化','50 倍','第三方审计','vat-sub','vat-boundary','IXDYEF22CG8']:
             self.assertNotIn(text,page)
         self.assertNotIn('<p class="case-note"></p>',page)
-        self.assertIn('href="../#accounting"',page)
+        self.assertIn('href="../../#accounting"',page)
         self.assertNotIn('/school-ai-demo/',page)
 
     def test_fde_pages_content_and_anonymization(self):
-        p0a = (WEB / 'fde-auto-video-editing' / 'index.html').read_text()
-        p0b = (WEB / 'fde-ai-team-transformation' / 'index.html').read_text()
-        p1 = (WEB / 'fde-manufacturing-training' / 'index.html').read_text()
-        p2 = (WEB / 'fde-dmv-automation' / 'index.html').read_text()
-        p3 = (WEB / 'fde-litigation-workflow' / 'index.html').read_text()
-        p4 = (WEB / 'fde-influencer-pipeline' / 'index.html').read_text()
-        p5 = (WEB / 'fde-logistics-loading' / 'index.html').read_text()
-        p6 = (WEB / 'fde-spec-coding' / 'index.html').read_text()
-        p7 = (WEB / 'fde-ecommerce-inventory-ads' / 'index.html').read_text()
-        p8 = (WEB / 'fde-trade-local-agent' / 'index.html').read_text()
-        p9 = (WEB / 'fde-industrial-procurement' / 'index.html').read_text()
-        for text in ['停下来的点', '去问别人的点', '重复出现的点', '老师傅才做得对的点', '95%', '80%', 'href="../#fde"']:
+        p0a = (WEB / 'fde' / 'auto-video-editing' / 'index.html').read_text()
+        p0b = (WEB / 'fde' / 'ai-team-transformation' / 'index.html').read_text()
+        p1 = (WEB / 'fde' / 'manufacturing-training' / 'index.html').read_text()
+        p2 = (WEB / 'fde' / 'dmv-automation' / 'index.html').read_text()
+        p3 = (WEB / 'fde' / 'litigation-workflow' / 'index.html').read_text()
+        p4 = (WEB / 'fde' / 'influencer-pipeline' / 'index.html').read_text()
+        p5 = (WEB / 'fde' / 'logistics-loading' / 'index.html').read_text()
+        p6 = (WEB / 'fde' / 'spec-coding' / 'index.html').read_text()
+        p7 = (WEB / 'fde' / 'ecommerce-inventory-ads' / 'index.html').read_text()
+        p8 = (WEB / 'fde' / 'trade-local-agent' / 'index.html').read_text()
+        p9 = (WEB / 'fde' / 'industrial-procurement' / 'index.html').read_text()
+        for text in ['停下来的点', '去问别人的点', '重复出现的点', '老师傅才做得对的点', '95%', '80%', 'href="../../#fde"']:
             self.assertIn(text, p1)
-        for text in ['车管所', '网办', 'OCR', 'RPA', '看、读、判、填、搬', '15 分钟', '3–5 分钟', '1100 件', '98%', 'href="../#fde"']:
+        for text in ['车管所', '网办', 'OCR', 'RPA', '看、读、判、填、搬', '15 分钟', '3–5 分钟', '1100 件', '98%', 'href="../../#fde"']:
             self.assertIn(text, p2)
-        for text in ['非结构化材料', '要件事实', '持续维护', '先建案、再交互', '70%', '14 名被告', 'href="../#fde"']:
+        for text in ['非结构化材料', '要件事实', '持续维护', '先建案、再交互', '70%', '14 名被告', 'href="../../#fde"']:
             self.assertIn(text, p3)
-        for text in ['标准四问', '链路五问', '分工红线', '利他', '数据合规前置', '反替代话术', '18 天', 'href="../#fde"']:
+        for text in ['标准四问', '链路五问', '分工红线', '利他', '数据合规前置', '反替代话术', '18 天', 'href="../../#fde"']:
             self.assertIn(text, p4)
-        for text in ['截面法', '装车指导图', '98 方', '99 方', '8500 元', 'href="../#fde"']:
+        for text in ['截面法', '装车指导图', '98 方', '99 方', '8500 元', 'href="../../#fde"']:
             self.assertIn(text, p5)
-        for text in ['Spec Coding', '调研失真', '暴露不确定性', '由轻到重', '1/3', 'href="../#fde"']:
+        for text in ['Spec Coding', '调研失真', '暴露不确定性', '由轻到重', '1/3', 'href="../../#fde"']:
             self.assertIn(text, p6)
-        for text in ['录屏', 'Supabase', '1 小时以内', '库存—广告联动', '效果基线', 'href="../#fde"']:
+        for text in ['录屏', 'Supabase', '1 小时以内', '库存—广告联动', '效果基线', 'href="../../#fde"']:
             self.assertIn(text, p7)
-        for text in ['数据不出门', 'Harness', '三角尺', '10 分钟', '夜间长任务', 'href="../#fde"']:
+        for text in ['数据不出门', 'Harness', '三角尺', '10 分钟', '夜间长任务', 'href="../../#fde"']:
             self.assertIn(text, p8)
-        for text in ['ERP 不好用', '语义检索', '两周', '允许中途反复', '提前一对一沟通', '这笔钱确实省下来了', 'href="../#fde"']:
+        for text in ['ERP 不好用', '语义检索', '两周', '允许中途反复', '提前一对一沟通', '这笔钱确实省下来了', 'href="../../#fde"']:
             self.assertIn(text, p9)
-        for text in ['高光点', '钩子点', '1 毛 3', '2 分钱', '按需租用', 'href="../#fde"']:
+        for text in ['高光点', '钩子点', '1 毛 3', '2 分钱', '按需租用', 'href="../../#fde"']:
             self.assertIn(text, p0a)
-        for text in ['无限开火权', '用户故事', '自动化测试', 'AI 开发技巧', 'href="../#fde"']:
+        for text in ['无限开火权', '用户故事', '自动化测试', 'AI 开发技巧', 'href="../../#fde"']:
             self.assertIn(text, p0b)
         for p in (p0a, p0b, p1, p2, p3, p4, p5, p6, p7, p8, p9):
             for tab in ['客户简介', '客户诉求', '交付物', '产出成果', '工作流程', '经验教训']:
@@ -140,7 +140,23 @@ class CasesTest(unittest.TestCase):
             self.assertNotIn(word, p9, f'leaked {word} in case 09')
 
     def test_generated_pages_current(self):
-        pages=[WEB/s/'index.html' for s in ['customer-email','quotation','order-validation','vat-reconciliation','fde-auto-video-editing','fde-ai-team-transformation','fde-manufacturing-training','fde-dmv-automation','fde-litigation-workflow','fde-influencer-pipeline','fde-logistics-loading','fde-spec-coding','fde-ecommerce-inventory-ads','fde-trade-local-agent','fde-industrial-procurement']]
+        pages = [
+            WEB / 'trade' / 'customer-email' / 'index.html',
+            WEB / 'trade' / 'quotation' / 'index.html',
+            WEB / 'trade' / 'order-validation' / 'index.html',
+            WEB / 'accounting' / 'vat-reconciliation' / 'index.html',
+            WEB / 'fde' / 'auto-video-editing' / 'index.html',
+            WEB / 'fde' / 'ai-team-transformation' / 'index.html',
+            WEB / 'fde' / 'manufacturing-training' / 'index.html',
+            WEB / 'fde' / 'dmv-automation' / 'index.html',
+            WEB / 'fde' / 'litigation-workflow' / 'index.html',
+            WEB / 'fde' / 'influencer-pipeline' / 'index.html',
+            WEB / 'fde' / 'logistics-loading' / 'index.html',
+            WEB / 'fde' / 'spec-coding' / 'index.html',
+            WEB / 'fde' / 'ecommerce-inventory-ads' / 'index.html',
+            WEB / 'fde' / 'trade-local-agent' / 'index.html',
+            WEB / 'fde' / 'industrial-procurement' / 'index.html',
+        ]
         before=[p.read_bytes() for p in pages]
         subprocess.run(['python3','-B',str(ROOT/'build_cases.py')],check=True,capture_output=True)
         self.assertEqual(before,[p.read_bytes() for p in pages])

@@ -108,6 +108,16 @@
     redir @legacy_school /ai-demo/{re.legacy_school.1}?{query} 308
     redir /ai-demo /ai-demo/ 308
     redir /ai-demo/admin /ai-demo/admin/ 308
+    @legacy_ai_fde path_regexp legacy_ai_fde ^/ai-demo/fde-([^/]+)(/.*)?$
+    redir @legacy_ai_fde /ai-demo/fde/{re.legacy_ai_fde.1}{re.legacy_ai_fde.2} 308
+    @legacy_ai_trade path_regexp legacy_ai_trade ^/ai-demo/(customer-email|quotation|order-validation)(/.*)?$
+    redir @legacy_ai_trade /ai-demo/trade/{re.legacy_ai_trade.1}{re.legacy_ai_trade.2} 308
+    @legacy_ai_accounting path_regexp legacy_ai_accounting ^/ai-demo/(vat-reconciliation)(/.*)?$
+    redir @legacy_ai_accounting /ai-demo/accounting/{re.legacy_ai_accounting.1}{re.legacy_ai_accounting.2} 308
+    @legacy_ai_production path_regexp legacy_ai_production ^/ai-demo/(pop-sticker-studio|ink-story-film|guizang-ppt-skill)(/.*)?$
+    redir @legacy_ai_production /ai-demo/production/{re.legacy_ai_production.1}{re.legacy_ai_production.2} 308
+    @legacy_ai_school path_regexp legacy_ai_school ^/ai-demo/(lesson-plan\.html|essay-review\.html|math-review\.html)$
+    redir @legacy_ai_school /ai-demo/school/{re.legacy_ai_school.1} 308
 
     handle /ai-demo/* {
         @review_api path /ai-demo/api/essay-review /ai-demo/api/essay-review/* /ai-demo/api/math-review /ai-demo/api/math-review/*

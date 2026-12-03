@@ -1,7 +1,11 @@
 (() => {
   'use strict';
+  const scriptSrc = document.currentScript?.src || '';
   if (typeof navigator.sendBeacon === 'function' && /^https?:/.test(location.protocol)) {
-    try { navigator.sendBeacon('../api/visit', location.pathname); } catch (_) {}
+    try {
+      const visitURL = scriptSrc ? new URL('api/visit', scriptSrc).pathname : '/ai-demo/api/visit';
+      navigator.sendBeacon(visitURL, location.pathname);
+    } catch (_) {}
   }
   const $ = id => document.getElementById(id);
   const tabs = [...document.querySelectorAll('.case-steps [role="tab"]')];

@@ -302,7 +302,7 @@
     typeLabel: 'FDE 实战案例',
     tags: () => cardTags,
     note: () => cardNote, cta: '查看案例',
-    open: () => { window.location.href = BASE + '/' + key + '/'; },
+    open: () => { window.location.href = BASE + '/fde/' + key.replace(/^fde-/, '') + '/'; },
   }));
 
   const TRADE_CASES = [
@@ -314,7 +314,7 @@
     typeLabel: '业务模拟 · 预置演示',
     tags: () => ['原始单据', {text: '人工审批', outline: true}],
     note: () => '未连接真实业务系统', cta: '查看案例',
-    open: () => { window.location.href = BASE + '/' + key + '/'; },
+    open: () => { window.location.href = BASE + '/trade/' + key + '/'; },
   }));
 
   // One public accounting case, kept in the same card shape as the trade ones.
@@ -326,7 +326,7 @@
     typeLabel: '公开案例 · 四天试点',
     tags: () => ['46 人所 / 4 天', {text: '会计签字', outline: true}],
     note: () => 'Liam Ottley 公开视频', cta: '查看案例',
-    open: () => { window.location.href = BASE + '/' + key + '/'; },
+    open: () => { window.location.href = BASE + '/accounting/' + key + '/'; },
   }));
 
   const DEMOS = [
@@ -363,7 +363,7 @@
       ],
       note: () => '人教版七上《从百草园到三味书屋》',
       cta: '查看教案',
-      open: () => { window.location.href = BASE + '/lesson-plan.html'; },
+      open: () => { window.location.href = BASE + '/school/lesson-plan.html'; },
     },
     {
       key: 'essay-review',
@@ -376,7 +376,7 @@
       tags: () => ['图片 / 文字', { text: '第二人称 · 100 字以内', outline: true }],
       note: () => 'DeepSeek-V4.1 Flash',
       cta: '试试批改作文',
-      open: () => { window.location.href = BASE + '/essay-review.html'; },
+      open: () => { window.location.href = BASE + '/school/essay-review.html'; },
     },
     {
       key: 'math-review',
@@ -389,7 +389,7 @@
       tags: () => ['上传 / 粘贴图片', { text: '逐题分析', outline: true }],
       note: () => '初一数学 · 需教师复核',
       cta: '查看数学判卷',
-      open: () => { window.location.href = BASE + '/math-review.html'; },
+      open: () => { window.location.href = BASE + '/school/math-review.html'; },
     },
   ];
 
@@ -399,21 +399,21 @@
     glyph: '贴纸', typeLabel: 'Agent Skill', keepTypeEnglish: true, desc: '先画贴纸，再用代码编排动作。同一套素材可以做成滚动互动网页，也可以导出 MP4。',
     tags: () => ['互动网页', { text: '视频', outline: true }],
     note: () => '复制网址即可让 Agent 安装', cta: '介绍与安装',
-    open: () => { window.location.href = BASE + '/pop-sticker-studio/'; },
+    open: () => { window.location.href = BASE + '/production/pop-sticker-studio/'; },
   }, {
     key: 'ink-story-film', cat: 'production', cover: 'ink', title: '水墨视频',
     glyph: '水墨', typeLabel: 'Agent Skill', keepTypeEnglish: true,
     desc: '用几幅静止的插画讲一个故事。先确认分镜，再试听旁白，最后用推拉和横移引导视线。',
     tags: () => ['分镜插画', { text: '视频', outline: true }],
     note: () => '示例：《雪夜访戴》', cta: '介绍与安装',
-    open: () => { window.location.href = BASE + '/ink-story-film/'; },
+    open: () => { window.location.href = BASE + '/production/ink-story-film/'; },
   }, {
     key: 'guizang-ppt-skill', cat: 'production', cover: 'ppt', title: '网页 PPT',
     glyph: '演示', typeLabel: 'Agent Skill', keepTypeEnglish: true,
     desc: '把一篇内容做成能在浏览器里翻页的演示稿。单 HTML 文件，杂志风或瑞士风，自带演讲者模式和备注。',
     tags: () => ['单 HTML 文件', { text: '带演讲模式', outline: true }],
     note: () => '示例：《江雪》十页', cta: '流程与安装',
-    open: () => { window.location.href = BASE + '/guizang-ppt-skill/'; },
+    open: () => { window.location.href = BASE + '/production/guizang-ppt-skill/'; },
   });
 
   DEMOS.push(
@@ -448,21 +448,21 @@
       return `<span class="tg${t.outline ? ' o' : ''}">${escapeHTML(t.text)}</span>`;
     }).join('');
     const cover = d.cover === 'ink'
-      ? '<img class="shot" src="ink-story-film/snow-night-visit/poster.jpg" alt="" width="190" height="107" loading="lazy">'
+      ? '<img class="shot" src="production/ink-story-film/snow-night-visit/poster.jpg" alt="" width="190" height="107" loading="lazy">'
       : d.cover === 'stickers'
-      ? '<img class="shot" src="pop-sticker-studio/style-board.jpg" alt="" width="190" height="107" loading="lazy">'
+      ? '<img class="shot" src="production/pop-sticker-studio/style-board.jpg" alt="" width="190" height="107" loading="lazy">'
       : d.cover === 'ppt'
-      ? '<img class="shot" src="guizang-ppt-skill/jiangxue/poster.jpg" alt="" width="190" height="107" loading="lazy">'
+      ? '<img class="shot" src="production/guizang-ppt-skill/jiangxue/poster.jpg" alt="" width="190" height="107" loading="lazy">'
       : d.cover === 'fde'
       ? `<div class="shot" style="padding:22px;background:#fff;border-radius:12px;font-size:14px;line-height:2;white-space:nowrap">${d.coverText || ''}</div>`
       : d.cover === 'trade'
       ? '<div class="shot" style="padding:22px;background:#fff;border-radius:12px;font-size:14px;line-height:2">原始材料 → 整理校验<br>人工确认 → 再往下走</div>'
       : d.cover === 'slide'
-      ? '<img class="shot" src="lesson/thumbs/slide-01.webp?v=553fc7142a8c" alt="" width="190" height="107">'
+      ? '<img class="shot" src="school/lesson/thumbs/slide-01.webp?v=553fc7142a8c" alt="" width="190" height="107">'
       : d.cover === 'essay'
-        ? '<img class="shot" src="essay/example-aunt.png" alt="" width="190" height="107">'
+        ? '<img class="shot" src="school/essay/example-aunt.png" alt="" width="190" height="107">'
         : d.cover === 'math'
-          ? '<img class="shot" src="math/example-01.png" alt="" width="190" height="107">'
+          ? '<img class="shot" src="school/math/example-01.png" alt="" width="190" height="107">'
           : COVER_FORM;
     const note = d.note ? d.note(tpls) : '';
     return `

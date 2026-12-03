@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>跨境物流智能装车与指导图 · AI Demo</title><meta name="description" content="跨境公路物流如何用大模型调度三维装箱算法、发明截面法并输出打印装车指导图，在约 8500 元硬件成本下实现单车稳定装载约 99 方。"><link rel="icon" href="../../favicon.svg?v=mark-1"><link rel="stylesheet" href="../../app.css"><link rel="stylesheet" href="../../cases.css"><link rel="stylesheet" href="../../case-nav.css"></head>
+<body class="case-page"><header class="nav case-nav"><a class="brand" href="../../#fde"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../../#fde">← 全部案例</a></header>
+<main class="case-wrap"><header class="case-intro"><span class="case-label">FDE · 跨境物流智能装车与指导图</span><h1>把老师傅装车经验，变成一张现场指导图</h1><p>算得出最优解，不代表现场能够执行。面对跨境公路物流「装不满、耗时久」的痛点，用大模型调度专业三维装箱算法，再把结果降维成一张站车门口就能照做的打印装车指导图。</p></header>
+<div class="case-workspace"><div class="case-steps fde-6tabs" role="tablist" aria-label="案例模块"><button type="button" role="tab" id="step-profile" aria-controls="profile" aria-selected="true">客户简介</button><button type="button" role="tab" id="step-needs" aria-controls="needs" aria-selected="false" tabindex="-1">客户诉求</button><button type="button" role="tab" id="step-deliverables" aria-controls="deliverables" aria-selected="false" tabindex="-1">交付物</button><button type="button" role="tab" id="step-results" aria-controls="results" aria-selected="false" tabindex="-1">产出成果</button><button type="button" role="tab" id="step-workflow" aria-controls="workflow" aria-selected="false" tabindex="-1">工作流程</button><button type="button" role="tab" id="step-lessons" aria-controls="lessons" aria-selected="false" tabindex="-1">经验教训</button></div>
+<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>客户简介：按「方」算利润的跨境公路物流装车场景</h2>
+<p class="step-desc">机电产品跨境公路出口按车厢容积计费，装载率不是技术指标，而是直接决定盈亏的利润开关。</p>
+<div class="fde-kv">
+  <div class="fde-kv-item"><div class="fde-kv-k">所属场景</div><div class="fde-kv-v">跨境公路物流 · 机电产品出口装车</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">核心经济账</div><div class="fde-kv-v">一辆约 <strong>110 方</strong>货车，<strong>98 方是保本线</strong>；每超保本线 1 立方米多增收 <strong>100 美元</strong>运费。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">人工现状</div><div class="fde-kv-v">老师傅人工装车需 <strong>5–6 小时</strong>、通常装 95–98 方；缺乏标准三维规划时，整体空间利用率仅 <strong>60%–65%</strong>。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">三方利益结构</div><div class="fde-kv-v">装车工人（按车次计收入）、物流公司（看周转效率）、货主（看每车是否越过 98 方保本线）。</div></div>
+</div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section><section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>客户诉求：不仅要「算得满」，更要让工人站在车门口「照着装得出来」</h2>
+<div class="fde-quote">
+  <span class="fde-quote-label">核心矛盾</span>
+  <p>「算得出最优解，不代表现场能够执行。」</p>
+  <small>过去不少数字化工具只生成复杂三维方案，现场工人看不懂也无法钻进车厢反复挪货，最后还是退回老师傅凭经验装。</small>
+</div>
+<h3>「装不满、耗时久」的三层根因</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">归因 1</span><h3>车厢真实空间不准</h3><p>车辆通常只有外部尺寸，实际可用内净空间受壁厚、保温层影响，比理论数据少 5%–8%。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">归因 2</span><h3>复杂组合人工算不出</h3><p>多车型、多规格货物同时装车，要兼顾空间、重量与顺序，超出人工经验极限且经验无法复制给新人。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">归因 3</span><h3>理论最优无法现场执行</h3><p>要求工人踩踏货物钻进车厢内部搬运或频繁调整位置，在真实装车环境里既不安全也不现实。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section><section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>交付物：大模型调度算法 + 降维成一张纸的装车指导图</h2>
+<p class="step-desc">放弃华而不实的三维大屏，用低成本硬件采集真实尺寸、专业算法精确求解，最终输出一张工人站车门口就能照做的纸质指导图：</p>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 01</span><h3>大模型调度 + Python 三维装箱算法集</h3><p>大模型理解业务需求、调工具与解释结果；Python 算法（3D 高度图追踪、贪心、多策略排序、遗传算法）负责硬核空间计算。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 02</span><h3>可打印「装车指导图」模板</h3><p>包含货物编号、摆放方向、截面示意、装载顺序四要素，工人在装车现场无需频繁看手机或电脑。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 03</span><h3>「截面法」现场作业规则</h3><p>按车厢截面从里向外规划顺序，工人只需站在车门位置依次装载，无需踩踏货物钻进车厢。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 04</span><h3>低成本车厢内净尺寸采集方案</h3><p>用 iPad Pro LiDAR + 激光测距代替昂贵专业三维扫描仪，硬件总成本控制在约 8500 元。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section><section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果：原型实测稳定越过保本线，三方共享增量</h2>
+<div class="fde-metrics">
+  <div class="fde-metric"><div class="fde-metric-val">~99 方</div><div class="fde-metric-label">实测稳定装载量</div><div class="fde-metric-sub">越过 98 方保本线（内净约 108 方车辆 + 11 种规格测试）</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">预计 ~2 小时</div><div class="fde-metric-label">单车装车耗时</div><div class="fde-metric-sub">由人工约 5 小时预计压缩，同工时车次接近翻倍</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">约 8500 元</div><div class="fde-metric-label">尺寸采集硬件成本</div><div class="fde-metric-sub">iPad Pro LiDAR + 激光测距，远低于专业扫描设备</div></div>
+</div>
+<h3>三方增量共赢账</h3>
+<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">参与方</th><th scope="col">增量收益</th></tr></thead><tbody><tr><td>装车工人</td><td>按车次计收入，装车时间压缩后同工时可装更多车次，收入提升</td></tr><tr><td>物流公司</td><td>单车装车更快、车辆周转效率大幅提高</td></tr><tr><td>货主</td><td>每车稳定越过 98 方保本线，每超 1 方多增收 100 美元运费</td></tr></tbody></table></div>
+<p class="case-note neutral">口径说明：当前处于原型验证阶段，99 方为真实车辆与真实规格模拟装载的实测值，装车耗时压至约 2 小时为预计值，汇报时严格区分。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section><section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>工作流程：进现场看装车 → 重设目标函数 → 降维输出</h2>
+<div class="fde-flow">
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 1<br>现场拆解</span>
+    <div class="fde-stage-body">
+      <h3>进装车现场拆出七段流程，听工人反馈改写目标</h3>
+      <p>把装车拆成「真实尺寸获取 → 货物整理 → 方案计算 → 多车调度 → 生成指导 → 现场执行 → 结果反馈」七段；发现理论最优方案要工人钻进车厢操作后，立刻把优化目标改为效率、安全与操作便利的平衡。</p>
+      <div class="fde-stage-out">本阶段产出：七段装车骨架 + 现场可执行四项约束</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 2<br>硬件与算法</span>
+    <div class="fde-stage-body">
+      <h3>低成本测准内净尺寸，大模型与 Python 算法分工</h3>
+      <p>用约 8500 元消费级硬件测准车厢真实内净空间；大模型只负责解析需求与调用工具，复杂三维装箱交给 Python 专业算法求解。</p>
+      <div class="fde-stage-out">本阶段产出：真实车厢尺寸 + 可求解装箱算法</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 3<br>截面法降维</span>
+    <div class="fde-stage-body">
+      <h3>发明「截面法」，把三维算法压成一张打印指导图</h3>
+      <p>放弃手机/电脑三维交互，按车厢截面从里向外排布顺序，输出带编号、方向、截面示意与顺序的纸质指导图，让工人只站在车门口作业。</p>
+      <div class="fde-stage-out">本阶段产出：截面法规则 + 可打印装车指导图</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 4<br>模拟验证</span>
+    <div class="fde-stage-body">
+      <h3>用真实车辆尺寸与 11 种规格目录验证保本线</h3>
+      <p>在长 16.4m × 宽 2.47m × 高 2.67m（内净约 108 方）车辆与 11 种产品目录上模拟装载，不依赖老师傅稳定达到约 99 方，越过 98 方保本线。</p>
+      <div class="fde-stage-out">本阶段产出：越过保本线的原型验证结果</div>
+    </div>
+  </article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section><section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>经验教训：先算经济账，再把可执行性当第一约束</h2>
+<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">踩过的真坑</th><th scope="col">为什么会出问题</th><th scope="col">现场改法</th></tr></thead><tbody><tr><td>算法理论最优，但工人装不进去</td><td>只优化空间利用率，忽略车厢内操作空间与安全限制</td><td>把「现场可执行性」当第一约束，发明从里向外的「截面法」让工人站车门口作业</td></tr><tr><td>做三维可视化大屏，一线不愿看</td><td>装车现场双手忙着搬货，不适合频繁滑手机或看电脑</td><td>输出形态降维：把算法结果压成一张打印纸（编号、方向、截面、顺序）</td></tr><tr><td>专业三维扫描设备太贵</td><td>企业接受度有限，硬件门槛直接卡死项目</td><td>改用 iPad Pro LiDAR + 激光测距，约 8500 元解决精度够用的数据采集</td></tr></tbody></table></div>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">可执行四问</span><h3>检验任何优化方案</h3><p>从哪开始放？顺序合理吗？要不要钻进设备/车厢？符合安全要求吗？</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">增量话术</span><h3>三方分账降抵触</h3><p>不讲「省了多少人」，讲「多出来的车次和方数，工人、物流公司、货主三方一起分」。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="workflow">← 工作流程</button><span></span></div></section></div>
+<p class="case-end"><a href="#profile">回到第一个标签 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script></body></html>

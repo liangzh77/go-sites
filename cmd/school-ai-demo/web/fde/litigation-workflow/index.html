@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>诉讼办案工作流与长期案件记忆 · AI Demo</title><meta name="description" content="商事诉讼团队如何用案件工作台替代聊天框，分析大规模非结构化材料、提炼要件事实并持续维护长期案件记忆，将百万字材料整理效率提升约 70%。"><link rel="icon" href="../../favicon.svg?v=mark-1"><link rel="stylesheet" href="../../app.css"><link rel="stylesheet" href="../../cases.css"><link rel="stylesheet" href="../../case-nav.css"></head>
+<body class="case-page"><header class="nav case-nav"><a class="brand" href="../../#fde"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../../#fde">← 全部案例</a></header>
+<main class="case-wrap"><header class="case-intro"><span class="case-label">FDE · 诉讼办案工作流与长期案件记忆</span><h1>把 AI 嵌进完整办案工作流，持续维护长期案件记忆</h1><p>面对上千页非结构化材料与跨越数月甚至一年以上的复杂诉讼，放弃一次性聊天框，改用「先建案、再交互」的案件工作台，实现历史事件跟踪、要件事实提炼与知识库持续沉淀。</p></header>
+<div class="case-workspace"><div class="case-steps fde-6tabs" role="tablist" aria-label="案例模块"><button type="button" role="tab" id="step-profile" aria-controls="profile" aria-selected="true">客户简介</button><button type="button" role="tab" id="step-needs" aria-controls="needs" aria-selected="false" tabindex="-1">客户诉求</button><button type="button" role="tab" id="step-deliverables" aria-controls="deliverables" aria-selected="false" tabindex="-1">交付物</button><button type="button" role="tab" id="step-results" aria-controls="results" aria-selected="false" tabindex="-1">产出成果</button><button type="button" role="tab" id="step-workflow" aria-controls="workflow" aria-selected="false" tabindex="-1">工作流程</button><button type="button" role="tab" id="step-lessons" aria-controls="lessons" aria-selected="false" tabindex="-1">经验教训</button></div>
+<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>客户简介：被海量卷宗与长周期案情困住的诉讼律师团队</h2>
+<p class="step-desc">商事诉讼团队的真正瓶颈往往不在「查法条慢」，而在海量非结构化材料处理与长达数月甚至一年以上的案件记忆维护。</p>
+<div class="fde-kv">
+  <div class="fde-kv-item"><div class="fde-kv-k">所属行业</div><div class="fde-kv-v">法律服务 · 商事诉讼律师团队</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">核心业务</div><div class="fde-kv-v">商事合同纠纷、公司股权争议等复杂诉讼案件</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">案件材料量级</div><div class="fde-kv-v">单个案件含合同、微信聊天记录、财务凭证、证据文件等数十种材料，动辄<strong>上千页</strong>；复杂案件涉及<strong>十几个当事人</strong>。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">既有工具痛点</div><div class="fde-kv-v">已有法律数据库、文档系统与早期问答工具，但各管一段，律师要在五六个系统间来回切换，案件上下文被割裂，工具沦为单纯查法条。</div></div>
+  <div class="fde-kv-item full"><div class="fde-kv-k">核心矛盾</div><div class="fde-kv-v">律师既是专业决策者，又是被案头整理困住的执行者——仅材料整理就常耗 <strong>3–5 个工作日</strong>，十几个当事人关系梳理要 <strong>2–3 天</strong>。</div></div>
+</div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section><section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>客户诉求：把 AI 嵌进完整办案流程，输出「能直接交付的结果」</h2>
+<div class="fde-quote">
+  <span class="fde-quote-label">核心诉求标准</span>
+  <p>「AI 生成的必须是律师能直接使用、能交付给客户、法院或其他专业人员的结果。」</p>
+  <small>不需要律师学复杂的提示词工程，而是用专业语言直接沟通，解决办案中最耗时的三件事。</small>
+</div>
+<h3>律师团队的三大核心痛点</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">痛点 1</span><h3>大规模非结构化材料</h3><p>合同、聊天记录、凭证混杂上千页，人工通读整理、梳理证据链与人物关系耗时动辄数天。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">痛点 2</span><h3>口语转化为法律要件事实</h3><p>当事人说的是日常口语，需提炼为有法律意义的要件事实并匹配请求权基础，新人与资深律师效率差 3–5 倍。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">痛点 3</span><h3>长期案件信息持续维护</h3><p>诉讼周期数月甚至一年以上，新证据、新争议不断涌入，每次重新进入案件都要花大量时间恢复记忆。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section><section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>交付物：「先建案、再交互」的一体化案件工作台</h2>
+<p class="step-desc">放弃一次性聊天框，将「大模型理解」与「专业系统检索/知识图谱」融进统一案件空间，让 AI 持续陪伴案件全周期：</p>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 01</span><h3>统一案件工作空间（长期记忆容器）</h3><p>先上传案件材料自动建案，所有分析、策略建议、文书草稿与新证据持续沉淀在同一空间，全程可追溯。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 02</span><h3>案件知识图谱与精确检索系统</h3><p>自动生成人物关系、证据关系与法律关系图谱，结合法条结构化检索与判例精确匹配，确保引用可溯源。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 03</span><h3>7 个标准办案模块</h3><p>沿「接案 → 读材料 → 梳事实 → 找依据 → 定策略 → 写文书」拆出 7 个模块，将请求权基础分析等专家思维沉淀为系统节点。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 04</span><h3>自然专业语言交互</h3><p>律师无需学提示词，直接说「基于本案材料分析诉讼策略」「整理证据清单」「形成给客户看的报告」即可调用。</p></article>
+</div>
+<h3>人机分工</h3>
+<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">AI 与案件系统负责</th><th scope="col">律师负责</th></tr></thead><tbody><tr><td>通读大规模非结构化材料，整理案件概要、证据清单与人物关系图谱</td><td>把握核心法律判断与最终诉讼策略选择</td></tr><tr><td>将当事人日常用语提炼为要件事实，结构化检索法条与判例并附依据</td><td>复核关键事实认定与对外法律文书定稿</td></tr><tr><td>在统一案件工作空间持续维护历史事件、新证据与过程记录</td><td>面对客户与法庭沟通，承担专业决策责任</td></tr></tbody></table></div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section><section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果：真实高压案件中验证效率跃升</h2>
+<div class="fde-metrics">
+  <div class="fde-metric"><div class="fde-metric-val">1 个晚上</div><div class="fde-metric-label">14 名被告复杂案件分析</div><div class="fde-metric-sub">过去单被告 2–3 小时，全部需 2–3 天</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">1 天内</div><div class="fde-metric-label">100 万字临期材料整体梳理</div><div class="fde-metric-sub">距开庭 3 天完成脉络梳理与开庭策略</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">约 +70%</div><div class="fde-metric-label">材料整理效率提升</div><div class="fde-metric-sub">对比纯人工整理百万字案件材料</div></div>
+</div>
+<h3>业务侧变化</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">变化 1</span><h3>从执行者回到决策者</h3><p>把海量非结构化阅读、事实整理与记忆恢复交给系统，律师专注策略判断与客户沟通。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">变化 2</span><h3>优秀办案方法可复制</h3><p>资深律师的请求权基础分析与证据链逻辑被工程化沉淀，团队整体交付质量更稳定。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">变化 3</span><h3>快速跨团队推广</h3><p>上线两个月即在多地律师团队中推广使用，验证了产品形态的可复用性。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section><section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>工作流程：贴身跟班 → 拆模块 → 推翻聊天框重做工作台</h2>
+<div class="fde-flow">
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 1<br>贴身观察</span>
+    <div class="fde-stage-body">
+      <h3>从「早上九点打开电脑」跟班，旁听案件讨论会</h3>
+      <p>持续进入真实办案环境，观察律师收邮件、翻卷宗、跨系统查信息的完整动作，旁听合伙人如何从聊天记录里判断当事人真实意思表示，并用四连问锁死交付物：几步？每步交什么？给谁看？什么才算能用？</p>
+      <div class="fde-stage-out">本阶段产出：真实办案链路 + 交付物清单</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 2<br>边界与模块</span>
+    <div class="fde-stage-body">
+      <h3>用一句话划清人机边界，拆出 7 个标准模块</h3>
+      <p>深度访谈合伙人律师：「哪些地方即使省了时间，你们也不放心？」不放心的留给人，重复且高价值的信息处理拆成 7 个标准模块，将专家思维框架转成可执行流程节点。</p>
+      <div class="fde-stage-out">本阶段产出：人机信任边界 + 7 个标准办案模块</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 3<br>形态重构</span>
+    <div class="fde-stage-body">
+      <h3>现场推翻聊天框，改造成「先建案、再交互」工作台</h3>
+      <p>最初做成对话框，现场观察发现律师每次提问前都要重述庞大案情，反而增加负担。果断推翻改为案件工作台：先上传材料自动建知识图谱，AI 带着完整上下文交互并持续记录全过程。</p>
+      <div class="fde-stage-out">本阶段产出：大模型 + 专业知识图谱一体化案件空间</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 4<br>价值引导</span>
+    <div class="fde-stage-body">
+      <h3>首次使用直接上传材料，用当场产出替代说教培训</h3>
+      <p>很多律师第一次进来仍习惯找输入框。不讲教程，直接引导上传第一份真实材料，当场生成案件概要和人物关系图，亲眼见到价值后自然切入日常使用。</p>
+      <div class="fde-stage-out">本阶段产出：真实案件跑通并快速扩散使用</div>
+    </div>
+  </article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section><section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>经验教训：长期项目需要「记忆容器」，可泛化到任意长周期业务</h2>
+<h3>踩过的三个坑与现场改法</h3>
+<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">踩过的真坑</th><th scope="col">为什么会出问题</th><th scope="col">现场改法</th></tr></thead><tbody><tr><td>最初默认做成智能聊天框</td><td>复杂案件信息量巨大，律师每次提问都要重新复述案情，反而更累</td><td>推翻改为「先建案、再交互」的案件工作台，先沉淀上下文与知识图谱再交互</td></tr><tr><td>用户进系统习惯找输入框</td><td>习惯了普通聊天 AI，不理解为什么要先传材料建案</td><td>不做长篇培训，首次使用直接引导上传第一份材料，当场输出概要与人物关系图</td></tr><tr><td>只做通用问答，法律引用不可追溯</td><td>专业法律场景容不得大模型编造法条与判例</td><td>大模型负责理解与提炼，专业系统负责知识图谱、法条检索与判例精确匹配</td></tr></tbody></table></div>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">高度可泛化</span><h3>长期项目 Agent 的通用形态</h3><p>「历史事件持续跟踪 + 专属知识库持续维护」的模式绝不限于诉讼案件，可泛化到大客户跟进、工程项目、咨询交付等任何长周期项目，定制成持续梳理项目的专属 Agent。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">定边界金句</span><h3>一问划清人机分工</h3><p>「哪些地方即使省了时间，你们也不放心？」——把专家真正不放心的策略与签字环节留给人，其余结构化整理交给系统。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="workflow">← 工作流程</button><span></span></div></section></div>
+<p class="case-end"><a href="#profile">回到第一个标签 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script></body></html>
