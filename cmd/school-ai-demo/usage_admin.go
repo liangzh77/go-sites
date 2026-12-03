@@ -57,6 +57,122 @@ type adminView struct {
 	Visits                   modelusage.VisitSummary
 }
 
+var pageTitles = map[string]string{
+	"/ai-demo/":                              "AI Demo 首页",
+	"/ai-demo/#fde":                          "FDE 首页",
+	"/ai-demo/#school":                       "学校分类页",
+	"/ai-demo/#trade":                        "外贸分类页",
+	"/ai-demo/#accounting":                   "会计分类页",
+	"/ai-demo/#production":                   "制作分类页",
+	"/ai-demo/#tools":                        "工具分类页",
+	"/ai-demo/fde/auto-video-editing/":       "智能自动视频剪辑与自建云渲染",
+	"/ai-demo/fde/ai-team-transformation/":   "AI 时代研发团队流程与协作改造",
+	"/ai-demo/fde/manufacturing-training/":   "制造业新人培训与经验沉淀",
+	"/ai-demo/fde/dmv-automation/":           "车管所网办材料自动化审核",
+	"/ai-demo/fde/litigation-workflow/":      "诉讼办案工作流与长期案件记忆",
+	"/ai-demo/fde/influencer-pipeline/":      "跨境电商达人营销链路管理",
+	"/ai-demo/fde/logistics-loading/":        "跨境物流智能装车与指导图",
+	"/ai-demo/fde/spec-coding/":              "基金公司研发团队 Spec Coding 协作转型",
+	"/ai-demo/fde/ecommerce-inventory-ads/":  "跨境电商库存—补货—广告联动",
+	"/ai-demo/fde/trade-local-agent/":        "外贸企业本地资产整理与能力交付",
+	"/ai-demo/fde/industrial-procurement/":   "工业企业采购浪费治理与语义检索",
+	"/ai-demo/trade/customer-email/":         "客户邮件与跟进",
+	"/ai-demo/trade/quotation/":              "报价准备与审批",
+	"/ai-demo/trade/order-validation/":       "订单核对与录入",
+	"/ai-demo/accounting/vat-reconciliation/": "AI 辅助增值税（VAT）对账",
+	"/ai-demo/school/lesson-plan.html":       "生成教案",
+	"/ai-demo/school/essay-review.html":      "批改作文",
+	"/ai-demo/school/math-review.html":       "数学判卷",
+	"/ai-demo/production/pop-sticker-studio/": "波普贴纸工作室",
+	"/ai-demo/production/ink-story-film/":     "水墨视频",
+	"/ai-demo/production/guizang-ppt-skill/":  "网页 PPT",
+}
+
+func resolvePageTitle(rawPath string) string {
+	p := strings.TrimSpace(rawPath)
+	if t, ok := pageTitles[p]; ok {
+		return t
+	}
+	// Strip query string and normalize legacy flat paths to hierarchical ones.
+	if q := strings.IndexByte(p, '?'); q >= 0 {
+		p = p[:q]
+	}
+	if t, ok := pageTitles[p]; ok {
+		return t
+	}
+	// Legacy flat paths
+	if strings.HasPrefix(p, "/ai-demo/fde-") {
+		alt := "/ai-demo/fde/" + strings.TrimPrefix(p, "/ai-demo/fde-")
+		if !strings.HasSuffix(alt, "/") {
+			alt += "/"
+		}
+		if t, ok := pageTitles[alt]; ok {
+			return t
+		}
+	}
+	for _, prefix := range []string{"/ai-demo/trade/", "/ai-demo/accounting/", "/ai-demo/production/", "/ai-demo/school/"} {
+		rest := strings.TrimPrefix(p, "/ai-demo/")
+		if rest != p {
+			if t, ok := pageTitles[prefix+rest]; ok {
+				return t
+			}
+			if !strings.HasSuffix(rest, "/") {
+				if t, ok := pageTitles[prefix+rest+"/"]; ok {
+					return t
+				}
+			}
+		}
+	}
+	// Fallback: strip hash if subpage has a tab hash like #workflow
+	if h := strings.IndexByte(p, '#'); h >= 0 {
+		base := p[:h]
+		if t, ok := pageTitles[base]; ok {
+			return t
+		}
+	}
+	if p == "" {
+		return "AI Demo 首页"
+	}
+	return p
+}
+
+func enrichVisitTitles(vs *modelusage.VisitSummary) {
+	for i := range vs.IPs {
+		ip := &vs.IPs[i]
+		ip.LastTitle = resolvePageTitle(ip.LastPath)
+		// Merge pages that resolve to the same Chinese title (e.g. old flat URL + new hierarchical URL).
+		type merged struct {
+			title  string
+			path   string
+			count  int
+			lastAt string
+		}
+		var order []string
+		byTitle := map[string]*merged{}
+		for _, pg := range ip.Pages {
+			title := resolvePageTitle(pg.Path)
+			if m, ok := byTitle[title]; ok {
+				m.count += pg.Count
+				if pg.LastAt > m.lastAt {
+					m.lastAt = pg.LastAt
+				}
+			} else {
+				order = append(order, title)
+				byTitle[title] = &merged{title: title, path: pg.Path, count: pg.Count, lastAt: pg.LastAt}
+			}
+		}
+		out := make([]modelusage.VisitPage, 0, len(order))
+		var lines []string
+		for _, title := range order {
+			m := byTitle[title]
+			out = append(out, modelusage.VisitPage{Path: m.path, Title: m.title, Count: m.count, LastAt: m.lastAt})
+			lines = append(lines, fmt.Sprintf("%s：%d 次", m.title, m.count))
+		}
+		ip.Pages = out
+		ip.HoverText = strings.Join(lines, "\n")
+	}
+}
+
 func clientIP(r *http.Request) string {
 	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {
 		if parsed := net.ParseIP(ip); parsed != nil {
@@ -244,6 +360,7 @@ func newUsageAdmin(db *sql.DB, password string) http.Handler {
 				http.Error(w, "统计暂时不可用", http.StatusServiceUnavailable)
 				return
 			}
+			enrichVisitTitles(&vs)
 			view = adminView{Tab: "visits", Visits: vs}
 		} else {
 			days, err := modelusage.Days(r.Context(), db, now)

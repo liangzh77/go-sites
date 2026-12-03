@@ -30,6 +30,14 @@ CREATE TABLE IF NOT EXISTS visits(
 	last_at TEXT NOT NULL,
 	last_path TEXT NOT NULL DEFAULT '',
 	PRIMARY KEY (ip, day)
+);
+CREATE TABLE IF NOT EXISTS visit_pages(
+	ip TEXT NOT NULL,
+	day TEXT NOT NULL,
+	path TEXT NOT NULL,
+	n INTEGER NOT NULL,
+	last_at TEXT NOT NULL,
+	PRIMARY KEY (ip, day, path)
 );`); err != nil {
 		db.Close()
 		return nil, err
@@ -94,18 +102,37 @@ func Days(ctx context.Context, db *sql.DB, now time.Time) ([]Day, error) {
 	return out, nil
 }
 
-// RecordVisit increments the per-IP daily page visit counter.
+// RecordVisit increments the per-IP daily page visit counter and per-page breakdown.
 func RecordVisit(db *sql.DB, now time.Time, ip, path string) error {
 	if db == nil || ip == "" {
 		return nil
 	}
+	d := day(now)
 	ts := now.In(shanghai).Format("2006-01-02 15:04:05")
-	_, err := db.Exec(
+	if _, err := db.Exec(
 		`INSERT INTO visits(ip,day,n,last_at,last_path) VALUES(?,?,1,?,?)
 		 ON CONFLICT(ip,day) DO UPDATE SET n=n+1, last_at=excluded.last_at, last_path=excluded.last_path`,
-		ip, day(now), ts, path,
-	)
-	return err
+		ip, d, ts, path,
+	); err != nil {
+		return err
+	}
+	if path != "" {
+		if _, err := db.Exec(
+			`INSERT INTO visit_pages(ip,day,path,n,last_at) VALUES(?,?,?,1,?)
+			 ON CONFLICT(ip,day,path) DO UPDATE SET n=n+1, last_at=excluded.last_at`,
+			ip, d, path, ts,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type VisitPage struct {
+	Path   string
+	Title  string
+	Count  int
+	LastAt string
 }
 
 type VisitIP struct {
@@ -113,7 +140,10 @@ type VisitIP struct {
 	TodayCount int
 	TotalCount int
 	LastPath   string
+	LastTitle  string
 	LastAt     string
+	Pages      []VisitPage
+	HoverText  string
 }
 
 type VisitDay struct {
@@ -163,6 +193,37 @@ func Visits(ctx context.Context, db *sql.DB, now time.Time) (VisitSummary, error
 	}
 	if err := rows.Err(); err != nil {
 		return out, err
+	}
+
+	prows, err := db.QueryContext(ctx, `
+		SELECT ip, path, SUM(n) AS cnt, MAX(last_at) AS max_at
+		FROM visit_pages
+		WHERE day BETWEEN ? AND ?
+		GROUP BY ip, path
+		ORDER BY cnt DESC, max_at DESC
+	`, first, today)
+	if err != nil {
+		return out, err
+	}
+	defer prows.Close()
+	byIP := map[string][]VisitPage{}
+	for prows.Next() {
+		var ip string
+		var vp VisitPage
+		if err := prows.Scan(&ip, &vp.Path, &vp.Count, &vp.LastAt); err != nil {
+			return out, err
+		}
+		byIP[ip] = append(byIP[ip], vp)
+	}
+	if err := prows.Err(); err != nil {
+		return out, err
+	}
+	for i := range out.IPs {
+		pages := byIP[out.IPs[i].IP]
+		if len(pages) == 0 && out.IPs[i].LastPath != "" {
+			pages = []VisitPage{{Path: out.IPs[i].LastPath, Count: out.IPs[i].TotalCount, LastAt: out.IPs[i].LastAt}}
+		}
+		out.IPs[i].Pages = pages
 	}
 
 	if err := db.QueryRowContext(ctx, `

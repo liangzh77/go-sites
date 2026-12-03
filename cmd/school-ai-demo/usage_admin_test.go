@@ -103,7 +103,7 @@ func TestUsageAdminVisitsTab(t *testing.T) {
 	if err := modelusage.RecordVisit(db, now, "203.0.113.10", "/ai-demo/#fde"); err != nil {
 		t.Fatal(err)
 	}
-	if err := modelusage.RecordVisit(db, now, "203.0.113.10", "/ai-demo/fde-auto-video-editing/"); err != nil {
+	if err := modelusage.RecordVisit(db, now, "203.0.113.10", "/ai-demo/fde/auto-video-editing/"); err != nil {
 		t.Fatal(err)
 	}
 	if err := modelusage.RecordVisit(db, now.AddDate(0, 0, -1), "198.51.100.7", "/ai-demo/"); err != nil {
@@ -127,7 +127,7 @@ func TestUsageAdminVisitsTab(t *testing.T) {
 		t.Fatalf("visits tab status: %d", w.Code)
 	}
 	body := w.Body.String()
-	for _, needle := range []string{"页面访问统计", "203.0.113.10", "198.51.100.7", "/ai-demo/fde-auto-video-editing/", "今日访问<strong>2</strong>", "近 30 天访问<strong>3</strong>", "近 30 天独立 IP<strong>2</strong>"} {
+	for _, needle := range []string{"页面访问统计", "203.0.113.10", "198.51.100.7", "智能自动视频剪辑与自建云渲染", "FDE 首页", "page-pop", "今日访问<strong>2</strong>", "近 30 天访问<strong>3</strong>", "近 30 天独立 IP<strong>2</strong>"} {
 		if !strings.Contains(body, needle) {
 			t.Errorf("missing %q in visits tab", needle)
 		}
