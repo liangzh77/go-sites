@@ -9,11 +9,13 @@
 .admin-actions{display:flex;align-items:center;gap:14px}.admin-actions button{font:inherit;cursor:pointer;color:#5242a1;background:#fff;border:1px solid #d9d1ea;border-radius:8px;padding:4px 12px}
 .admin-tabs{display:inline-flex;gap:4px;padding:4px;background:#efece6;border:1px solid #e4e0d8;border-radius:12px;margin:14px 0 4px}.admin-tabs a{text-decoration:none;color:#5f5a53;padding:6px 16px;border-radius:9px;font-size:14.5px;font-weight:500}.admin-tabs a.on{background:#fff;color:#201d19;font-weight:650;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .page-cell{position:relative}.page-trigger{display:inline-flex;align-items:center;gap:6px;cursor:default;color:#201d19;border-bottom:1px dotted #b9b2a8;padding-bottom:1px}.page-more{font-size:11.5px;color:#5242a1;background:#f1eefb;border-radius:999px;padding:0 7px;line-height:1.6}
-.page-pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:260px;max-width:360px;background:#fff;border:1px solid #dfd9cf;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(25,20,15,.14);text-align:left}
+.page-pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:260px;max-width:380px;background:#fff;border:1px solid #dfd9cf;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(25,20,15,.14);text-align:left}
+.page-pop::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}
 .page-cell:hover .page-pop,.page-cell:focus-within .page-pop{display:block}
 .page-pop-h{font-size:12px;font-weight:600;color:#6b655d;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #f0ede7}
-.page-pop ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
-.page-pop li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;line-height:1.5;color:#201d19}
+.page-pop ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.page-pop li a{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;line-height:1.5;color:#201d19;text-decoration:none;padding:4px 6px;margin:0 -6px;border-radius:7px}
+.page-pop li a:hover,.page-pop li a:focus-visible{background:#f5f2fc;color:#5242a1}
 .page-pop li b{font-weight:600;color:#5242a1;white-space:nowrap}
 @media(min-width:760px){.table-wrap{overflow:visible}}
 @media(max-width:640px){.summary.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -37,7 +39,7 @@
 {{if .Visits.IPs}}
 <div class="table-wrap"><table>
 <thead><tr><th scope="col">IP 地址</th><th scope="col" class="num">今日次数</th><th scope="col" class="num">近 30 天累计</th><th scope="col">最近访问页面</th><th scope="col">最近访问时间</th></tr></thead>
-<tbody>{{range .Visits.IPs}}<tr><th scope="row" class="mono">{{.IP}}</th><td class="num">{{.TodayCount}}</td><td class="num"><strong>{{.TotalCount}}</strong></td><td class="page-cell"><span class="page-trigger" tabindex="0">{{.LastTitle}}{{if gt (len .Pages) 1}}<span class="page-more">{{len .Pages}} 页</span>{{end}}</span>{{if .Pages}}<div class="page-pop"><div class="page-pop-h">近 30 天访问页面明细</div><ul>{{range .Pages}}<li><span>{{.Title}}</span><b>{{.Count}} 次</b></li>{{end}}</ul></div>{{end}}</td><td class="muted">{{.LastAt}}</td></tr>{{end}}</tbody>
+<tbody>{{range .Visits.IPs}}<tr><th scope="row" class="mono">{{.IP}}</th><td class="num">{{.TodayCount}}</td><td class="num"><strong>{{.TotalCount}}</strong></td><td class="page-cell"><span class="page-trigger" tabindex="0">{{.LastTitle}}{{if gt (len .Pages) 1}}<span class="page-more">{{len .Pages}} 页</span>{{end}}</span>{{if .Pages}}<div class="page-pop"><div class="page-pop-h">近 30 天访问页面明细</div><ul>{{range .Pages}}<li><a href="{{.Path}}" target="_blank" rel="noopener"><span>{{.Title}}</span><b>{{.Count}} 次</b></a></li>{{end}}</ul></div>{{end}}</td><td class="muted">{{.LastAt}}</td></tr>{{end}}</tbody>
 </table></div>
 {{else}}
 <p class="muted">暂无访问记录，页面打开后将自动开始统计。</p>

@@ -82,17 +82,17 @@ var pageTitles = map[string]string{
 	"/ai-demo/production/guizang-ppt-skill/":            "制作/网页 PPT",
 }
 
-func resolvePageTitle(rawPath string) string {
+func resolvePage(rawPath string) (href, title string) {
 	p := strings.TrimSpace(rawPath)
 	if t, ok := pageTitles[p]; ok {
-		return t
+		return p, t
 	}
 	// Strip query string and normalize legacy flat paths to hierarchical ones.
 	if q := strings.IndexByte(p, '?'); q >= 0 {
 		p = p[:q]
 	}
 	if t, ok := pageTitles[p]; ok {
-		return t
+		return p, t
 	}
 	// Legacy flat paths
 	if strings.HasPrefix(p, "/ai-demo/fde-") {
@@ -101,18 +101,18 @@ func resolvePageTitle(rawPath string) string {
 			alt += "/"
 		}
 		if t, ok := pageTitles[alt]; ok {
-			return t
+			return alt, t
 		}
 	}
 	for _, prefix := range []string{"/ai-demo/trade/", "/ai-demo/accounting/", "/ai-demo/production/", "/ai-demo/school/"} {
 		rest := strings.TrimPrefix(p, "/ai-demo/")
 		if rest != p {
 			if t, ok := pageTitles[prefix+rest]; ok {
-				return t
+				return prefix + rest, t
 			}
 			if !strings.HasSuffix(rest, "/") {
 				if t, ok := pageTitles[prefix+rest+"/"]; ok {
-					return t
+					return prefix + rest + "/", t
 				}
 			}
 		}
@@ -121,19 +121,19 @@ func resolvePageTitle(rawPath string) string {
 	if h := strings.IndexByte(p, '#'); h >= 0 {
 		base := p[:h]
 		if t, ok := pageTitles[base]; ok {
-			return t
+			return base, t
 		}
 	}
-	if p == "" {
-		return "AI Demo 首页"
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") {
+		return "/ai-demo/", p
 	}
-	return p
+	return p, p
 }
 
 func enrichVisitTitles(vs *modelusage.VisitSummary) {
 	for i := range vs.IPs {
 		ip := &vs.IPs[i]
-		ip.LastTitle = resolvePageTitle(ip.LastPath)
+		_, ip.LastTitle = resolvePage(ip.LastPath)
 		// Merge pages that resolve to the same Chinese title (e.g. old flat URL + new hierarchical URL).
 		type merged struct {
 			title  string
@@ -144,7 +144,7 @@ func enrichVisitTitles(vs *modelusage.VisitSummary) {
 		var order []string
 		byTitle := map[string]*merged{}
 		for _, pg := range ip.Pages {
-			title := resolvePageTitle(pg.Path)
+			href, title := resolvePage(pg.Path)
 			if m, ok := byTitle[title]; ok {
 				m.count += pg.Count
 				if pg.LastAt > m.lastAt {
@@ -152,7 +152,7 @@ func enrichVisitTitles(vs *modelusage.VisitSummary) {
 				}
 			} else {
 				order = append(order, title)
-				byTitle[title] = &merged{title: title, path: pg.Path, count: pg.Count, lastAt: pg.LastAt}
+				byTitle[title] = &merged{title: title, path: href, count: pg.Count, lastAt: pg.LastAt}
 			}
 		}
 		out := make([]modelusage.VisitPage, 0, len(order))
