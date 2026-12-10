@@ -183,6 +183,12 @@ https://liangz77.cn {
     handle_path /writing-coach/* {
         reverse_proxy 127.0.0.1:9018
     }
+    redir /motion-studio /motion-studio/ 308
+    handle_path /motion-studio/* {
+        reverse_proxy 127.0.0.1:9028 {
+            flush_interval -1
+        }
+    }
     # Paseo 0.17.4 fixes the WebSocket path at /ws; separate from /relay/.
     @paseo_relay_ws {
         path /ws
