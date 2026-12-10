@@ -1285,6 +1285,12 @@ window.WEBPAGES_DATA = {
         {
           "应用": [
             {
+              "名称": "Motion Studio",
+              "地址": "https://liangz77.cn/motion-studio/",
+              "备注": "中国 | 主站登录",
+              "功能": "动态视频创作工作台：浏览精选参考视频悬停预览、自动补齐提示词，由本机 Mac 渲染并支持多版本迭代修改"
+            },
+            {
               "名称": "FDE 手册",
               "地址": "https://liangz77.cn/fde-playbook/",
               "备注": "中国 | 直连 | 私有",
