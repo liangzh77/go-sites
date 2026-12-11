@@ -600,7 +600,6 @@
   const fileNameEl = $('fname');
   const fileSizeEl = $('fsize');
   const fileRemoveBtn = $('fremove');
-  const consentBox = $('consent');
   const runBtn = $('run');
   const clearBtn = $('clear');
   const runStat = $('runStat');
@@ -636,7 +635,7 @@
       return;
     }
     runBtn.textContent = wbState.configured ? '开始核查文献' : '开始核查文献（模型未配置）';
-    runBtn.disabled = !(consentBox?.checked && hasInput());
+    runBtn.disabled = !hasInput();
   }
 
   function updateCharCount() {
@@ -684,7 +683,6 @@
   });
 
   srcText?.addEventListener('input', updateCharCount);
-  consentBox?.addEventListener('change', updateRunButton);
 
   function setSelectedFile(f) {
     if (!f) {
@@ -879,10 +877,6 @@
 
   runBtn?.addEventListener('click', async () => {
     if (wbState.busy || wbState.quotaSpent) return;
-    if (!consentBox?.checked) {
-      showToast('请先勾选知情同意');
-      return;
-    }
     if (!hasInput()) {
       showToast('请先粘贴论文片段/参考文献或上传文档');
       return;

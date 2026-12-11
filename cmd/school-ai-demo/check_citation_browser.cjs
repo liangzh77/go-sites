@@ -417,10 +417,11 @@ async function waitHTTP(url, timeoutMs = 15000) {
     await key('ArrowLeft', 37);
     assert.equal(await ev("document.activeElement.dataset.ref"), '1');
 
-    // 5. Live Workbench: Sample A -> consent -> run -> verify meter, cards, feedback draft (uses quota 1/2)
+    // 5. Live Workbench: Sample A -> run -> verify meter, cards, feedback draft (uses quota 1/2).
+    // The consent checkbox was removed at the user's request; the page sends consent implicitly.
+    assert.equal(await ev("document.querySelector('#consent')"), null);
     assert.equal(await ev("document.querySelector('#run').disabled"), true);
     await ev("document.querySelector('#fillA').click()");
-    await ev("document.querySelector('#consent').click()");
     assert.equal(await ev("document.querySelector('#run').disabled"), false);
     await ev("document.querySelector('#run').click()");
     await wait("document.querySelectorAll('#liveCards .card').length === 3");
