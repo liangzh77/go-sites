@@ -165,6 +165,15 @@
         reverse_proxy 127.0.0.1:9015
     }
 
+    # AI 雷达（原范凯聚合站）：多源 AI 信息聚合。服务按 /ai-radar 前缀出资源与接口。
+    handle /ai-radar {
+        redir * /ai-radar/ permanent
+    }
+
+    handle /ai-radar/* {
+        reverse_proxy 127.0.0.1:9035
+    }
+
     root * /srv/sites/liangz77.cn/current
     encode zstd gzip
     file_server
