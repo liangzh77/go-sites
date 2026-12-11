@@ -2061,11 +2061,12 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 	okSearchDBs := 0
 
 	needTitleSearch := doiWork == nil || doiTitleSim < 0.82
+	skipLatinIndexes := false
 	if needTitleSearch && (item.Title != "" || item.PMID != "") {
 		// Crossref / OpenAlex barely index Chinese-language titles; searching them
 		// with a pure-Chinese title only burns a request (and occasionally a 12s
 		// timeout) per citation. EuropePMC and the Baidu record check still run.
-		skipLatinIndexes := item.DOI == "" && isMostlyCJK(item.Title)
+		skipLatinIndexes = item.DOI == "" && isMostlyCJK(item.Title)
 		var oaList, crList []*academicWork
 		var oaErr, crErr error
 		var wg sync.WaitGroup
@@ -2285,7 +2286,9 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 	}
 
 	// Rule 4: No high-confidence title match (< 0.82). Strictly enforce Fail-Safe boundaries.
-	if doiNetErr || (needTitleSearch && okSearchDBs == 0) {
+	// A pure-Chinese title intentionally skips Crossref/OpenAlex, so "no source
+	// answered" is not a network problem there — the Chinese branch below handles it.
+	if doiNetErr || (needTitleSearch && okSearchDBs == 0 && !skipLatinIndexes) {
 		setManualCheck(&res, "外部学术库网络波动",
 			"本次连接外部开放学术数据库时全部请求均超时或受限，未能完成自动查证；未检出不代表文献有问题，建议稍后重试或点击下方学术检索链接核对。")
 		return res
