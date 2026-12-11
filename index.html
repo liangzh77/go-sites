@@ -2707,14 +2707,14 @@
                 this.demoPageName = '演示';
                 this.searchPageName = '搜索';
                 this.recommendationPageName = '推荐';
-                this.recommendationStorageKey = 'go-sites:recommendations';
                 this.hasStoredAuthSession = false;
                 this.isAuthenticated = false;
                 this.isEditingRecommendations = false;
                 this.searchQuery = '';
                 this.demoItems = [];
                 this.demoLockedOnly = false;
-                this.recommendationOverrides = this.loadRecommendationOverrides();
+                this.recommendationOverrides = {};
+                this.pendingRecommendationKeys = new Set();
                 this.routePageName = this.getRoutePageName();
                 this.init();
             }
@@ -2728,6 +2728,7 @@
                 // The HttpOnly server session is the only source of truth for
                 // private visibility. localStorage/sessionStorage never grants
                 // access by itself.
+                this.loadRecommendations();
                 this.restoreAuthSession();
             }
 
@@ -4263,7 +4264,7 @@
                             {
                                 "名称": "登录后给常用链接加推荐",
                                 "地址": "#",
-                                "备注": "本机保存",
+                                "备注": "云端保存",
                                 "功能": "推荐列表会出现在第一个标签页，未登录也可以浏览。"
                             }
                         ]
@@ -4273,20 +4274,54 @@
                 return { "类型": groups };
             }
 
-            loadRecommendationOverrides() {
+            async loadRecommendations({ render = true } = {}) {
                 try {
-                    return JSON.parse(localStorage.getItem(this.recommendationStorageKey) || '{}');
+                    const response = await fetch('/api/demo/recommendations', {
+                        credentials: 'same-origin',
+                        cache: 'no-store'
+                    });
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                    const payload = await response.json();
+                    const nextOverrides = payload && payload.overrides && typeof payload.overrides === 'object'
+                        ? payload.overrides
+                        : {};
+                    const changed = JSON.stringify(this.recommendationOverrides) !== JSON.stringify(nextOverrides);
+                    this.recommendationOverrides = nextOverrides;
+
+                    if (render && changed) {
+                        const isSearchFocused = document.activeElement?.id === 'searchInput';
+                        if (isSearchFocused) {
+                            this.refreshRecommendationPageIfNeeded();
+                        } else {
+                            const tabId = this.getTabId(this.currentTab);
+                            const activeContent = document.getElementById(tabId);
+                            const tableScrollTop = activeContent?.querySelector('.table-scroll')?.scrollTop || 0;
+                            const windowScrollX = window.scrollX;
+                            const windowScrollY = window.scrollY;
+
+                            this.renderVisiblePages(this.currentTab || this.routePageName);
+
+                            const restoredContent = document.getElementById(tabId);
+                            const restoredTableScroll = restoredContent?.querySelector('.table-scroll');
+                            if (restoredTableScroll) {
+                                restoredTableScroll.scrollTop = tableScrollTop;
+                            }
+                            window.scrollTo(windowScrollX, windowScrollY);
+                        }
+                    }
                 } catch (error) {
-                    console.error(error);
-                    return {};
+                    console.warn('Recommendations unavailable', error);
                 }
             }
 
-            saveRecommendationOverrides() {
-                localStorage.setItem(
-                    this.recommendationStorageKey,
-                    JSON.stringify(this.recommendationOverrides)
-                );
+            restorePreviousRecommendationOverride(key, hadPrevious, previousValue) {
+                if (hadPrevious) {
+                    this.recommendationOverrides[key] = previousValue;
+                } else {
+                    delete this.recommendationOverrides[key];
+                }
             }
 
             getToolKey(tool) {
@@ -4302,19 +4337,55 @@
                 return tool['推荐'] === true;
             }
 
-            toggleRecommendation(tool) {
+            async toggleRecommendation(tool) {
                 if (!this.isAuthenticated || !this.isEditingRecommendations) return;
 
                 const key = this.getToolKey(tool);
+                if (this.pendingRecommendationKeys.has(key)) return;
+
+                const hadPrevious = Object.prototype.hasOwnProperty.call(this.recommendationOverrides, key);
+                const previousValue = this.recommendationOverrides[key];
                 const nextValue = !this.isRecommended(tool);
+
+                this.pendingRecommendationKeys.add(key);
                 this.recommendationOverrides[key] = nextValue;
-                this.saveRecommendationOverrides();
-                this.syncRecommendationControls(key, nextValue);
+                this.syncRecommendationControls(key, nextValue, true);
                 this.refreshRecommendationPageIfNeeded();
+
+                try {
+                    const response = await fetch('/api/demo/recommendations', {
+                        method: 'PATCH',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ key, recommended: nextValue })
+                    });
+                    if (response.status === 401) {
+                        this.restorePreviousRecommendationOverride(key, hadPrevious, previousValue);
+                        this.handleAuthExpired();
+                        return;
+                    }
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                    const payload = await response.json();
+                    if (payload && payload.overrides && typeof payload.overrides === 'object') {
+                        this.recommendationOverrides = payload.overrides;
+                    }
+                    this.refreshRecommendationPageIfNeeded();
+                } catch (error) {
+                    console.error('Failed to save recommendation', error);
+                    this.restorePreviousRecommendationOverride(key, hadPrevious, previousValue);
+                    this.refreshRecommendationPageIfNeeded();
+                    alert('保存推荐状态失败，请稍后重试。');
+                } finally {
+                    this.pendingRecommendationKeys.delete(key);
+                    this.syncRecommendationControls(key, this.isRecommended(tool), false);
+                }
             }
 
-            syncRecommendationControls(toolKey, isRecommended) {
+            syncRecommendationControls(toolKey, isRecommended, isPending = false) {
                 document.querySelectorAll(`.recommendation-toggle[data-tool-key="${CSS.escape(toolKey)}"]`).forEach(button => {
+                    button.disabled = isPending;
                     button.classList.toggle('is-active', isRecommended);
                     button.textContent = isRecommended ? '已推荐' : '推荐';
                     button.setAttribute('aria-pressed', String(isRecommended));
@@ -4507,7 +4578,12 @@
                 const windowScrollX = window.scrollX;
                 const windowScrollY = window.scrollY;
 
-                this.isEditingRecommendations = !this.isEditingRecommendations;
+                const enteringEditMode = !this.isEditingRecommendations;
+                if (enteringEditMode) {
+                    await this.loadRecommendations({ render: false });
+                }
+
+                this.isEditingRecommendations = enteringEditMode;
                 this.updateEditModeButton();
                 this.renderVisiblePages(this.currentTab);
 
