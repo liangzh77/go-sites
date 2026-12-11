@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fcfbf8">
+<title>论文引用假文献核查 · AI Demo</title>
+<meta name="description" content="高校课程论文与毕业论文参考文献核查演示：AI 拆解引文与正文论断，实时联查 Crossref / OpenAlex / DOI / PubMed，输出差异证据与追问清单，结论由教师复核。">
+<link rel="icon" href="../../favicon.svg?v=mark-1" type="image/svg+xml">
+<link rel="stylesheet" href="../../case-nav.css">
+<link rel="stylesheet" href="citation.css">
+</head>
+<body id="top">
+
+<header class="nav case-nav">
+  <a class="brand" href="../../#college"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a>
+  <a class="case-return" href="../../#college">← 全部案例</a>
+</header>
+
+<main>
+  <!-- A. Hero -->
+  <section class="hero wrap" id="hero">
+    <span class="eyebrow">高校教学 · 论文引用核查</span>
+    <h1>格式看着全对，<br><em>这篇文献真的存在吗？</em></h1>
+    <p class="sub">AI 负责拆引文、跑数据库，程序逐条比对 Crossref / OpenAlex / DOI / PubMed 权威记录，把「张冠李戴的 DOI、无中生有的条目、真文献假引述」变成可核对的证据清单——结论由你下。</p>
+
+    <ol class="mech" aria-label="核查机制">
+      <li><span class="num">1</span>AI 拆解引文与正文论断</li>
+      <li class="arr" aria-hidden="true">→</li>
+      <li><span class="num">2</span>Crossref / OpenAlex / DOI 实时查库</li>
+      <li class="arr" aria-hidden="true">→</li>
+      <li><span class="num">3</span>输出差异证据与追问清单（教师复核）</li>
+    </ol>
+
+    <div class="hero-cta">
+      <a class="btn btn-ink" href="#workbench">核查我的论文片段 ↓</a>
+      <a class="btn btn-ghost" href="#sample">先看一份典型样本 ↓</a>
+    </div>
+  </section>
+
+  <!-- B. Teaching Sample -->
+  <section class="section wrap" id="sample" aria-labelledby="sampleH">
+    <div class="section-head">
+      <span class="eyebrow">教学模拟样本 · 预置查证结果</span>
+      <h2 id="sampleH">一篇课程论文，6 条文献，5 种结局</h2>
+      <p>点击正文中的引用角标，右侧自动定位对应的查库证据卡；点击卡片序号可反向定位正文原句，也可按状态筛选。</p>
+    </div>
+
+    <div class="sample-grid">
+      <!-- Left: Paper sheet -->
+      <article class="paper" aria-label="学生论文节选">
+        <span class="ptag">学生论文节选（教学模拟）</span>
+        <h3>生成式 AI 辅助高校课程学习的教学反思</h3>
+        <div class="pmeta">课程论文节选 · 第 2、3 节 · 参考文献 6 条（涉及真实文献均经 Crossref 核实）</div>
+
+        <p class="body">
+          <span class="sent" data-sent="1">近年来，人工智能在高等教育中的应用研究不断扩展，系统综述指出其在学习分析、智能辅导与课程评估方面呈现出明显潜力<button class="mark" type="button" data-ref="1" data-st="ok" tabindex="0" aria-label="文献1，已核实，查看核查证据"><span class="dot" aria-hidden="true"></span>[1]</button>。</span>
+          <span class="sent" data-sent="2">Li 与 Wang 的跨校区研究表明，AI 辅助写作组的课程论文表现显著优于传统对照组<button class="mark" type="button" data-ref="2" data-st="risk" tabindex="-1" aria-label="文献2，高度可疑，查看核查证据"><span class="dot" aria-hidden="true"></span>[2]</button>；</span>
+          <span class="sent" data-sent="3">Chen 与 Thompson 的追踪研究亦报告生成式反馈持续提升了本科生的学术写作自我效能感<button class="mark" type="button" data-ref="3" data-st="risk" tabindex="-1" aria-label="文献3，高度可疑，查看核查证据"><span class="dot" aria-hidden="true"></span>[3]</button>。</span>
+        </p>
+
+        <p class="body">
+          <span class="sent" data-sent="4">与此同时，学界也开始反思大规模语言模型在语料偏差、能耗与可解释性方面的潜在风险<button class="mark" type="button" data-ref="4" data-st="warn" tabindex="-1" aria-label="文献4，信息有误，查看核查证据"><span class="dot" aria-hidden="true"></span>[4]</button>。</span>
+          <span class="sent" data-sent="5">Vaswani 等人在一项面向 1,200 名本科生的写作对照实验中发现，AI 辅助组学生的独立构思时间下降了 41.8%<button class="mark" type="button" data-ref="5" data-st="quote" tabindex="-1" aria-label="文献5，引述存疑，查看核查证据"><span class="dot" aria-hidden="true"></span>[5]</button>。</span>
+          <span class="sent" data-sent="6">国内学界同样围绕生成式 AI 融入高校课堂教学的实践路径与评价机制展开了讨论<button class="mark" type="button" data-ref="6" data-st="rev" tabindex="-1" aria-label="文献6，待人工复核，查看核查证据"><span class="dot" aria-hidden="true"></span>[6]</button>。</span>
+        </p>
+
+        <div class="refs">
+          <h4>参考文献</h4>
+          <ol>
+            <li data-refli="1">[1] Zawacki-Richter O, Marín V I, Bond M, et al. Systematic review of research on artificial intelligence applications in higher education – where are the educators?. <i>Int J Educ Technol High Educ</i>, 2019, 16: 39. DOI:10.1186/s41239-019-0171-0</li>
+            <li data-refli="2">[2] Li M, Wang Y. Generative AI and college writing: a multi-campus study. <i>Nat Hum Behav</i>, 2023. DOI:10.1038/nature14539</li>
+            <li data-refli="3">[3] Chen X, Thompson R. Longitudinal effects of generative AI feedback on undergraduate academic writing self-efficacy. <i>Assess Eval High Educ</i>, 2024, 49(3): 412–428. DOI:10.1080/02602938.2024.9984127</li>
+            <li data-refli="4">[4] Bender E M, McMillan-Major A. On the dangers of stochastic parrots: can language models be too big?. <i>Journal of Artificial Intelligence Research</i>, 2024, 79: 112–128.</li>
+            <li data-refli="5">[5] Vaswani A, Shazeer N, Parmar N, et al. Attention is all you need. <i>NeurIPS</i>, 2017.</li>
+            <li data-refli="6">[6] 王雪梅, 陈丽. 生成式人工智能融入高校教学的实践路径[J]. <i>现代教育技术</i>, 2022, 32(5): 88–95.</li>
+          </ol>
+        </div>
+      </article>
+
+      <!-- Right: Evidence cards -->
+      <div class="sample-cards">
+        <div class="filters" id="sampleFilters" role="group" aria-label="按核查状态筛选样本">
+          <button class="fchip" type="button" data-f="all" aria-pressed="true">全部 <span class="n">6</span></button>
+          <button class="fchip" type="button" data-f="risk" aria-pressed="false">高度可疑 <span class="n">2</span></button>
+          <button class="fchip" type="button" data-f="warn" aria-pressed="false">信息有误 <span class="n">1</span></button>
+          <button class="fchip" type="button" data-f="quote" aria-pressed="false">引述存疑 <span class="n">1</span></button>
+          <button class="fchip" type="button" data-f="rev" aria-pressed="false">待人工复核 <span class="n">1</span></button>
+          <button class="fchip" type="button" data-f="ok" aria-pressed="false">已核实 <span class="n">1</span></button>
+        </div>
+        <p class="sr-only" aria-live="polite" id="filterStat"></p>
+        <div id="cardList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- C. Live Workbench -->
+  <section class="section wrap" id="workbench" aria-labelledby="wbH">
+    <div class="section-head wb-head">
+      <div class="wb-head-main">
+        <span class="eyebrow">Live Workbench · 实时查证</span>
+        <h2 id="wbH">实时核查论文引用</h2>
+        <p>粘贴论文片段或上传文档，现场连接权威开放学术库逐条核对（单次上限 12,000 字，最多核查前 15 条文献）。</p>
+      </div>
+      <span class="modelstat" id="modelStatus" role="status">
+        <span class="pulse" aria-hidden="true"></span>
+        正在读取核查引擎状态…
+      </span>
+    </div>
+
+    <div class="wb">
+      <div class="wb-tabs" role="tablist" aria-label="输入方式">
+        <button class="wb-tab" type="button" role="tab" id="tab-paste" aria-selected="true" aria-controls="panel-paste" tabindex="0">粘贴论文片段或参考文献</button>
+        <button class="wb-tab" type="button" role="tab" id="tab-file" aria-selected="false" aria-controls="panel-file" tabindex="-1">上传论文文档</button>
+      </div>
+
+      <div class="wb-body">
+        <div id="panel-paste" role="tabpanel" aria-labelledby="tab-paste">
+          <div class="samples-bar">
+            <button class="btn btn-ghost btn-s" type="button" id="fillA">填入测试样例 A（含张冠李戴 DOI 与年份篡改）</button>
+            <button class="btn btn-ghost btn-s" type="button" id="fillB">填入测试样例 B（含乱引数据与中文文献）</button>
+          </div>
+          <textarea class="ta" id="srcText" maxlength="12000" placeholder="建议同时粘贴论文正文段落 + 文末参考文献（可同步核查引述一致性）；也可以仅粘贴参考文献列表或 BibTeX……"></textarea>
+          <div class="ta-count"><span id="charN">0</span> / 12000 字</div>
+        </div>
+
+        <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
+          <div class="drop" id="drop">
+            拖拽文件到此处，或 <label for="file" class="file-pick">点击选择文件</label>
+            <input type="file" id="file" accept=".docx,.txt,.md,.bib" hidden>
+            <div class="drop-sub">支持 .docx / .txt / .md / .bib，单个文件最大 4MB（内存解析，零落盘）</div>
+          </div>
+          <div class="filechip" id="filechip" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+            <span class="fname" id="fname">论文.docx</span>
+            <span class="sz" id="fsize">0 KB</span>
+            <button class="mini" type="button" id="fremove">移除</button>
+          </div>
+        </div>
+
+        <div class="privacy">
+          <strong>隐私提示：</strong>提交前请先删去学生姓名、学号与联系方式。本站不落盘保存提交的论文文本、上传文档或核查报告；外部学术数据库仅接收提取后的单条书目元数据（标题 / 作者 / DOI），不会发送论文正文。
+        </div>
+
+        <label class="consent">
+          <input type="checkbox" id="consent">
+          <span>同意将本次文本发送至模型服务提取引文，并向公开学术数据库（Crossref / OpenAlex / DOI.org / PubMed）查询书目信息</span>
+        </label>
+
+        <div class="submit-row">
+          <button class="btn btn-ink" type="button" id="run" disabled>开始核查文献</button>
+          <button class="btn btn-ghost" type="button" id="clear">清空</button>
+          <span class="runstat" id="runStat" aria-live="polite"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="result" id="liveResult" aria-live="polite">
+      <div class="empty" id="resultEmpty">核查结果将在这里逐条呈现——每条文献一张证据卡，只陈述检索到的记录与差异，结论由你判断。</div>
+    </div>
+  </section>
+
+  <!-- D. Method & Boundaries -->
+  <section class="section wrap" id="boundary" aria-labelledby="bdH">
+    <div class="section-head">
+      <span class="eyebrow">方法与边界</span>
+      <h2 id="bdH">查证讲证据，定性留给人</h2>
+    </div>
+    <div class="bounds">
+      <div class="bound">
+        <h3><span class="bn">1</span>收录范围边界</h3>
+        核对基于 Crossref / OpenAlex / DOI.org / PubMed 等公开学术数据库。无国际 DOI 的中文期刊、图书与学位论文未检出属正常范围，系统一律标记「待人工复核」并提供知网/万方检索词，不据此判定问题。
+      </div>
+      <div class="bound">
+        <h3><span class="bn">2</span>年份浮动边界</h3>
+        Online First 网络首发与正式刊出跨年 1 年是常见出版现象，年份差异在 ±1 年以内仅作备注提示，不计入「信息有误」；外部学术库偶发超时也会安全降级为「待人工复核」。
+      </div>
+      <div class="bound">
+        <h3><span class="bn">3</span>复核与沟通边界</h3>
+        本工具只展示数据库检索事实与字段差异。发现疑点后，建议通过「请学生提供原文 PDF 首页或检索截图 + 课堂/答辩口头追问核心方法与数据出处」进一步确认，不单凭工具结果下定论。
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap">AI Demo · 高校论文引用核查 — 证据来自公开学术数据库，结论由教师复核作出。</div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="citation.js"></script>
+</body>
+</html>

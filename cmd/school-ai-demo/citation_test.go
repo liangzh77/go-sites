@@ -1,0 +1,808 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/liangzh77/go-sites/internal/modelusage"
+)
+
+func buildTestDocx(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, content := range files {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatalf("zip create %s: %v", name, err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatalf("zip write %s: %v", name, err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("zip close: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func TestExtractDocxText(t *testing.T) {
+	t.Run("valid docx with document and endnotes", func(t *testing.T) {
+		raw := buildTestDocx(t, map[string]string{
+			"word/document.xml": `<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:r><w:t>第一段正文</w:t><w:tab/><w:t>引用[1]</w:t></w:r></w:p>
+    <w:p><w:r><w:t>第二段</w:t><w:br/><w:t>换行内容</w:t></w:r></w:p>
+  </w:body>
+</w:document>`,
+			"word/endnotes.xml": `<?xml version="1.0" encoding="UTF-8"?>
+<w:endnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:endnote><w:p><w:r><w:t>[1] Vaswani A, et al. Attention is all you need. 2017.</w:t></w:r></w:p></w:endnote>
+</w:endnotes>`,
+		})
+		text, err := extractDocxText(raw)
+		if err != nil {
+			t.Fatalf("extractDocxText error: %v", err)
+		}
+		for _, want := range []string{"第一段正文\t引用[1]", "第二段\n换行内容", "Attention is all you need"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("extracted text missing %q:\n%s", want, text)
+			}
+		}
+	})
+
+	t.Run("corrupted zip rejected", func(t *testing.T) {
+		if _, err := extractDocxText([]byte("not a zip archive")); err == nil {
+			t.Fatal("expected error for corrupted zip")
+		}
+	})
+
+	t.Run("missing word/document.xml rejected", func(t *testing.T) {
+		raw := buildTestDocx(t, map[string]string{"other.txt": "hello"})
+		if _, err := extractDocxText(raw); err == nil {
+			t.Fatal("expected error when word/document.xml is missing")
+		}
+	})
+
+	t.Run("too many zip entries rejected", func(t *testing.T) {
+		files := map[string]string{
+			"word/document.xml": `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>ok</w:t></w:r></w:p></w:body></w:document>`,
+		}
+		for i := 0; i < citationMaxZipEntries+5; i++ {
+			files[fmt.Sprintf("extra/f%03d.txt", i)] = "x"
+		}
+		raw := buildTestDocx(t, files)
+		if _, err := extractDocxText(raw); err == nil {
+			t.Fatal("expected error when zip entries exceed safety limit")
+		}
+	})
+
+	t.Run("oversized xml stream bounded by LimitReader", func(t *testing.T) {
+		var big strings.Builder
+		big.WriteString(`<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>`)
+		chunk := `<w:p><w:r><w:t>` + strings.Repeat("A", 1000) + `</w:t></w:r></w:p>`
+		// Build > 5MB uncompressed XML (highly compressible in ZIP, well under 4MB raw ZIP).
+		for i := 0; i < 5200; i++ {
+			big.WriteString(chunk)
+		}
+		big.WriteString(`</w:body></w:document>`)
+		raw := buildTestDocx(t, map[string]string{"word/document.xml": big.String()})
+		text, err := extractDocxText(raw)
+		if err != nil {
+			t.Fatalf("expected bounded extraction without crash, got error: %v", err)
+		}
+		if len(text) == 0 || len(text) > citationMaxXMLBytes {
+			t.Fatalf("unexpected bounded length: %d", len(text))
+		}
+	})
+}
+
+func TestCrossrefSubtitleOpenAlexAbstractAndDOI(t *testing.T) {
+	w := parseCrossrefWork(crossrefWork{
+		Title:          []string{"ChatGPT for good?"},
+		Subtitle:       []string{"On opportunities and challenges of large language models for education"},
+		ContainerTitle: []string{"Learning and Individual Differences"},
+		DOI:            "10.1016/j.lindif.2023.102274",
+		Issued:         crossrefDate{DateParts: [][]int{{2023}}},
+		Author: []struct {
+			Given  string `json:"given"`
+			Family string `json:"family"`
+			Name   string `json:"name"`
+		}{{Given: "Enkelejda", Family: "Kasneci"}},
+	})
+	if w == nil {
+		t.Fatal("parseCrossrefWork returned nil")
+	}
+	wantTitle := "ChatGPT for good?: On opportunities and challenges of large language models for education"
+	if w.Title != wantTitle {
+		t.Fatalf("title = %q, want %q", w.Title, wantTitle)
+	}
+
+	abs := reconstructOpenAlexAbstract(map[string][]int{
+		"Transformer":  {1},
+		"The":          {0},
+		"architecture": {2},
+		"translates":   {3},
+		"languages.":   {4},
+	})
+	if abs != "The Transformer architecture translates languages." {
+		t.Fatalf("abstract = %q", abs)
+	}
+
+	// Truncate abstract beyond 1200 runes
+	longInv := map[string][]int{}
+	for i := 0; i < 400; i++ {
+		longInv[fmt.Sprintf("word%03d", i)] = []int{i}
+	}
+	longAbs := reconstructOpenAlexAbstract(longInv)
+	if len([]rune(longAbs)) > citationAbstractMaxRunes {
+		t.Fatalf("abstract runes = %d, want <= %d", len([]rune(longAbs)), citationAbstractMaxRunes)
+	}
+
+	// DOI cleaning
+	for raw, want := range map[string]string{
+		"https://doi.org/10.1038/nature14539.":              "10.1038/nature14539",
+		"doi:10.1145/3442188.3445922)":                      "10.1145/3442188.3445922",
+		"DOI: 10.48550/arXiv.1706.03762,":                   "10.48550/arXiv.1706.03762",
+		"see https://dx.doi.org/10.1186/s41239-019-0171-0;": "10.1186/s41239-019-0171-0",
+	} {
+		if got := cleanDOI(raw); got != want {
+			t.Errorf("cleanDOI(%q) = %q, want %q", raw, got, want)
+		}
+	}
+
+	// Title similarity & author matching
+	if sim := titleSimilarity("Attention is all you need", "Attention Is All You Need"); sim < 0.99 {
+		t.Errorf("exact english similarity = %v", sim)
+	}
+	if !authorsMatch([]string{"Li M", "Wang Y"}, []string{"Ming Li", "Yan Wang"}) {
+		t.Error("expected GB/T 7714 authors Li M, Wang Y to match Ming Li, Yan Wang")
+	}
+	if !authorsMatch([]string{"Kasneci, E."}, []string{"Enkelejda Kasneci", "Kathrin Sessler"}) {
+		t.Error("expected Kasneci, E. to match Enkelejda Kasneci")
+	}
+	if authorsMatch([]string{"FakeAuthor, Z."}, []string{"Yann LeCun", "Geoffrey Hinton"}) {
+		t.Error("expected FakeAuthor not to match LeCun")
+	}
+	if venueConflict("Int J Educ Technol High Educ", "International Journal of Educational Technology in Higher Education") {
+		t.Error("standard ISO abbreviation should not conflict")
+	}
+	if !venueConflict("Journal of Artificial Intelligence Research", "Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency") {
+		t.Error("JAIR vs ACM FAccT should conflict")
+	}
+}
+
+func newMockAcademicServer(t *testing.T, force504 *atomic.Bool) (*httptest.Server, *academicVerifier) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if force504 != nil && force504.Load() {
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return
+		}
+		path := r.URL.Path
+		q := r.URL.Query()
+		w.Header().Set("Content-Type", "application/json")
+
+		switch {
+		// Crossref DOI lookup
+		case strings.HasPrefix(path, "/crossref/works/"):
+			doi := strings.TrimPrefix(path, "/crossref/works/")
+			switch doi {
+			case "10.1186/s41239-019-0171-0":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"message": map[string]any{
+						"title":           []string{"Systematic review of research on artificial intelligence applications in higher education"},
+						"subtitle":        []string{"where are the educators?"},
+						"container-title": []string{"International Journal of Educational Technology in Higher Education"},
+						"DOI":             "10.1186/s41239-019-0171-0",
+						"issued":          map[string]any{"date-parts": [][]int{{2019}}},
+						"author":          []map[string]string{{"given": "Olaf", "family": "Zawacki-Richter"}},
+					},
+				})
+			case "10.1038/nature14539":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"message": map[string]any{
+						"title":           []string{"Deep learning"},
+						"container-title": []string{"Nature"},
+						"DOI":             "10.1038/nature14539",
+						"issued":          map[string]any{"date-parts": [][]int{{2015}}},
+						"author": []map[string]string{
+							{"given": "Yann", "family": "LeCun"},
+							{"given": "Yoshua", "family": "Bengio"},
+							{"given": "Geoffrey", "family": "Hinton"},
+						},
+					},
+				})
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+
+		// Crossref bibliographic search
+		case path == "/crossref/works":
+			bq := strings.ToLower(q.Get("query.bibliographic"))
+			switch {
+			case strings.Contains(bq, "stochastic parrots"):
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"message": map[string]any{
+						"items": []any{map[string]any{
+							"title":           []string{"On the Dangers of Stochastic Parrots: Can Language Models Be Too Big?"},
+							"container-title": []string{"Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency"},
+							"DOI":             "10.1145/3442188.3445922",
+							"issued":          map[string]any{"date-parts": [][]int{{2021}}},
+							"author": []map[string]string{
+								{"given": "Emily M.", "family": "Bender"},
+								{"given": "Timnit", "family": "Gebru"},
+								{"given": "Angelina", "family": "McMillan-Major"},
+							},
+						}},
+					},
+				})
+			case strings.Contains(bq, "attention is all you need"):
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"message": map[string]any{
+						"items": []any{map[string]any{
+							"title":           []string{"Attention Is All You Need"},
+							"container-title": []string{"Advances in Neural Information Processing Systems"},
+							"issued":          map[string]any{"date-parts": [][]int{{2017}}},
+							"author": []map[string]string{
+								{"given": "Ashish", "family": "Vaswani"},
+								{"given": "Noam", "family": "Shazeer"},
+							},
+						}},
+					},
+				})
+			default:
+				_ = json.NewEncoder(w).Encode(map[string]any{"message": map[string]any{"items": []any{}}})
+			}
+
+		// OpenAlex DOI lookup (includes DataCite arXiv DOI that Crossref 404s!)
+		case strings.HasPrefix(path, "/openalex/works/https://doi.org/"):
+			doi := strings.TrimPrefix(path, "/openalex/works/https://doi.org/")
+			switch doi {
+			case "10.48550/arXiv.1706.03762":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"id":               "https://openalex.org/W2963403868",
+					"doi":              "https://doi.org/10.48550/arXiv.1706.03762",
+					"display_name":     "Attention Is All You Need",
+					"publication_year": 2017,
+					"primary_location": map[string]any{"source": map[string]any{"display_name": "arXiv"}},
+					"authorships": []any{
+						map[string]any{"author": map[string]any{"display_name": "Ashish Vaswani"}},
+					},
+					"abstract_inverted_index": map[string][]int{
+						"We": {0}, "propose": {1}, "the": {2}, "Transformer": {3}, "for": {4}, "machine": {5}, "translation.": {6},
+					},
+				})
+			case "10.1186/s41239-019-0171-0":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"id":               "https://openalex.org/W2981920001",
+					"doi":              "https://doi.org/10.1186/s41239-019-0171-0",
+					"display_name":     "Systematic review of research on artificial intelligence applications in higher education – where are the educators?",
+					"publication_year": 2019,
+					"primary_location": map[string]any{"source": map[string]any{"display_name": "International Journal of Educational Technology in Higher Education"}},
+					"authorships": []any{
+						map[string]any{"author": map[string]any{"display_name": "Olaf Zawacki-Richter"}},
+					},
+					"abstract_inverted_index": map[string][]int{
+						"Systematic": {0}, "review": {1}, "of": {2}, "AI": {3}, "in": {4}, "higher": {5}, "education.": {6},
+					},
+				})
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+
+		// OpenAlex search
+		case path == "/openalex/works":
+			sq := strings.ToLower(q.Get("search"))
+			if strings.Contains(sq, "attention is all you need") {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"results": []any{map[string]any{
+						"id":               "https://openalex.org/W2963403868",
+						"display_name":     "Attention Is All You Need",
+						"publication_year": 2017,
+						"primary_location": map[string]any{"source": map[string]any{"display_name": "Advances in Neural Information Processing Systems"}},
+						"authorships": []any{
+							map[string]any{"author": map[string]any{"display_name": "Ashish Vaswani"}},
+							map[string]any{"author": map[string]any{"display_name": "Noam Shazeer"}},
+						},
+						"abstract_inverted_index": map[string][]int{
+							"We": {0}, "propose": {1}, "the": {2}, "Transformer": {3}, "architecture": {4}, "for": {5}, "WMT": {6}, "2014": {7}, "machine": {8}, "translation": {9}, "tasks.": {10},
+						},
+					}},
+				})
+			} else {
+				_ = json.NewEncoder(w).Encode(map[string]any{"results": []any{}})
+			}
+
+		// DOI Handle API
+		case strings.HasPrefix(path, "/doi/api/handles/"):
+			doi := strings.TrimPrefix(path, "/doi/api/handles/")
+			if doi == "10.13328/j.cnki.cn.2023.001" {
+				_ = json.NewEncoder(w).Encode(map[string]any{"responseCode": 1, "handle": doi})
+			} else {
+				w.WriteHeader(http.StatusNotFound)
+				_ = json.NewEncoder(w).Encode(map[string]any{"responseCode": 100})
+			}
+
+		// PubMed esearch
+		case path == "/pubmed/esearch.fcgi":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"esearchresult": map[string]any{"idlist": []string{}},
+			})
+		case path == "/pubmed/esummary.fcgi":
+			_ = json.NewEncoder(w).Encode(map[string]any{"result": map[string]any{}})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	verifier := &academicVerifier{
+		http:         srv.Client(),
+		crossrefBase: srv.URL + "/crossref",
+		openalexBase: srv.URL + "/openalex",
+		doiBase:      srv.URL + "/doi",
+		pubmedBase:   srv.URL + "/pubmed",
+		userAgent:    citationUserAgent,
+	}
+	return srv, verifier
+}
+
+func TestCitationVerificationFiveVerdictsAndFailSafe(t *testing.T) {
+	var force504 atomic.Bool
+	_, verifier := newMockAcademicServer(t, &force504)
+
+	t.Run("verified with +/-1 year Online First tolerance", func(t *testing.T) {
+		res := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "1", Marker: "[1]",
+			Title:   "Systematic review of research on artificial intelligence applications in higher education – where are the educators?",
+			Authors: []string{"Zawacki-Richter O"},
+			Year:    2020, // Actual is 2019 -> diff 1 should stay verified
+			Venue:   "Int J Educ Technol High Educ",
+			DOI:     "10.1186/s41239-019-0171-0",
+			Lang:    "en", DocType: "journal",
+		})
+		if res.Verdict != verdictVerified {
+			t.Fatalf("verdict = %s (%s), want verified; diffs=%v", res.Verdict, res.EvidenceSummary, res.Diffs)
+		}
+		if !strings.Contains(res.EvidenceSummary, "Online First") {
+			t.Errorf("expected Online First tolerance note, got %q", res.EvidenceSummary)
+		}
+	})
+
+	t.Run("DataCite arXiv DOI not misclassified as 404", func(t *testing.T) {
+		res := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "a1", Marker: "[1]",
+			Title:   "Attention Is All You Need",
+			Authors: []string{"Ashish Vaswani"},
+			Year:    2017,
+			Venue:   "arXiv",
+			DOI:     "10.48550/arXiv.1706.03762",
+			Lang:    "en", DocType: "preprint",
+		})
+		if res.Verdict != verdictVerified {
+			t.Fatalf("DataCite DOI verdict = %s (%s), want verified", res.Verdict, res.EvidenceSummary)
+		}
+	})
+
+	t.Run("CNKI handle-only DOI not misclassified as 404", func(t *testing.T) {
+		res := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "c1", Marker: "[1]",
+			Title:   "生成式人工智能融入高校教学的实践路径",
+			Authors: []string{"王雪梅"},
+			Year:    2023,
+			Venue:   "现代教育技术",
+			DOI:     "10.13328/j.cnki.cn.2023.001",
+			Lang:    "zh", DocType: "journal",
+		})
+		if res.Verdict != verdictManualCheck {
+			t.Fatalf("CNKI DOI verdict = %s, want manual_check", res.Verdict)
+		}
+	})
+
+	t.Run("high_risk DOI 404", func(t *testing.T) {
+		res := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "3", Marker: "[3]",
+			Title:   "Longitudinal effects of generative AI feedback on undergraduate academic writing self-efficacy",
+			Authors: []string{"Chen X", "Thompson R"},
+			Year:    2024,
+			Venue:   "Assess Eval High Educ",
+			DOI:     "10.1080/02602938.2024.9984127",
+			Lang:    "en", DocType: "journal",
+		})
+		if res.Verdict != verdictHighRisk {
+			t.Fatalf("verdict = %s, want high_risk", res.Verdict)
+		}
+	})
+
+	t.Run("high_risk hijacked DOI", func(t *testing.T) {
+		res := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "2", Marker: "[2]",
+			Title:   "Generative AI and college writing: a multi-campus study",
+			Authors: []string{"Li M", "Wang Y"},
+			Year:    2023,
+			Venue:   "Nat Hum Behav",
+			DOI:     "10.1038/nature14539",
+			Lang:    "en", DocType: "journal",
+		})
+		if res.Verdict != verdictHighRisk || res.DOIActualWork == nil || res.DOIActualWork.Title != "Deep learning" {
+			t.Fatalf("got verdict=%s doiActual=%+v", res.Verdict, res.DOIActualWork)
+		}
+	})
+
+	t.Run("high_risk english journal unfound across all 200 open DBs", func(t *testing.T) {
+		res := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "e1", Marker: "[1]",
+			Title:   "Completely Nonexistent Randomized Controlled Trial of Quantum Essay Grading in Universities",
+			Authors: []string{"Smith J"},
+			Year:    2024,
+			Venue:   "Nature Education",
+			Lang:    "en", DocType: "journal",
+		})
+		if res.Verdict != verdictHighRisk {
+			t.Fatalf("verdict = %s, want high_risk", res.Verdict)
+		}
+	})
+
+	t.Run("metadata_mismatch year and venue drift", func(t *testing.T) {
+		res := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "4", Marker: "[4]",
+			Title:   "On the dangers of stochastic parrots: can language models be too big?",
+			Authors: []string{"Bender E M", "McMillan-Major A"},
+			Year:    2024,
+			Venue:   "Journal of Artificial Intelligence Research",
+			Lang:    "en", DocType: "journal",
+		})
+		if res.Verdict != verdictMetadataMismatch || len(res.Diffs) < 2 {
+			t.Fatalf("verdict = %s, diffs = %+v", res.Verdict, res.Diffs)
+		}
+	})
+
+	t.Run("manual_check chinese journal without DOI", func(t *testing.T) {
+		res := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "6", Marker: "[6]",
+			Title:   "生成式人工智能融入高校教学的实践路径",
+			Authors: []string{"王雪梅", "陈丽"},
+			Year:    2022,
+			Venue:   "现代教育技术",
+			Lang:    "zh", DocType: "journal",
+		})
+		if res.Verdict != verdictManualCheck {
+			t.Fatalf("verdict = %s, want manual_check", res.Verdict)
+		}
+	})
+
+	t.Run("manual_check fail-safe on external 504 timeout", func(t *testing.T) {
+		force504.Store(true)
+		defer force504.Store(false)
+		res := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "t1", Marker: "[1]",
+			Title:   "Completely Nonexistent Randomized Controlled Trial of Quantum Essay Grading in Universities",
+			Authors: []string{"Smith J"},
+			Year:    2024,
+			Venue:   "Nature Education",
+			Lang:    "en", DocType: "journal",
+		})
+		if res.Verdict != verdictManualCheck {
+			t.Fatalf("504 timeout verdict = %s, want manual_check (never high_risk)", res.Verdict)
+		}
+		if !strings.Contains(res.EvidenceSummary, "超时") {
+			t.Errorf("expected timeout explanation, got %q", res.EvidenceSummary)
+		}
+	})
+}
+
+func TestCitationEndToEndAPIQuotaUsageOriginAndSubpage(t *testing.T) {
+	_, verifier := newMockAcademicServer(t, nil)
+
+	var modelCalls atomic.Int32
+	fakeAI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		call := modelCalls.Add(1)
+		var req struct {
+			Messages []struct {
+				Role    string `json:"role"`
+				Content string `json:"content"`
+			} `json:"messages"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		w.Header().Set("Content-Type", "application/json")
+
+		// Stage 1: extraction
+		if call == 1 || strings.Contains(req.Messages[1].Content, "<paper_submission>") {
+			reply := "```json\n" + `{
+				"hasBodyText": true,
+				"totalDetected": 3,
+				"items": [
+					{
+						"id": "1", "marker": "[1]",
+						"rawCitation": "Vaswani A, Shazeer N. Attention is all you need. NeurIPS, 2017.",
+						"title": "Attention is all you need",
+						"authors": ["Vaswani A", "Shazeer N"],
+						"year": 2017, "venue": "NeurIPS",
+						"lang": "en", "docType": "conference",
+						"inTextClaims": ["Vaswani 等人在 1,200 名本科生写作实验中发现成绩提升 41.8%"]
+					},
+					{
+						"id": "2", "marker": "[2]",
+						"rawCitation": "Li M, Wang Y. Generative AI and college writing: a multi-campus study. Nat Hum Behav, 2023. DOI:10.1038/nature14539",
+						"title": "Generative AI and college writing: a multi-campus study",
+						"authors": ["Li M", "Wang Y"],
+						"year": 2023, "venue": "Nat Hum Behav",
+						"doi": "10.1038/nature14539",
+						"lang": "en", "docType": "journal",
+						"inTextClaims": ["跨校区写作研究显示显著提升"]
+					},
+					{
+						"id": "3", "marker": "[3]",
+						"rawCitation": "王雪梅, 陈丽. 生成式人工智能融入高校教学的实践路径[J]. 现代教育技术, 2022, 32(5): 88-95.",
+						"title": "生成式人工智能融入高校教学的实践路径",
+						"authors": ["王雪梅", "陈丽"],
+						"year": 2022, "venue": "现代教育技术",
+						"lang": "zh", "docType": "journal",
+						"inTextClaims": []
+					}
+				]
+			}` + "\n```"
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"choices": []any{map[string]any{"message": map[string]any{"content": reply}}},
+			})
+			return
+		}
+
+		// Stage 3: claim consistency review -> flip [1] to claim_suspect
+		reply := `{
+			"reviews": [{
+				"id": "1",
+				"suspect": true,
+				"claimAnalysis": "原论文提出 Transformer 机器翻译架构，不含任何本科生写作对照实验或 41.8% 数据。",
+				"teacherQuestion": "请核实该写作实验数据的真实出处并更正引用。"
+			}]
+		}`
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []any{map[string]any{"message": map[string]any{"content": reply}}},
+		})
+	}))
+	defer fakeAI.Close()
+
+	usageDB, err := modelusage.Open(t.TempDir(), time.Now())
+	if err != nil {
+		t.Fatalf("open modelusage: %v", err)
+	}
+	defer usageDB.Close()
+
+	var fillRecorded atomic.Int32
+	ai := &aiClient{
+		apiKey:        "test-key",
+		endpoint:      fakeAI.URL,
+		model:         "fake-citation-model",
+		http:          fakeAI.Client(),
+		recordSuccess: func() { fillRecorded.Add(1) },
+	}
+	svc := newTestService(t, ai)
+	svc.dailyLimit = 2
+	svc.usageDB = usageDB
+	svc.academic = verifier
+
+	// 1. Subdirectory static page 200 OK & trailing slash redirect
+	pageRec := do(t, svc, httptest.NewRequest(http.MethodGet, defaultBasePath+"/college/citation-check/", nil))
+	if pageRec.Code != http.StatusOK || !strings.Contains(pageRec.Body.String(), "论文引用假文献核查") {
+		t.Fatalf("subpage status = %d", pageRec.Code)
+	}
+	redirRec := do(t, svc, httptest.NewRequest(http.MethodGet, defaultBasePath+"/college/citation-check", nil))
+	if redirRec.Code != http.StatusMovedPermanently || redirRec.Header().Get("Location") != defaultBasePath+"/college/citation-check/" {
+		t.Fatalf("subpage redirect = %d loc=%q", redirRec.Code, redirRec.Header().Get("Location"))
+	}
+
+	// 2. Origin 403 rejection
+	badOrigin := httptest.NewRequest(http.MethodPost, defaultBasePath+"/api/citation-check",
+		strings.NewReader(`{"text":"hello","consent":true}`))
+	badOrigin.Header.Set("Content-Type", "application/json")
+	badOrigin.Header.Set("Origin", "https://evil.example")
+	rec := do(t, svc, badOrigin)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin status = %d, want 403", rec.Code)
+	}
+
+	// 3. Consent required (400)
+	noConsent := httptest.NewRequest(http.MethodPost, defaultBasePath+"/api/citation-check",
+		strings.NewReader(`{"text":"hello","consent":false}`))
+	noConsent.Header.Set("Content-Type", "application/json")
+	rec = do(t, svc, noConsent)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing consent status = %d, want 400", rec.Code)
+	}
+
+	// 4. Full end-to-end check (Stage 1 + Stage 2 + Stage 3)
+	req := httptest.NewRequest(http.MethodPost, defaultBasePath+"/api/citation-check",
+		strings.NewReader(`{"text":"正文与参考文献示例","consent":true}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "http://example.com")
+	req.Host = "example.com"
+	rec = do(t, svc, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("citation check status = %d: %s", rec.Code, rec.Body.String())
+	}
+	out := decodeBody(t, rec)
+	summary := out["summary"].(map[string]any)
+	if summary["total"] != float64(3) || summary["claimSuspect"] != float64(1) || summary["highRisk"] != float64(1) || summary["manualCheck"] != float64(1) {
+		t.Fatalf("unexpected summary = %+v", summary)
+	}
+	draft, _ := out["feedbackDraft"].(string)
+	for _, banned := range []string{"学术不端", "作弊", "造假", "实锤", "剽窃"} {
+		if strings.Contains(draft, banned) {
+			t.Errorf("feedbackDraft contains banned accusation word %q", banned)
+		}
+	}
+
+	// Verify modelusage recorded exactly 1 time for "高校/论文引用假文献核查", and 0 times for fill callback!
+	if fillRecorded.Load() != 0 {
+		t.Fatalf("fill recordSuccess was called %d times, want 0", fillRecorded.Load())
+	}
+	todayCount, err := modelusage.TodayCount(context.Background(), usageDB, time.Now())
+	if err != nil || todayCount != 1 {
+		t.Fatalf("modelusage todayCount = %d (err=%v), want 1 (even though Stage 1 & 3 both called AI)", todayCount, err)
+	}
+	days, err := modelusage.DaysRange(context.Background(), usageDB, time.Now(), time.Now())
+	if err != nil || len(days) != 1 || len(days[0].Sources) != 1 || days[0].Sources[0].Source != citationUsageSource || days[0].Sources[0].Count != 1 {
+		t.Fatalf("unexpected usage sources: %+v", days)
+	}
+
+	// Verify usage_admin resolvePage mapping
+	if href, title := resolvePage("/ai-demo/college/citation-check/"); href != "/ai-demo/college/citation-check/" || title != citationUsageSource {
+		t.Fatalf("resolvePage = (%q, %q)", href, title)
+	}
+
+	// 5. Multipart .docx upload test (consumes 2nd quota slot)
+	docxBytes := buildTestDocx(t, map[string]string{
+		"word/document.xml": `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>[1] Vaswani A. Attention is all you need. 2017.</w:t></w:r></w:p></w:body></w:document>`,
+	})
+	var mbuf bytes.Buffer
+	mw := multipart.NewWriter(&mbuf)
+	_ = mw.WriteField("consent", "yes")
+	part, _ := mw.CreateFormFile("file", "paper.docx")
+	_, _ = part.Write(docxBytes)
+	mw.Close()
+	mreq := httptest.NewRequest(http.MethodPost, defaultBasePath+"/api/citation-check", &mbuf)
+	mreq.Header.Set("Content-Type", mw.FormDataContentType())
+	mrec := do(t, svc, mreq)
+	if mrec.Code != http.StatusOK {
+		t.Fatalf("docx upload status = %d: %s", mrec.Code, mrec.Body.String())
+	}
+
+	// 6. Quota exhausted (dailyLimit=2, now used=2) -> 429 QUOTA_EXCEEDED
+	qreq := httptest.NewRequest(http.MethodPost, defaultBasePath+"/api/citation-check",
+		strings.NewReader(`{"text":"再来一次","consent":true}`))
+	qreq.Header.Set("Content-Type", "application/json")
+	qrec := do(t, svc, qreq)
+	if qrec.Code != http.StatusTooManyRequests {
+		t.Fatalf("quota exceeded status = %d, want 429", qrec.Code)
+	}
+	if decodeBody(t, qrec)["code"] != "QUOTA_EXCEEDED" {
+		t.Fatalf("expected QUOTA_EXCEEDED: %s", qrec.Body.String())
+	}
+}
+
+func TestCitationQuotaRefundOnModelFailure(t *testing.T) {
+	failAI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte(`{"error":{"message":"upstream down"}}`))
+	}))
+	defer failAI.Close()
+
+	svc := newTestService(t, &aiClient{apiKey: "k", endpoint: failAI.URL, model: "m", http: failAI.Client()})
+	svc.dailyLimit = 1
+
+	req := httptest.NewRequest(http.MethodPost, defaultBasePath+"/api/citation-check",
+		strings.NewReader(`{"text":"[1] Test paper 2024","consent":true}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := do(t, svc, req)
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want 502", rec.Code)
+	}
+
+	q, err := svc.st.quota(svc.clock(), svc.dailyLimit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q.Used != 0 || q.Remaining != 1 {
+		t.Fatalf("quota should be refunded on AI failure, got %+v", q)
+	}
+}
+
+func TestCitationRateLimitAndBusyConcurrency(t *testing.T) {
+	t.Run("per-IP rate limit trusts X-Real-IP only from loopback", func(t *testing.T) {
+		svc := newTestService(t, &aiClient{apiKey: "k", endpoint: "http://127.0.0.1:1", model: "m", http: http.DefaultClient})
+		now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+		svc.now = func() time.Time { return now }
+
+		for i := 0; i < citationRateLimitPerMin; i++ {
+			req := httptest.NewRequest(http.MethodPost, defaultBasePath+"/api/citation-check",
+				strings.NewReader(`{"text":"","consent":false}`))
+			req.RemoteAddr = "127.0.0.1:54321"
+			req.Header.Set("X-Real-IP", "203.0.113.55")
+			req.Header.Set("Content-Type", "application/json")
+			rec := do(t, svc, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("attempt %d: status = %d, want 400 (before rate limit)", i+1, rec.Code)
+			}
+		}
+		// 6th attempt from same X-Real-IP via loopback -> 429 RATE_LIMITED
+		req6 := httptest.NewRequest(http.MethodPost, defaultBasePath+"/api/citation-check",
+			strings.NewReader(`{"text":"hello","consent":true}`))
+		req6.RemoteAddr = "127.0.0.1:54321"
+		req6.Header.Set("X-Real-IP", "203.0.113.55")
+		req6.Header.Set("Content-Type", "application/json")
+		rec6 := do(t, svc, req6)
+		if rec6.Code != http.StatusTooManyRequests || decodeBody(t, rec6)["code"] != "RATE_LIMITED" {
+			t.Fatalf("6th attempt = %d %s, want 429 RATE_LIMITED", rec6.Code, rec6.Body.String())
+		}
+	})
+
+	t.Run("concurrency semaphore returns 429 BUSY when full", func(t *testing.T) {
+		svc := newTestService(t, &aiClient{apiKey: "k", endpoint: "http://127.0.0.1:1", model: "m", http: http.DefaultClient})
+		svc.initCitationRuntime()
+		// Fill both concurrency slots.
+		svc.citationSem <- struct{}{}
+		svc.citationSem <- struct{}{}
+		defer func() {
+			<-svc.citationSem
+			<-svc.citationSem
+		}()
+
+		req := httptest.NewRequest(http.MethodPost, defaultBasePath+"/api/citation-check",
+			strings.NewReader(`{"text":"[1] Some citation","consent":true}`))
+		req.Header.Set("Content-Type", "application/json")
+		rec := do(t, svc, req)
+		if rec.Code != http.StatusTooManyRequests || decodeBody(t, rec)["code"] != "BUSY" {
+			t.Fatalf("busy status = %d %s, want 429 BUSY", rec.Code, rec.Body.String())
+		}
+	})
+}
+
+func TestNamesakeTitleDisambiguationAndDOISegmentEscape(t *testing.T) {
+	if got := escapeDOISegments("10.1000/abc?x=1#frag"); got != "10.1000/abc%3Fx=1%23frag" {
+		t.Fatalf("escapeDOISegments = %q", got)
+	}
+	item := extractedCitation{
+		Title:   "Attention is all you need",
+		Authors: []string{"Vaswani A", "Shazeer N"},
+		Year:    2017,
+		Venue:   "NeurIPS",
+	}
+	cands := []*academicWork{
+		{
+			Title:   "Attention Is All You Need",
+			Authors: []string{"Some Blogger"},
+			Year:    2025,
+			DOI:     "10.65215/r5bs2d54",
+			Source:  "Crossref",
+		},
+		{
+			Title:    "Attention Is All You Need",
+			Authors:  []string{"Ashish Vaswani", "Noam Shazeer"},
+			Year:     2017,
+			Venue:    "neural information processing systems",
+			Abstract: "We propose the Transformer architecture.",
+			Source:   "OpenAlex",
+		},
+	}
+	best, sim := pickBestCandidate(item, cands)
+	if best == nil || sim < 0.99 || best.Year != 2017 {
+		t.Fatalf("expected 2017 Vaswani candidate, got %+v (sim=%v)", best, sim)
+	}
+	enriched := enrichMatchedCandidate(best, cands)
+	if enriched.DOI == "10.65215/r5bs2d54" {
+		t.Fatalf("enrichMatchedCandidate wrongly merged 2025 namesake DOI onto 2017 work: %+v", enriched)
+	}
+}

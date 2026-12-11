@@ -36,6 +36,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/liangzh77/go-sites/internal/aiprovider"
@@ -67,6 +68,13 @@ type service struct {
 	dailyLimit int
 	usageDB    *sql.DB
 	usageAdmin http.Handler
+
+	// Citation check runtime dependencies (lazily initialized if nil so tests
+	// constructing &service{} directly keep working).
+	citationOnce    sync.Once
+	citationSem     chan struct{}
+	citationLimiter *ipRateLimiter
+	academic        *academicVerifier
 }
 
 func main() {
@@ -205,6 +213,8 @@ func (s *service) routes() http.Handler {
 	mux.HandleFunc("POST "+p+"/admin/{$}", admin)
 	mux.HandleFunc("GET "+p+"/api/state", s.handleState)
 	mux.HandleFunc("POST "+p+"/api/visit", s.handleVisit)
+	mux.HandleFunc("GET "+p+"/api/citation-check/status", s.handleCitationStatus)
+	mux.HandleFunc("POST "+p+"/api/citation-check", s.handleCitationCheck)
 	mux.HandleFunc("GET "+p+"/api/templates/{slug}", s.handleTemplate)
 	mux.HandleFunc("POST "+p+"/api/fill", s.handleFill)
 	mux.HandleFunc("POST "+p+"/api/sessions", s.handleCreateSession)
@@ -225,9 +235,24 @@ func (s *service) routes() http.Handler {
 	})
 	mux.Handle("GET "+p+"/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, p+"/")
-		// A path with no extension is a deep link, not a file: hand it the app
-		// shell so a bookmark or a refresh still loads the page.
-		if name == "" || !strings.Contains(path.Base(name), ".") {
+		if name == "" {
+			serveAsset(w, webRoot, "index.html")
+			return
+		}
+		clean := strings.Trim(name, "/")
+		if clean != "" && !strings.Contains(path.Base(clean), ".") {
+			subIndex := path.Join(clean, "index.html")
+			if _, err := fs.Stat(webRoot, subIndex); err == nil {
+				if !strings.HasSuffix(r.URL.Path, "/") {
+					http.Redirect(w, r, r.URL.Path+"/", http.StatusMovedPermanently)
+					return
+				}
+				serveAsset(w, webRoot, subIndex)
+				return
+			}
+			// A path with no extension and no bundled subdirectory index.html is
+			// a deep link, not a file: hand it the app shell so a bookmark or
+			// refresh still loads the page.
 			serveAsset(w, webRoot, "index.html")
 			return
 		}

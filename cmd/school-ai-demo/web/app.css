@@ -99,6 +99,19 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .mform td{border:1px solid #e4e1da;padding:3px 5px;white-space:nowrap;overflow:hidden;max-width:80px;text-overflow:ellipsis}
 .mform td.l{color:var(--faint)}
 .mform td.f{background:#fdf1ea;color:#222}
+.cover .shot.refshot{padding:9px 10px;bottom:-22px}
+.refshot-paper{display:grid;gap:6px}
+.refshot-bar{width:40%;height:5px;border-radius:3px;background:var(--grad);opacity:.85;margin-bottom:2px}
+.refline{display:flex;align-items:center;gap:6px}
+.rl-sym{width:14px;height:14px;border-radius:50%;font-size:8.5px;font-weight:700;line-height:14px;text-align:center;font-style:normal;flex:none}
+.rl-sym.ok{color:#1e6b3c;background:#edf5ee}
+.rl-sym.risk{color:#a02c1c;background:#faefeb}
+.rl-sym.warn{color:#7a5200;background:#fbf4df}
+.rl-sym.rev{color:#4b5866;background:#eff1f4}
+.rl-bar{height:4.5px;border-radius:3px;background:#e8e6e1;display:block}
+.w70{width:68%}.w62{width:60%}.w55{width:34%}.w48{width:46%}
+.refline.lit{background:#fdf3e7;border-radius:5px;padding:3px 4px;margin:-2px -4px}
+.rl-tag{font-size:8px;font-weight:600;line-height:1;font-style:normal;color:#a02c1c;border:1px dashed #e6c2b4;border-radius:4px;padding:2px 4px;margin-left:auto;white-space:nowrap}
 .tool-title{display:flex;align-items:center;gap:10px}
 .tool-title img{flex:none;object-fit:contain;border-radius:7px}
 .demo .body{padding:16px 10px 0;display:flex;flex-direction:column;flex:1}

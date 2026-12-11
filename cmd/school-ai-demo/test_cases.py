@@ -52,7 +52,7 @@ class CasesTest(unittest.TestCase):
             p=Links();p.feed(path.read_text())
             for link in p.links:
                 self.assertNotIn('/school-ai-demo/',link)
-                if link.startswith(('https:','http:','#','data:')): continue
+                if link.startswith(('https:','http:','#','data:')) or link == './admin/': continue
                 target=(path.parent/link.split('?')[0].split('#')[0]).resolve()
                 self.assertTrue(target.exists(),str(target))
         for path in WEB.rglob('*.js'):
@@ -88,6 +88,32 @@ class CasesTest(unittest.TestCase):
         self.assertNotIn('<p class="case-note"></p>',page)
         self.assertIn('href="../../#accounting"',page)
         self.assertNotIn('/school-ai-demo/',page)
+
+    def test_citation_check_page_structure_and_copy(self):
+        page = (WEB / 'college' / 'citation-check' / 'index.html').read_text()
+        js = (WEB / 'college' / 'citation-check' / 'citation.js').read_text()
+        for text in [
+            'href="../../#college"',
+            'src="../../logo.svg"',
+            'href="../../case-nav.css"',
+            'citation.css',
+            'citation.js',
+            'data-sent="1"',
+            'data-sent="2"',
+            'data-ref="1"',
+            'data-ref="6"',
+            'id="workbench"',
+            'id="consent"',
+            'id="run"',
+            '10.1038/nature14539',
+            '10.1186/s41239-019-0171-0',
+        ]:
+            self.assertIn(text, page)
+        self.assertNotIn('/school-ai-demo/', page)
+        self.assertNotIn('/school-ai-demo/', js)
+        for banned in ['学术不端', '作弊', '造假', '实锤', '剽窃']:
+            self.assertNotIn(banned, page, f'banned accusation word {banned} in citation-check html')
+            self.assertNotIn(banned, js, f'banned accusation word {banned} in citation-check js')
 
     def test_fde_pages_content_and_anonymization(self):
         p0a = (WEB / 'fde' / 'auto-video-editing' / 'index.html').read_text()

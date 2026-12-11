@@ -1,0 +1,944 @@
+(() => {
+  'use strict';
+
+  const ROOT = new URL('../../', location.href).pathname.replace(/\/$/, '');
+  const STATUS_URL = ROOT + '/api/citation-check/status';
+  const CHECK_URL = ROOT + '/api/citation-check';
+  const VISIT_URL = ROOT + '/api/visit';
+
+  if (typeof navigator.sendBeacon === 'function' && /^https?:/.test(location.protocol)) {
+    try {
+      navigator.sendBeacon(VISIT_URL, location.pathname);
+    } catch (_) {}
+  }
+
+  const $ = (id) => document.getElementById(id);
+
+  // --- Utilities & XSS / URL safety ----------------------------------------
+
+  const escapeHTML = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function safeAcademicURL(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const allow = [
+      'https://doi.org/',
+      'https://openalex.org/',
+      'https://pubmed.ncbi.nlm.nih.gov/',
+    ];
+    return allow.some((prefix) => s.startsWith(prefix)) ? s : '';
+  }
+
+  let toastTimer = 0;
+  function showToast(msg) {
+    const el = $('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+  }
+
+  async function copyText(text, okMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(okMsg || '已复制到剪贴板');
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(okMsg || '已复制到剪贴板');
+      } catch (e) {
+        showToast('自动复制失败，请手动选中复制');
+      } finally {
+        ta.remove();
+      }
+    }
+  }
+
+  // --- Five-state mapping --------------------------------------------------
+
+  const VERDICT_META = {
+    verified:          { st: 'ok',    sym: '✓', label: '已核实' },
+    high_risk:         { st: 'risk',  sym: '✕', label: '高度可疑' },
+    metadata_mismatch: { st: 'warn',  sym: '△', label: '信息有误' },
+    claim_suspect:     { st: 'quote', sym: '‽', label: '引述存疑' },
+    manual_check:      { st: 'rev',   sym: '?', label: '待人工复核' },
+  };
+
+  function verdictInfo(verdict) {
+    return VERDICT_META[verdict] || VERDICT_META.manual_check;
+  }
+
+  // --- Preset 6-item teaching sample (Crossref-verified real records) ------
+
+  const SAMPLE_ITEMS = [
+    {
+      id: '1',
+      marker: '[1]',
+      rawCitation: 'Zawacki-Richter O, Marín V I, Bond M, et al. Systematic review of research on artificial intelligence applications in higher education – where are the educators?. Int J Educ Technol High Educ, 2019, 16: 39. DOI:10.1186/s41239-019-0171-0',
+      parsed: {
+        title: 'Systematic review of research on artificial intelligence applications in higher education – where are the educators?',
+        authors: ['Zawacki-Richter O', 'Marín V I', 'Bond M'],
+        year: 2019,
+        venue: 'Int J Educ Technol High Educ',
+        doi: '10.1186/s41239-019-0171-0',
+        lang: 'en',
+        docType: 'journal',
+      },
+      inTextClaims: ['系统综述指出人工智能在高等教育中的学习分析、智能辅导与课程评估方面呈现出明显潜力'],
+      verdict: 'verified',
+      verdictLabel: '已核实',
+      reasonTag: '',
+      evidenceSummary: 'DOI 10.1186/s41239-019-0171-0 有效，标题、作者、发表年份（2019）与期刊（International Journal of Educational Technology in Higher Education）均与 Crossref / OpenAlex 记录吻合，正文概述与原文主题一致。',
+      sourcesChecked: ['Crossref', 'OpenAlex', 'DOI.org'],
+      sourceHits: { Crossref: 'hit', OpenAlex: 'hit', 'DOI.org': 'hit' },
+      matchedWork: {
+        title: 'Systematic review of research on artificial intelligence applications in higher education – where are the educators?',
+        authors: ['Olaf Zawacki-Richter', 'Victoria I. Marín', 'Melissa Bond', 'Franziska Gouverneur'],
+        year: 2019,
+        venue: 'International Journal of Educational Technology in Higher Education',
+        doi: '10.1186/s41239-019-0171-0',
+        url: 'https://doi.org/10.1186/s41239-019-0171-0',
+      },
+      diffs: [],
+      claimAnalysis: '',
+      teacherQuestion: '',
+      searchQuery: '"Systematic review of research on artificial intelligence applications in higher education" Zawacki-Richter 2019',
+    },
+    {
+      id: '2',
+      marker: '[2]',
+      rawCitation: 'Li M, Wang Y. Generative AI and college writing: a multi-campus study. Nat Hum Behav, 2023. DOI:10.1038/nature14539',
+      parsed: {
+        title: 'Generative AI and college writing: a multi-campus study',
+        authors: ['Li M', 'Wang Y'],
+        year: 2023,
+        venue: 'Nat Hum Behav',
+        doi: '10.1038/nature14539',
+        lang: 'en',
+        docType: 'journal',
+      },
+      inTextClaims: ['Li 与 Wang 的跨校区研究表明，AI 辅助写作组的课程论文表现显著优于传统对照组'],
+      verdict: 'high_risk',
+      verdictLabel: '高度可疑',
+      reasonTag: 'DOI 张冠李戴',
+      evidenceSummary: '引文所附 DOI 10.1038/nature14539 实际指向 2015 年 Nature 综述《Deep learning》（LeCun, Bengio & Hinton），与所写标题完全不符，且按标题在 Crossref / OpenAlex 中未检索到匹配记录。',
+      sourcesChecked: ['Crossref', 'OpenAlex', 'DOI.org'],
+      sourceHits: { Crossref: 'hit', OpenAlex: 'hit', 'DOI.org': 'hit' },
+      matchedWork: null,
+      doiActualWork: {
+        title: 'Deep learning',
+        authors: ['Yann LeCun', 'Yoshua Bengio', 'Geoffrey Hinton'],
+        year: 2015,
+        venue: 'Nature',
+        doi: '10.1038/nature14539',
+        url: 'https://doi.org/10.1038/nature14539',
+      },
+      diffs: [],
+      claimAnalysis: '',
+      teacherQuestion: '请提供第 [2] 条文献的原文 PDF 首页或数据库检索页面。所标 DOI 实际对应 2015 年 Nature 综述《Deep learning》，与所引标题不符，请核对是否误填 DOI 或需更换引用来源。',
+      searchQuery: '"Generative AI and college writing: a multi-campus study" Li 2023',
+    },
+    {
+      id: '3',
+      marker: '[3]',
+      rawCitation: 'Chen X, Thompson R. Longitudinal effects of generative AI feedback on undergraduate academic writing self-efficacy. Assess Eval High Educ, 2024, 49(3): 412–428. DOI:10.1080/02602938.2024.9984127',
+      parsed: {
+        title: 'Longitudinal effects of generative AI feedback on undergraduate academic writing self-efficacy',
+        authors: ['Chen X', 'Thompson R'],
+        year: 2024,
+        venue: 'Assess Eval High Educ',
+        doi: '10.1080/02602938.2024.9984127',
+        lang: 'en',
+        docType: 'journal',
+      },
+      inTextClaims: ['Chen 与 Thompson 的追踪研究亦报告生成式反馈持续提升了本科生的学术写作自我效能感'],
+      verdict: 'high_risk',
+      verdictLabel: '高度可疑',
+      reasonTag: 'DOI 不存在 · 全库未检出',
+      evidenceSummary: '所附 DOI 10.1080/02602938.2024.9984127 在 DOI.org、Crossref 与 OpenAlex 均返回 404 不存在，按标题与作者检索开放学术库也未发现对应记录。',
+      sourcesChecked: ['Crossref', 'OpenAlex', 'DOI.org'],
+      sourceHits: { Crossref: 'miss', OpenAlex: 'miss', 'DOI.org': 'miss' },
+      matchedWork: null,
+      diffs: [],
+      claimAnalysis: '',
+      teacherQuestion: '第 [3] 条所附 DOI 返回不存在，且开放学术库按标题未检出该论文；请核对标题、期刊及卷期页码，并提供原文链接或 PDF 首页。',
+      searchQuery: '"Longitudinal effects of generative AI feedback on undergraduate academic writing self-efficacy" Chen 2024',
+    },
+    {
+      id: '4',
+      marker: '[4]',
+      rawCitation: 'Bender E M, McMillan-Major A. On the dangers of stochastic parrots: can language models be too big?. Journal of Artificial Intelligence Research, 2024, 79: 112–128.',
+      parsed: {
+        title: 'On the dangers of stochastic parrots: can language models be too big?',
+        authors: ['Bender E M', 'McMillan-Major A'],
+        year: 2024,
+        venue: 'Journal of Artificial Intelligence Research',
+        doi: '',
+        lang: 'en',
+        docType: 'journal',
+      },
+      inTextClaims: ['学界开始反思大规模语言模型在语料偏差、能耗与可解释性方面的潜在风险'],
+      verdict: 'metadata_mismatch',
+      verdictLabel: '信息有误',
+      reasonTag: '年份与载体不符',
+      evidenceSummary: '权威开放学术库命中同名真实论文（DOI 10.1145/3442188.3445922），但所写发表年份与载体均与官方记录有明显出入。',
+      sourcesChecked: ['Crossref', 'OpenAlex'],
+      sourceHits: { Crossref: 'hit', OpenAlex: 'hit' },
+      matchedWork: {
+        title: 'On the Dangers of Stochastic Parrots: Can Language Models Be Too Big?',
+        authors: ['Emily M. Bender', 'Timnit Gebru', 'Angelina McMillan-Major', 'Shmargaret Shmitchell'],
+        year: 2021,
+        venue: 'Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency (FAccT \'21)',
+        doi: '10.1145/3442188.3445922',
+        url: 'https://doi.org/10.1145/3442188.3445922',
+      },
+      diffs: [
+        { field: '年份', claimed: '2024', actual: '2021' },
+        { field: '发表载体', claimed: 'Journal of Artificial Intelligence Research', actual: 'Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency (FAccT \'21)' },
+        { field: '合著者', claimed: 'Bender E M, McMillan-Major A', actual: 'Emily M. Bender, Timnit Gebru, Angelina McMillan-Major, Shmargaret Shmitchell' },
+      ],
+      claimAnalysis: '',
+      teacherQuestion: '第 [4] 条文献真实存在，但实际发表于 2021 年 ACM FAccT 会议而非 2024 年 JAIR，且遗漏合著者；请按权威记录核对并更正参考文献条目。',
+      searchQuery: '"On the Dangers of Stochastic Parrots" Bender 2021',
+    },
+    {
+      id: '5',
+      marker: '[5]',
+      rawCitation: 'Vaswani A, Shazeer N, Parmar N, et al. Attention is all you need. NeurIPS, 2017.',
+      parsed: {
+        title: 'Attention is all you need',
+        authors: ['Vaswani A', 'Shazeer N', 'Parmar N'],
+        year: 2017,
+        venue: 'NeurIPS',
+        doi: '',
+        lang: 'en',
+        docType: 'conference',
+      },
+      inTextClaims: ['Vaswani 等人在一项面向 1,200 名本科生的写作对照实验中发现，AI 辅助组学生的独立构思时间下降了 41.8%'],
+      verdict: 'claim_suspect',
+      verdictLabel: '引述存疑',
+      reasonTag: '真文献 · 正文数据失实',
+      evidenceSummary: '文献《Attention Is All You Need》（2017）本身真实存在，但正文引述的本科生写作对照实验与原论文内容明显背离。',
+      sourcesChecked: ['Crossref', 'OpenAlex'],
+      sourceHits: { Crossref: 'hit', OpenAlex: 'hit' },
+      matchedWork: {
+        title: 'Attention Is All You Need',
+        authors: ['Ashish Vaswani', 'Noam Shazeer', 'Niki Parmar', 'Jakob Uszkoreit'],
+        year: 2017,
+        venue: 'Advances in Neural Information Processing Systems (NeurIPS)',
+        doi: '',
+        url: 'https://openalex.org/W2963403868',
+      },
+      diffs: [],
+      claimAnalysis: '该论文提出 Transformer 神经网络架构，核心实验为 WMT 2014 英德 / 英法机器翻译任务，不包含任何高校本科生写作对照实验或「独立构思时间下降 41.8%」的数据。',
+      teacherQuestion: '第 [5] 条文献本身真实存在，但其研究内容为机器翻译架构，不含「1,200 名本科生写作对照实验」；请核实该数据的真实出处并更正引用或调整正文表述。',
+      searchQuery: '"Attention Is All You Need" Vaswani 2017',
+    },
+    {
+      id: '6',
+      marker: '[6]',
+      rawCitation: '王雪梅, 陈丽. 生成式人工智能融入高校教学的实践路径[J]. 现代教育技术, 2022, 32(5): 88–95.',
+      parsed: {
+        title: '生成式人工智能融入高校教学的实践路径',
+        authors: ['王雪梅', '陈丽'],
+        year: 2022,
+        venue: '现代教育技术',
+        doi: '',
+        lang: 'zh',
+        docType: 'journal',
+      },
+      inTextClaims: ['国内学界围绕生成式 AI 融入高校课堂教学的实践路径与评价机制展开了讨论'],
+      verdict: 'manual_check',
+      verdictLabel: '待人工复核',
+      reasonTag: '中文期刊 · 需查知网/万方',
+      evidenceSummary: '中文期刊大多未注册国际 DOI，国际开放学术库覆盖有限；未检出属正常范围，不代表文献存在问题，请前往知网或万方核对。',
+      sourcesChecked: ['Crossref', 'OpenAlex'],
+      sourceHits: { Crossref: 'miss', OpenAlex: 'miss' },
+      matchedWork: null,
+      diffs: [],
+      claimAnalysis: '',
+      teacherQuestion: '第 [6] 条为无国际 DOI 的中文期刊文献，请点击右侧按钮复制检索词，前往知网（CNKI）或万方核对刊期与页码。',
+      searchQuery: '王雪梅 生成式人工智能融入高校教学的实践路径 现代教育技术 2022',
+    },
+  ];
+
+  // --- Shared Evidence Card Renderer (strictly escaped) --------------------
+
+  const ARROW_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+
+  function renderCardHTML(item, opts = {}) {
+    const info = verdictInfo(item.verdict);
+    const cardPrefix = opts.prefix || 'card-';
+    const cardId = cardPrefix + encodeURIComponent(item.id);
+    const isSample = !!opts.isSample;
+
+    const sourcesHTML = (item.sourcesChecked || []).map((src) => {
+      let cls = 'src';
+      if (item.sourceHits && item.sourceHits[src]) {
+        cls += ' ' + item.sourceHits[src];
+      } else if (item.verdict === 'verified' || item.verdict === 'metadata_mismatch' || item.verdict === 'claim_suspect') {
+        cls += ' hit';
+      } else if (item.verdict === 'high_risk' && !item.doiActualWork) {
+        cls += ' miss';
+      }
+      return `<span class="${cls}">${escapeHTML(src)}</span>`;
+    }).join('');
+
+    const idxTag = isSample
+      ? `<button class="idx" type="button" data-jump-ref="${escapeHTML(item.id)}" title="定位到左侧正文引述">${escapeHTML(item.marker)}</button>`
+      : `<span class="idx">${escapeHTML(item.marker)}</span>`;
+
+    const subtagHTML = item.reasonTag
+      ? `<span class="subtag st-${info.st}">${escapeHTML(item.reasonTag)}</span>`
+      : '';
+
+    const okInline = item.verdict === 'claim_suspect'
+      ? ' <span class="cit-ok-note">（书目本身已核实 ✓）</span>'
+      : '';
+
+    const claims = Array.isArray(item.inTextClaims) ? item.inTextClaims.filter(Boolean) : [];
+    const saidHTML = claims.length
+      ? `<p class="said"><b>正文引述：</b>「${escapeHTML(claims[0])}」</p>`
+      : '';
+
+    let evidenceHTML = '';
+
+    // 1. Hijacked / mismatched DOI comparison box
+    if (item.doiActualWork) {
+      const actual = item.doiActualWork;
+      const safeURL = safeAcademicURL(actual.url || (actual.doi ? 'https://doi.org/' + actual.doi : ''));
+      const linkHTML = safeURL
+        ? `<br><a href="${escapeHTML(safeURL)}" target="_blank" rel="noopener noreferrer">${escapeHTML(actual.doi || safeURL)} ↗</a>`
+        : '';
+      const claimedTitle = item.parsed?.title || item.rawCitation;
+      const claimedVenue = [item.parsed?.venue, item.parsed?.year || ''].filter(Boolean).join(', ');
+      const actualMeta = [
+        Array.isArray(actual.authors) && actual.authors.length ? actual.authors.slice(0, 3).join(', ') : '',
+        actual.venue,
+        actual.year || '',
+      ].filter(Boolean).join(' · ');
+
+      evidenceHTML += `
+        <div class="vs">
+          <div class="cell">
+            <h5>论文声称的文献</h5>
+            《${escapeHTML(claimedTitle)}》${claimedVenue ? ' · ' + escapeHTML(claimedVenue) : ''}
+          </div>
+          <div class="mid">${ARROW_SVG}</div>
+          <div class="cell truth">
+            <h5>该 DOI 实际指向</h5>
+            《${escapeHTML(actual.title)}》${actualMeta ? ' · ' + escapeHTML(actualMeta) : ''}${linkHTML}
+          </div>
+        </div>`;
+    }
+
+    // 2. Claim suspect comparison box
+    if (item.verdict === 'claim_suspect') {
+      const claimText = claims.length ? `「${escapeHTML(claims.join('；'))}」` : '见上方论文正文引述';
+      const analysisText = escapeHTML(item.claimAnalysis || item.evidenceSummary);
+      evidenceHTML += `
+        <div class="vs">
+          <div class="cell">
+            <h5>学生正文声称</h5>
+            ${claimText}
+          </div>
+          <div class="mid">${ARROW_SVG}</div>
+          <div class="cell truth">
+            <h5>原论文真实内容</h5>
+            ${analysisText}
+          </div>
+        </div>`;
+    }
+
+    // 3. Metadata diff table
+    if (Array.isArray(item.diffs) && item.diffs.length > 0) {
+      const rows = item.diffs.map((d) => `
+        <tr>
+          <td data-th="字段">${escapeHTML(d.field)}</td>
+          <td data-th="学生所写" class="bad">${escapeHTML(d.claimed)}</td>
+          <td data-th="权威库记录">${escapeHTML(d.actual)}</td>
+        </tr>`).join('');
+      evidenceHTML += `
+        <table class="diff">
+          <thead><tr><th>字段</th><th>学生所写</th><th>权威库记录</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    // 4. Matched work or notebox summary
+    const matched = item.matchedWork;
+    const matchedURL = matched ? safeAcademicURL(matched.url || (matched.doi ? 'https://doi.org/' + matched.doi : '')) : '';
+    if (!item.doiActualWork && item.verdict !== 'claim_suspect' && (!item.diffs || item.diffs.length === 0)) {
+      const matchedLine = matched
+        ? `<div>权威库记录：《${escapeHTML(matched.title)}》${matched.venue ? ' · ' + escapeHTML(matched.venue) : ''}${matched.year ? ' (' + escapeHTML(matched.year) + ')' : ''}${matchedURL ? ` · <a href="${escapeHTML(matchedURL)}" target="_blank" rel="noopener noreferrer">核对原记录 ↗</a>` : ''}</div>`
+        : '';
+      evidenceHTML += `
+        <div class="notebox st-${info.st}">
+          <div>${escapeHTML(item.evidenceSummary)}</div>
+          ${matchedLine}
+        </div>`;
+    } else if (matched && matchedURL && item.verdict === 'metadata_mismatch') {
+      evidenceHTML += `<div class="notebox st-warn"><div>权威库命中记录：《${escapeHTML(matched.title)}》（${escapeHTML(matched.year || '')}） · <a href="${escapeHTML(matchedURL)}" target="_blank" rel="noopener noreferrer">查看权威库原文 ↗</a></div></div>`;
+    }
+
+    // Action buttons
+    const feedbackOneLine = item.teacherQuestion
+      ? `${item.marker}（${info.label}）${item.teacherQuestion}`
+      : `${item.marker}（已核实）文献标题、作者、年份与发表载体与权威开放学术库记录一致。`;
+
+    const actionBtns = [];
+    if (item.parsed?.lang === 'zh' && item.searchQuery) {
+      actionBtns.push(`<button class="mini" type="button" data-copy-query="${escapeHTML(item.searchQuery)}">复制知网检索词</button>`);
+    } else if (item.searchQuery && item.verdict !== 'verified') {
+      actionBtns.push(`<button class="mini" type="button" data-copy-query="${escapeHTML(item.searchQuery)}">复制检索词</button>`);
+    }
+    actionBtns.push(`<button class="mini" type="button" data-copy-item="${escapeHTML(feedbackOneLine)}">复制此条反馈</button>`);
+
+    const checkLink = safeAcademicURL(
+      (item.doiActualWork && (item.doiActualWork.url || (item.doiActualWork.doi ? 'https://doi.org/' + item.doiActualWork.doi : ''))) ||
+      (matched && (matched.url || (matched.doi ? 'https://doi.org/' + matched.doi : '')))
+    );
+    if (checkLink) {
+      actionBtns.push(`<a class="mini" href="${escapeHTML(checkLink)}" target="_blank" rel="noopener noreferrer">核对原记录 ↗</a>`);
+    }
+
+    const askHTML = item.teacherQuestion
+      ? `<p class="ask"><b>建议核实：</b>${escapeHTML(item.teacherQuestion)}</p>`
+      : `<p class="ask"><b>核对说明：</b>该条目在开放学术库中信息吻合，暂无异常差异。</p>`;
+
+    return `
+      <article class="card" data-st="${info.st}" data-verdict="${escapeHTML(item.verdict)}" id="${cardId}" tabindex="-1">
+        <div class="card-top">
+          ${idxTag}
+          <span class="badge st-${info.st}"><span class="sym" aria-hidden="true">${info.sym}</span>${escapeHTML(item.verdictLabel || info.label)}</span>
+          ${subtagHTML}
+          <span class="srcs">${sourcesHTML}</span>
+        </div>
+        <p class="cit">${escapeHTML(item.rawCitation)}${okInline}</p>
+        ${saidHTML}
+        ${evidenceHTML}
+        <div class="card-foot">
+          ${askHTML}
+          <div class="card-actions">${actionBtns.join('')}</div>
+        </div>
+      </article>`;
+  }
+
+  // --- Sample Section Rendering & Bidirectional Linking --------------------
+
+  const sampleList = $('cardList');
+  const sampleFilters = $('sampleFilters');
+  const filterStat = $('filterStat');
+  const marks = [...document.querySelectorAll('.paper .mark[data-ref]')];
+  let highlightTimer = 0;
+
+  function renderSampleCards() {
+    if (!sampleList) return;
+    sampleList.innerHTML = SAMPLE_ITEMS.map((item) => renderCardHTML(item, { prefix: 'card-', isSample: true })).join('');
+  }
+
+  function setSampleFilter(f) {
+    if (!sampleFilters || !sampleList) return;
+    sampleFilters.querySelectorAll('.fchip').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.f === f));
+    });
+    let shown = 0;
+    sampleList.querySelectorAll('.card').forEach((card) => {
+      const match = f === 'all' || card.dataset.st === f;
+      card.hidden = !match;
+      if (match) shown++;
+    });
+    if (filterStat) {
+      filterStat.textContent = `已筛选出 ${shown} 条样本参考文献`;
+    }
+  }
+
+  function linkRef(n, { focus = false, scrollPaper = false, scrollCard = true } = {}) {
+    document.querySelectorAll('#cardList .card.is-highlight').forEach((c) => c.classList.remove('is-highlight'));
+    document.querySelectorAll('.paper .mark.is-active').forEach((m) => m.classList.remove('is-active'));
+    document.querySelectorAll('.paper .is-lit').forEach((el) => el.classList.remove('is-lit'));
+
+    const card = document.getElementById('card-' + n);
+    const mark = document.querySelector(`.paper .mark[data-ref="${n}"]`);
+    const sent = document.querySelector(`.paper .sent[data-sent="${n}"]`);
+    const refLi = document.querySelector(`.paper [data-refli="${n}"]`);
+
+    if (!card) return;
+    if (card.hidden) setSampleFilter('all');
+
+    card.classList.add('is-highlight');
+    mark?.classList.add('is-active');
+    sent?.classList.add('is-lit');
+    refLi?.classList.add('is-lit');
+
+    // Sync roving tabindex onto active marker
+    marks.forEach((m) => { m.tabIndex = m.dataset.ref === String(n) ? 0 : -1; });
+
+    if (scrollCard) {
+      card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    if (scrollPaper && (sent || mark)) {
+      (sent || mark).scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    if (focus) {
+      card.focus({ preventScroll: true });
+    }
+    clearTimeout(highlightTimer);
+    highlightTimer = setTimeout(() => {
+      card.classList.remove('is-highlight');
+    }, 2400);
+  }
+
+  renderSampleCards();
+
+  sampleFilters?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.fchip');
+    if (!btn) return;
+    setSampleFilter(btn.dataset.f);
+  });
+
+  marks.forEach((mark, idx) => {
+    mark.addEventListener('click', () => linkRef(mark.dataset.ref, { focus: false, scrollCard: true }));
+    mark.addEventListener('keydown', (e) => {
+      let next;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (idx + 1) % marks.length;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (idx - 1 + marks.length) % marks.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = marks.length - 1;
+      if (next !== undefined) {
+        e.preventDefault();
+        marks.forEach((m, i) => { m.tabIndex = i === next ? 0 : -1; });
+        marks[next].focus();
+        return;
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        linkRef(mark.dataset.ref, { focus: true, scrollCard: true });
+      }
+    });
+  });
+
+  // Delegated click handlers for sample cards & live result cards
+  document.addEventListener('click', (e) => {
+    const jump = e.target.closest('[data-jump-ref]');
+    if (jump) {
+      linkRef(jump.dataset.jumpRef, { scrollPaper: true, scrollCard: false });
+      return;
+    }
+    const copyItemBtn = e.target.closest('[data-copy-item]');
+    if (copyItemBtn) {
+      copyText(copyItemBtn.dataset.copyItem, '已复制此条核查反馈');
+      return;
+    }
+    const copyQueryBtn = e.target.closest('[data-copy-query]');
+    if (copyQueryBtn) {
+      copyText(copyQueryBtn.dataset.copyQuery, '已复制检索词，可直接粘贴到数据库搜索');
+    }
+  });
+
+  // --- Live Workbench ------------------------------------------------------
+
+  const SAMPLE_A = `近年来，人工智能在高等教育中的应用受到广泛关注，系统综述表明其在学习支持与评估领域具备潜力[1]。此外，Li 与 Wang 的跨校区研究称生成式 AI 写作组表现优于对照组[2]。同时，学界也在探讨大型语言模型可能带来的偏见与风险[3]。
+
+参考文献：
+[1] Zawacki-Richter O, Marín V I, Bond M, et al. Systematic review of research on artificial intelligence applications in higher education – where are the educators?. Int J Educ Technol High Educ, 2019, 16: 39. DOI:10.1186/s41239-019-0171-0
+[2] Li M, Wang Y. Generative AI and college writing: a multi-campus study. Nat Hum Behav, 2023. DOI:10.1038/nature14539
+[3] Bender E M, McMillan-Major A. On the dangers of stochastic parrots: can language models be too big?. Journal of Artificial Intelligence Research, 2024, 79: 112-128.`;
+
+  const SAMPLE_B = `Vaswani 等人[1]在对 1,200 名大学本科生的写作对照实验中发现，AI 辅助组独立构思时间下降了 41.8%。Chen 与 Thompson[2]的追踪研究报告生成式反馈显著提升了本科生学术写作自我效能感。国内学者也就生成式 AI 融入高校课堂路径进行了探讨[3]。
+
+参考文献：
+[1] Vaswani A, Shazeer N, Parmar N, et al. Attention is all you need. NeurIPS, 2017.
+[2] Chen X, Thompson R. Longitudinal effects of generative AI feedback on undergraduate academic writing self-efficacy. Assess Eval High Educ, 2024, 49(3): 412-428. DOI:10.1080/02602938.2024.9984127
+[3] 王雪梅, 陈丽. 生成式人工智能融入高校教学的实践路径[J]. 现代教育技术, 2022, 32(5): 88-95.`;
+
+  const tabPaste = $('tab-paste');
+  const tabFile = $('tab-file');
+  const panelPaste = $('panel-paste');
+  const panelFile = $('panel-file');
+  const srcText = $('srcText');
+  const charN = $('charN');
+  const fileInput = $('file');
+  const dropZone = $('drop');
+  const fileChip = $('filechip');
+  const fileNameEl = $('fname');
+  const fileSizeEl = $('fsize');
+  const fileRemoveBtn = $('fremove');
+  const consentBox = $('consent');
+  const runBtn = $('run');
+  const clearBtn = $('clear');
+  const runStat = $('runStat');
+  const liveResult = $('liveResult');
+  const modelStatusEl = $('modelStatus');
+
+  const wbState = {
+    mode: 'paste', // 'paste' | 'file'
+    file: null,
+    busy: false,
+    configured: true,
+    quotaSpent: false,
+    maxFileBytes: 4 * 1024 * 1024,
+    maxChars: 12000,
+    lastData: null,
+  };
+
+  function hasInput() {
+    if (wbState.mode === 'file') return !!wbState.file;
+    return !!(srcText && srcText.value.trim());
+  }
+
+  function updateRunButton() {
+    if (!runBtn) return;
+    if (wbState.quotaSpent) {
+      runBtn.disabled = true;
+      runBtn.textContent = '今日次数已用完 · 明天再来';
+      return;
+    }
+    if (wbState.busy) {
+      runBtn.disabled = true;
+      runBtn.textContent = '正在核查…';
+      return;
+    }
+    runBtn.textContent = wbState.configured ? '开始核查文献' : '开始核查文献（模型未配置）';
+    runBtn.disabled = !(consentBox?.checked && hasInput());
+  }
+
+  function updateCharCount() {
+    if (!srcText || !charN) return;
+    charN.textContent = String([...srcText.value].length);
+    updateRunButton();
+  }
+
+  function switchTab(mode) {
+    wbState.mode = mode;
+    const isPaste = mode === 'paste';
+    tabPaste?.setAttribute('aria-selected', String(isPaste));
+    tabFile?.setAttribute('aria-selected', String(!isPaste));
+    if (tabPaste) tabPaste.tabIndex = isPaste ? 0 : -1;
+    if (tabFile) tabFile.tabIndex = isPaste ? -1 : 0;
+    if (panelPaste) panelPaste.hidden = !isPaste;
+    if (panelFile) panelFile.hidden = isPaste;
+    updateRunButton();
+  }
+
+  [tabPaste, tabFile].forEach((tab) => {
+    tab?.addEventListener('click', () => switchTab(tab === tabPaste ? 'paste' : 'file'));
+    tab?.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const next = tab === tabPaste ? tabFile : tabPaste;
+        switchTab(next === tabPaste ? 'paste' : 'file');
+        next?.focus();
+      }
+    });
+  });
+
+  $('fillA')?.addEventListener('click', () => {
+    switchTab('paste');
+    if (srcText) srcText.value = SAMPLE_A;
+    updateCharCount();
+    showToast('已填入测试样例 A，勾选同意后即可点击「开始核查文献」');
+  });
+
+  $('fillB')?.addEventListener('click', () => {
+    switchTab('paste');
+    if (srcText) srcText.value = SAMPLE_B;
+    updateCharCount();
+    showToast('已填入测试样例 B，勾选同意后即可点击「开始核查文献」');
+  });
+
+  srcText?.addEventListener('input', updateCharCount);
+  consentBox?.addEventListener('change', updateRunButton);
+
+  function setSelectedFile(f) {
+    if (!f) {
+      wbState.file = null;
+      if (fileInput) fileInput.value = '';
+      if (fileChip) fileChip.hidden = true;
+      updateRunButton();
+      return;
+    }
+    const lower = f.name.toLowerCase();
+    if (!/\.(docx|txt|md|bib)$/.test(lower)) {
+      showToast('仅支持 .docx / .txt / .md / .bib 格式文档');
+      return;
+    }
+    if (f.size > wbState.maxFileBytes) {
+      showToast('文件超过 4MB 上限，请精简后再试');
+      return;
+    }
+    wbState.file = f;
+    if (fileNameEl) fileNameEl.textContent = f.name;
+    if (fileSizeEl) fileSizeEl.textContent = `${Math.max(1, Math.round(f.size / 1024))} KB`;
+    if (fileChip) fileChip.hidden = false;
+    updateRunButton();
+  }
+
+  fileInput?.addEventListener('change', () => {
+    setSelectedFile(fileInput.files && fileInput.files[0]);
+  });
+
+  fileRemoveBtn?.addEventListener('click', () => setSelectedFile(null));
+
+  ['dragenter', 'dragover'].forEach((ev) => {
+    dropZone?.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropZone.classList.add('is-over');
+    });
+  });
+  ['dragleave', 'drop'].forEach((ev) => {
+    dropZone?.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('is-over');
+    });
+  });
+  dropZone?.addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) setSelectedFile(f);
+  });
+
+  clearBtn?.addEventListener('click', () => {
+    if (srcText) srcText.value = '';
+    setSelectedFile(null);
+    updateCharCount();
+    if (runStat) runStat.textContent = '';
+  });
+
+  // --- Fetch engine status -------------------------------------------------
+
+  function renderStatusBadge(data) {
+    if (!modelStatusEl) return;
+    wbState.configured = !!data.configured;
+    if (data.maxChars) wbState.maxChars = data.maxChars;
+    if (data.maxFileBytes) wbState.maxFileBytes = data.maxFileBytes;
+
+    const q = data.quota;
+    wbState.quotaSpent = !!q && !q.unlimited && q.remaining <= 0;
+
+    modelStatusEl.classList.remove('is-warn');
+    if (!wbState.configured) {
+      modelStatusEl.classList.add('is-warn');
+      modelStatusEl.innerHTML = `<span class="pulse" aria-hidden="true"></span>当前时段模型密钥未配置（可先浏览上方预置样本）`;
+    } else if (wbState.quotaSpent) {
+      modelStatusEl.classList.add('is-warn');
+      modelStatusEl.innerHTML = `<span class="pulse" aria-hidden="true"></span>今日在线核查次数已用完 · 明日 00:00 重置`;
+    } else {
+      const label = [data.provider, data.model].filter(Boolean).join(' · ');
+      modelStatusEl.innerHTML = `<span class="pulse" aria-hidden="true"></span>核查引擎：${escapeHTML(label)} ＋ Crossref / OpenAlex / DOI`;
+    }
+    updateRunButton();
+  }
+
+  async function loadStatus() {
+    try {
+      const res = await fetch(STATUS_URL);
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        renderStatusBadge(data);
+      } else if (modelStatusEl) {
+        modelStatusEl.classList.add('is-warn');
+        modelStatusEl.textContent = '核查服务状态暂不可用';
+      }
+    } catch (_) {
+      if (modelStatusEl) {
+        modelStatusEl.classList.add('is-warn');
+        modelStatusEl.textContent = '无法连接核查服务，请稍后刷新重试';
+      }
+    }
+  }
+
+  loadStatus();
+
+  // --- Submit & Render Live Results ----------------------------------------
+
+  const STAGES = [
+    '正在拆解论文正文引述与参考文献条目…',
+    '正在并发查询 Crossref / OpenAlex / DOI.org 权威记录…',
+    '正在核对 DOI 指向与作者、年份、载体差异…',
+    '正在比对正文引述一致性并整理反馈清单…',
+  ];
+
+  function renderLiveResults(data) {
+    if (!liveResult) return;
+    wbState.lastData = data;
+    const items = Array.isArray(data.items) ? data.items : [];
+
+    if (items.length === 0) {
+      liveResult.innerHTML = `
+        <div class="empty">
+          未在提交内容中识别到参考文献条目。请确认文本包含编号参考文献列表（如 [1] …）或 BibTeX 条目，并再试一次。
+        </div>`;
+      return;
+    }
+
+    const sum = data.summary || {};
+    const counts = {
+      risk: sum.highRisk || 0,
+      warn: sum.metadataMismatch || 0,
+      quote: sum.claimSuspect || 0,
+      rev: sum.manualCheck || 0,
+      ok: sum.verified || 0,
+    };
+
+    const filterChips = [
+      `<button class="fchip" type="button" data-f="all" aria-pressed="true">全部 <span class="n">${items.length}</span></button>`,
+    ];
+    if (counts.risk) filterChips.push(`<button class="fchip" type="button" data-f="risk" aria-pressed="false">高度可疑 <span class="n">${counts.risk}</span></button>`);
+    if (counts.warn) filterChips.push(`<button class="fchip" type="button" data-f="warn" aria-pressed="false">信息有误 <span class="n">${counts.warn}</span></button>`);
+    if (counts.quote) filterChips.push(`<button class="fchip" type="button" data-f="quote" aria-pressed="false">引述存疑 <span class="n">${counts.quote}</span></button>`);
+    if (counts.rev) filterChips.push(`<button class="fchip" type="button" data-f="rev" aria-pressed="false">待人工复核 <span class="n">${counts.rev}</span></button>`);
+    if (counts.ok) filterChips.push(`<button class="fchip" type="button" data-f="ok" aria-pressed="false">已核实 <span class="n">${counts.ok}</span></button>`);
+
+    const truncBanner = data.truncatedFrom > items.length
+      ? `<div class="live-alert is-info">本次共检测到 ${escapeHTML(data.totalDetected)} 条参考文献，已按单次上限自动核查前 ${items.length} 条；其余条目可分批提交核查。</div>`
+      : '';
+
+    const cardsHTML = items.map((item) => renderCardHTML(item, { prefix: 'live-card-', isSample: false })).join('');
+    const draftText = data.feedbackDraft || '';
+
+    liveResult.innerHTML = `
+      ${truncBanner}
+      <div class="meter" id="liveMeter" role="group" aria-label="实时核查汇总与筛选">
+        <span class="total">共核查 ${items.length} 条文献</span>
+        ${filterChips.join('')}
+        <span class="grow"></span>
+        <button class="btn btn-ink btn-s" type="button" id="copyReport">复制给学生的核查反馈单</button>
+      </div>
+      <div id="liveCards">${cardsHTML}</div>
+      <div class="feedback">
+        <details>
+          <summary>预览 / 编辑《给学生的文献核查反馈清单》</summary>
+          <textarea id="reportText" aria-label="给学生的文献核查反馈清单">${escapeHTML(draftText)}</textarea>
+          <div class="feedback-acts">
+            <button class="btn btn-ink btn-s" type="button" id="copyReport2">复制反馈单</button>
+          </div>
+        </details>
+      </div>`;
+
+    const meter = $('liveMeter');
+    const liveCards = $('liveCards');
+    meter?.addEventListener('click', (e) => {
+      const chip = e.target.closest('.fchip');
+      if (!chip || !liveCards) return;
+      const f = chip.dataset.f;
+      meter.querySelectorAll('.fchip').forEach((b) => b.setAttribute('aria-pressed', String(b === chip)));
+      liveCards.querySelectorAll('.card').forEach((card) => {
+        card.hidden = f !== 'all' && card.dataset.st !== f;
+      });
+    });
+
+    const doCopyDraft = () => {
+      const ta = $('reportText');
+      copyText(ta ? ta.value : draftText, '已复制《文献核查反馈清单》');
+    };
+    $('copyReport')?.addEventListener('click', doCopyDraft);
+    $('copyReport2')?.addEventListener('click', doCopyDraft);
+  }
+
+  function renderLiveError(message, kind = 'error') {
+    if (!liveResult) return;
+    const cls = kind === 'warn' ? 'live-alert is-warn' : 'live-alert';
+    liveResult.innerHTML = `<div class="${cls}" role="alert">${escapeHTML(message)}</div>`;
+  }
+
+  runBtn?.addEventListener('click', async () => {
+    if (wbState.busy || wbState.quotaSpent) return;
+    if (!consentBox?.checked) {
+      showToast('请先勾选知情同意');
+      return;
+    }
+    if (!hasInput()) {
+      showToast('请先粘贴论文片段/参考文献或上传文档');
+      return;
+    }
+
+    wbState.busy = true;
+    updateRunButton();
+
+    let stageIdx = 0;
+    const paintStage = () => {
+      if (!runStat) return;
+      runStat.innerHTML = `<span class="spin" aria-hidden="true"></span><span>${escapeHTML(STAGES[stageIdx % STAGES.length])}</span>`;
+    };
+    paintStage();
+    const stageTimer = setInterval(() => {
+      stageIdx++;
+      paintStage();
+    }, 1800);
+
+    try {
+      let fetchOpts;
+      if (wbState.mode === 'file' && wbState.file) {
+        const fd = new FormData();
+        fd.append('consent', 'yes');
+        fd.append('file', wbState.file);
+        fetchOpts = { method: 'POST', body: fd };
+      } else {
+        fetchOpts = {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: srcText.value, consent: true }),
+        };
+      }
+
+      const res = await fetch(CHECK_URL, fetchOpts);
+      let data = {};
+      try { data = await res.json(); } catch (_) {}
+
+      if (!res.ok) {
+        if (data.code === 'QUOTA_EXCEEDED') {
+          wbState.quotaSpent = true;
+          if (modelStatusEl) {
+            modelStatusEl.classList.add('is-warn');
+            modelStatusEl.innerHTML = `<span class="pulse" aria-hidden="true"></span>今日在线核查次数已用完 · 明日 00:00 重置`;
+          }
+          const msg = data.error || '今日在线核查次数已用完，明天 00:00 自动重置。';
+          renderLiveError(msg, 'warn');
+          showToast(msg);
+          if (runStat) runStat.textContent = '今日额度已用完';
+          return;
+        }
+        const errMsg = data.error || `核查失败（状态码 ${res.status}），请稍后重试。`;
+        renderLiveError(errMsg, res.status === 429 ? 'warn' : 'error');
+        showToast(errMsg);
+        if (runStat) runStat.textContent = '';
+        return;
+      }
+
+      if (data.quota && !data.quota.unlimited && data.quota.remaining <= 0) {
+        wbState.quotaSpent = true;
+        if (modelStatusEl) {
+          modelStatusEl.classList.add('is-warn');
+          modelStatusEl.innerHTML = `<span class="pulse" aria-hidden="true"></span>今日在线核查次数已用完 · 明日 00:00 重置`;
+        }
+      }
+      renderLiveResults(data);
+      const total = Array.isArray(data.items) ? data.items.length : 0;
+      if (runStat) {
+        runStat.textContent = total > 0 ? `核查完成 · 共 ${total} 条文献` : '核查完成 · 未识别到参考文献条目';
+      }
+      if (total > 0) {
+        liveResult?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    } catch (_) {
+      const msg = '网络异常，暂时无法连接核查服务，请稍后重试（输入内容已保留）。';
+      renderLiveError(msg, 'error');
+      showToast('网络异常，请稍后重试');
+      if (runStat) runStat.textContent = '';
+    } finally {
+      clearInterval(stageTimer);
+      wbState.busy = false;
+      updateRunButton();
+    }
+  });
+
+  updateCharCount();
+})();

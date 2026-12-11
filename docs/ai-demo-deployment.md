@@ -111,3 +111,13 @@ bash cmd/school-ai-demo/deploy_ai_demo.sh <当前线上Caddyfile和data.js对应
 - 测试：分时边界（19:59 / 20:00 / 01:59 / 02:00 / 12:00 以及 UTC 等价时刻）、单账号失败不串号、状态不含密钥、base URL 拼接、rehearsal 时钟回退。
 - 上线核对：00:1x（窗口内）线上 `/api/state` 与作文/数学状态显示 `DeepSeek / deepseek-flash`，真实作文点评 67 字、数学图片判卷 11 项、填表 3 个字段均由官方账号返回；随后用 `AI_PROVIDER_NOW` 在 19027 端口预演 09:00 时段，显示 `Ollama Cloud / deepseek-v4.1-flash` 并成功返回 49 字点评，预演进程与临时目录已清理。
 - 回滚：二进制 release `20261128-keys-1b3cba8`（后续 `20261128-keys-b291c97`、`20261128-formlog` 只加日志）之前是 `20261127-034259-admin-logout` / `20261127-032255-usage-admin`；旧环境文件备份在 `/srv/apps/school-ai-demo/deploy-backups/20261128-keys-1b3cba8/school-ai-demo.env`。回滚时把 `current` 指回旧 release、恢复该 env 并重启两个服务。
+
+
+## 「高校 · 论文引用假文献核查」页面与接口（2026-12-11）
+
+- 首页在「学校」后新增「高校」分类（`#college`），上线首个教学侧案例 `/ai-demo/college/citation-check/`（对应路线图 `P-001`）。界面由 `kimi-k3` 产出设计稿（[Kimi 前端设计稿](ai-demo-citation-check-kimi-design.md)），架构方案见 [需求与架构设计](ai-demo-citation-check-design.md)。
+- 双轨结构：上半部分为预置 6 条文献 / 5 种结局的教学模拟双栏审稿台（左栏论文句子级角标 ↔ 右栏查库证据卡双向高亮、键盘方向键漫游与状态筛选，零 API 消耗）；下半部分为实时核查工作台，支持粘贴文本或上传 `.docx / .txt / .md / .bib`（最大 4MB，纯标准库内存解析零落盘，单次上限 12,000 字 / 前 15 条文献）。
+- 后端集成于 `cmd/school-ai-demo`（`127.0.0.1:9025`），复用既有 Caddy `/ai-demo/api/*` 反代与 `internal/aiprovider` 北京时间分时模型：
+  - `GET /ai-demo/api/citation-check/status`：返回当前时段模型状态、限额与剩余配额（不含密钥）。
+  - `POST /ai-demo/api/citation-check`：三阶段流水线——① 模型结构化拆解引文与正文论断；② 并发查询 Crossref（合并主副标题）、OpenAlex（还原倒排摘要）、DOI.org Handle 官方接口（兼容 DataCite / arXiv 及国内注册 DOI）与 PubMed；③ 复核“真文献、假引述”并生成克制客观的《给学生的文献核查反馈清单》。
+- 严守 Fail-Safe 边界：无国际 DOI 中文文献未检出、外部开放库超时、`±1` 年 Online First 跨年均不判为高危；全站与接口输出禁用“学术不端 / 作弊 / 造假”等定罪词汇。管理后台访问与模型用量统一归入 `高校/论文引用假文献核查`（单次完整核查仅记 1 次）。

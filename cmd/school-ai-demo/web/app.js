@@ -23,7 +23,7 @@
   // Card definitions live in this JS bundle. Only non-sensitive template
   // summaries and the selected category survive page navigation in this tab.
   const CATALOG_KEY = 'ai-demo:catalog:v1:' + BASE;
-  const isCategory = key => ['fde', 'school', 'trade', 'accounting', 'production', 'tools'].includes(key);
+  const isCategory = key => ['fde', 'school', 'college', 'trade', 'accounting', 'production', 'tools'].includes(key);
   function templateSummaries(value) {
     if (!Array.isArray(value) || value.length > 100 || !value.every(t =>
       t && typeof t.slug === 'string' && /^[a-z0-9-]{1,80}$/.test(t.slug) &&
@@ -191,6 +191,7 @@
   const DEMO_CATS = [
     { key: 'fde', label: 'FDE' },
     { key: 'school', label: '学校' },
+    { key: 'college', label: '高校' },
     { key: 'trade', label: '外贸' },
     { key: 'accounting', label: '会计' },
     { key: 'production', label: '制作' },
@@ -391,6 +392,19 @@
       cta: '查看数学判卷',
       open: () => { window.location.href = BASE + '/school/math-review.html'; },
     },
+    {
+      key: 'citation-check',
+      cat: 'college',
+      title: '论文引用假文献核查',
+      glyph: '引文',
+      typeLabel: 'AI 拆解 + 权威库查证',
+      cover: 'citation',
+      desc: 'AI 拆引文 + 权威学术库逐条比对，给证据不给定论。查出张冠李戴 DOI、信息错位与真文献乱引。',
+      tags: () => ['Crossref / OpenAlex / DOI', { text: '给证据不给定论', outline: true }],
+      note: () => '预置 6 条样本 + 实时核查',
+      cta: '进入核查',
+      open: () => { window.location.href = BASE + '/college/citation-check/'; },
+    },
   ];
 
   DEMOS.unshift(...FDE_CASES);
@@ -435,6 +449,17 @@
       <tr><td class="l">住址</td><td class="f" colspan="3">苏州市吴中区宝带西路…</td></tr>
     </table></div>`;
 
+  const COVER_CITATION = `
+    <div class="shot refshot" aria-hidden="true">
+      <div class="refshot-paper">
+        <div class="refshot-bar"></div>
+        <div class="refline"><i class="rl-sym ok">✓</i><i class="rl-bar w70"></i></div>
+        <div class="refline lit"><i class="rl-sym risk">✕</i><i class="rl-bar w55"></i><i class="rl-tag">DOI 不符</i></div>
+        <div class="refline"><i class="rl-sym warn">△</i><i class="rl-bar w62"></i></div>
+        <div class="refline"><i class="rl-sym rev">?</i><i class="rl-bar w48"></i></div>
+      </div>
+    </div>`;
+
   function demoCard(d, tpls) {
     if (d.cat === 'tools') return `
       <a class="demo" data-demo="${escapeHTML(d.key)}" data-cat="tools" href="${escapeHTML(d.url)}" target="_blank" rel="noopener noreferrer">
@@ -463,7 +488,9 @@
         ? '<img class="shot" src="school/essay/example-aunt.png" alt="" width="190" height="107">'
         : d.cover === 'math'
           ? '<img class="shot" src="school/math/example-01.png" alt="" width="190" height="107">'
-          : COVER_FORM;
+          : d.cover === 'citation'
+            ? COVER_CITATION
+            : COVER_FORM;
     const note = d.note ? d.note(tpls) : '';
     return `
       <article class="demo" data-demo="${escapeHTML(d.key)}" data-cat="${escapeHTML(d.cat || '')}">
@@ -718,7 +745,7 @@
     }
     if (emptyEl) emptyEl.hidden = true;
     const isFde = state.filter === 'fde';
-    $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地', school: '学校 · 日常教学小工具', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', tools: '工具 · 常用网址' })[state.filter];
+    $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地', school: '学校 · 日常教学小工具', college: '高校 · 课程论文与学术核查', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', tools: '工具 · 常用网址' })[state.filter];
     if (subtabs) {
       subtabs.hidden = !isFde;
       subtabs.querySelectorAll('button[data-fde-tab]').forEach((b) => {

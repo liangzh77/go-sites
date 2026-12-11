@@ -229,6 +229,86 @@ func (c *aiClient) attempt(ctx context.Context, tpl templateRecord, material str
 	return res, resp.StatusCode, err
 }
 
+// chatJSON sends a single JSON-mode chat completion request to the active
+// provider and returns the raw assistant content along with provider metadata.
+// Unlike fill(), it does NOT invoke c.recordSuccess so callers representing
+// distinct features can record their own usage category exactly once.
+func (c *aiClient) chatJSON(ctx context.Context, sysPrompt, usrPrompt string, tokLimit int) (string, aiprovider.Provider, error) {
+	provider := c.active()
+	if !provider.Configured() {
+		return "", provider, errNoAPIKey
+	}
+	if tokLimit <= 0 {
+		tokLimit = maxTokens
+	}
+	body := map[string]any{
+		"model": provider.Model,
+		"messages": []map[string]string{
+			{"role": "system", "content": sysPrompt},
+			{"role": "user", "content": usrPrompt},
+		},
+		"temperature":     0,
+		"response_format": map[string]string{"type": "json_object"},
+		"stream":          false,
+		"max_tokens":      tokLimit,
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return "", provider, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, provider.Endpoint(), bytes.NewReader(raw))
+	if err != nil {
+		return "", provider, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+provider.APIKey)
+	req.Header.Set("User-Agent", userAgent)
+	if c.needsSession || strings.Contains(strings.ToLower(provider.BaseURL), "opencode") {
+		req.Header.Set("x-opencode-session", newUUID())
+	}
+
+	httpClient := c.http
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: aiTimeout}
+	}
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return "", provider, fmt.Errorf("调用模型失败: %w", friendlyNetErr(err))
+	}
+	defer resp.Body.Close()
+	payload, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return "", provider, fmt.Errorf("读取模型响应失败: %w", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", provider, fmt.Errorf("模型返回 %d: %s", resp.StatusCode, deepseekErrText(payload))
+	}
+
+	var completion struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+			FinishReason string `json:"finish_reason"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(payload, &completion); err != nil {
+		return "", provider, fmt.Errorf("解析模型响应失败: %w", err)
+	}
+	if len(completion.Choices) == 0 {
+		return "", provider, errors.New("模型没有返回内容")
+	}
+	choice := completion.Choices[0]
+	if choice.FinishReason == "length" {
+		return "", provider, errTruncated
+	}
+	content := strings.TrimSpace(choice.Message.Content)
+	if content == "" {
+		return "", provider, errEmptyContent
+	}
+	return content, provider, nil
+}
+
 // parseFillJSON keeps only usable answers: known ids, string values, non-empty.
 //
 // Reasoning models occasionally emit JSON that is nearly right: a stray brace

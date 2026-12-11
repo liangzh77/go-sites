@@ -66,28 +66,29 @@ type adminView struct {
 }
 
 var pageTitles = map[string]string{
-	"/ai-demo/fde/auto-video-editing/":                  "FDE/智能自动视频剪辑与自建云渲染",
-	"/ai-demo/fde/ai-team-transformation/":              "FDE/AI 时代研发团队流程与协作改造",
-	"/ai-demo/fde/manufacturing-training/":              "FDE/制造业新人培训与经验沉淀",
-	"/ai-demo/fde/dmv-automation/":                      "FDE/车管所网办材料自动化审核",
-	"/ai-demo/fde/litigation-workflow/":                 "FDE/诉讼办案工作流与长期案件记忆",
-	"/ai-demo/fde/influencer-pipeline/":                 "FDE/跨境电商达人营销链路管理",
-	"/ai-demo/fde/logistics-loading/":                   "FDE/跨境物流智能装车与指导图",
-	"/ai-demo/fde/spec-coding/":                         "FDE/基金公司研发团队 Spec Coding 协作转型",
-	"/ai-demo/fde/ecommerce-inventory-ads/":             "FDE/跨境电商库存—补货—广告联动",
-	"/ai-demo/fde/trade-local-agent/":                   "FDE/外贸企业本地资产整理与能力交付",
-	"/ai-demo/fde/industrial-procurement/":              "FDE/工业企业采购浪费治理与语义检索",
-	"/ai-demo/trade/customer-email/":                    "外贸/客户邮件与跟进",
-	"/ai-demo/trade/quotation/":                         "外贸/报价准备与审批",
-	"/ai-demo/trade/order-validation/":                  "外贸/订单核对与录入",
-	"/ai-demo/accounting/vat-reconciliation/":           "会计/AI 辅助增值税（VAT）对账",
-	"/ai-demo/school/lesson-plan.html":                  "学校/生成教案",
-	"/ai-demo/school/essay-review.html":                 "学校/批改作文",
-	"/ai-demo/school/math-review.html":                  "学校/数学判卷",
-	"/ai-demo/production/pop-sticker-studio/":           "制作/波普贴纸工作室",
-	"/ai-demo/production/ink-story-film/":               "制作/水墨视频",
+	"/ai-demo/fde/auto-video-editing/":                     "FDE/智能自动视频剪辑与自建云渲染",
+	"/ai-demo/fde/ai-team-transformation/":                 "FDE/AI 时代研发团队流程与协作改造",
+	"/ai-demo/fde/manufacturing-training/":                 "FDE/制造业新人培训与经验沉淀",
+	"/ai-demo/fde/dmv-automation/":                         "FDE/车管所网办材料自动化审核",
+	"/ai-demo/fde/litigation-workflow/":                    "FDE/诉讼办案工作流与长期案件记忆",
+	"/ai-demo/fde/influencer-pipeline/":                    "FDE/跨境电商达人营销链路管理",
+	"/ai-demo/fde/logistics-loading/":                      "FDE/跨境物流智能装车与指导图",
+	"/ai-demo/fde/spec-coding/":                            "FDE/基金公司研发团队 Spec Coding 协作转型",
+	"/ai-demo/fde/ecommerce-inventory-ads/":                "FDE/跨境电商库存—补货—广告联动",
+	"/ai-demo/fde/trade-local-agent/":                      "FDE/外贸企业本地资产整理与能力交付",
+	"/ai-demo/fde/industrial-procurement/":                 "FDE/工业企业采购浪费治理与语义检索",
+	"/ai-demo/trade/customer-email/":                       "外贸/客户邮件与跟进",
+	"/ai-demo/trade/quotation/":                            "外贸/报价准备与审批",
+	"/ai-demo/trade/order-validation/":                     "外贸/订单核对与录入",
+	"/ai-demo/accounting/vat-reconciliation/":              "会计/AI 辅助增值税（VAT）对账",
+	"/ai-demo/school/lesson-plan.html":                     "学校/生成教案",
+	"/ai-demo/school/essay-review.html":                    "学校/批改作文",
+	"/ai-demo/school/math-review.html":                     "学校/数学判卷",
+	"/ai-demo/college/citation-check/":                     "高校/论文引用假文献核查",
+	"/ai-demo/production/pop-sticker-studio/":              "制作/波普贴纸工作室",
+	"/ai-demo/production/ink-story-film/":                  "制作/水墨视频",
 	"/ai-demo/production/ink-story-film/snow-night-visit/": "制作/水墨视频（雪夜访戴）",
-	"/ai-demo/production/guizang-ppt-skill/":            "制作/网页 PPT",
+	"/ai-demo/production/guizang-ppt-skill/":               "制作/网页 PPT",
 }
 
 func resolvePage(rawPath string) (href, title string) {
@@ -112,7 +113,7 @@ func resolvePage(rawPath string) (href, title string) {
 			return alt, t
 		}
 	}
-	for _, prefix := range []string{"/ai-demo/trade/", "/ai-demo/accounting/", "/ai-demo/production/", "/ai-demo/school/"} {
+	for _, prefix := range []string{"/ai-demo/trade/", "/ai-demo/accounting/", "/ai-demo/production/", "/ai-demo/school/", "/ai-demo/college/"} {
 		rest := strings.TrimPrefix(p, "/ai-demo/")
 		if rest != p {
 			if t, ok := pageTitles[prefix+rest]; ok {
