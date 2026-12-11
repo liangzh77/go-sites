@@ -258,10 +258,10 @@
       inTextClaims: ['国内学界围绕生成式 AI 融入高校课堂教学的实践路径与评价机制展开了讨论'],
       verdict: 'manual_check',
       verdictLabel: '待人工复核',
-      reasonTag: '中文期刊 · 需查知网/万方',
-      evidenceSummary: '中文期刊大多未注册国际 DOI，国际开放学术库覆盖有限；未检出属正常范围，不代表文献存在问题，请前往知网或万方核对。',
-      sourcesChecked: ['Crossref', 'OpenAlex'],
-      sourceHits: { Crossref: 'miss', OpenAlex: 'miss' },
+      reasonTag: '知网/万方闭源库 · 一键跳转核对',
+      evidenceSummary: '已检索国际开放库（Crossref / OpenAlex / EuropePMC）未命中。因知网（CNKI）、万方、维普未开放免登录公共查询接口，无国际 DOI 的中文期刊未检出属正常边界；可直接点击下方「百度学术核对」或「万方检索」一键查验真伪。',
+      sourcesChecked: ['Crossref', 'OpenAlex', 'EuropePMC'],
+      sourceHits: { Crossref: 'miss', OpenAlex: 'miss', EuropePMC: 'miss' },
       matchedWork: null,
       diffs: [],
       claimAnalysis: '',
@@ -395,7 +395,13 @@
       : `${item.marker}（已核实）文献标题、作者、年份与发表载体与权威开放学术库记录一致。`;
 
     const actionBtns = [];
+    const lookupTerm = String(item.parsed?.title || item.searchQuery || '').trim();
     if (item.parsed?.lang === 'zh' && item.searchQuery) {
+      if (item.verdict !== 'verified' && lookupTerm) {
+        const zhQ = encodeURIComponent([item.parsed?.title, (item.parsed?.authors || [])[0] || ''].filter(Boolean).join(' ') || lookupTerm);
+        actionBtns.push(`<a class="mini" href="https://xueshu.baidu.com/s?wd=${zhQ}" target="_blank" rel="noopener noreferrer">百度学术核对 ↗</a>`);
+        actionBtns.push(`<a class="mini" href="https://s.wanfangdata.com.cn/paper?q=${zhQ}" target="_blank" rel="noopener noreferrer">万方检索 ↗</a>`);
+      }
       actionBtns.push(`<button class="mini" type="button" data-copy-query="${escapeHTML(item.searchQuery)}">复制知网检索词</button>`);
     } else if (item.searchQuery && item.verdict !== 'verified') {
       actionBtns.push(`<button class="mini" type="button" data-copy-query="${escapeHTML(item.searchQuery)}">复制检索词</button>`);
@@ -408,6 +414,8 @@
     );
     if (checkLink) {
       actionBtns.push(`<a class="mini" href="${escapeHTML(checkLink)}" target="_blank" rel="noopener noreferrer">核对原记录 ↗</a>`);
+    } else if (item.parsed?.lang !== 'zh' && item.verdict !== 'verified' && lookupTerm) {
+      actionBtns.push(`<a class="mini" href="https://scholar.google.com/scholar?q=${encodeURIComponent(item.searchQuery || lookupTerm)}" target="_blank" rel="noopener noreferrer">Google Scholar ↗</a>`);
     }
 
     const askHTML = item.teacherQuestion

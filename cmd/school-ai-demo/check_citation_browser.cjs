@@ -231,6 +231,10 @@ async function waitHTTP(url, timeoutMs = 15000) {
       res.end(JSON.stringify({ esearchresult: { idlist: [] } }));
       return;
     }
+    if (url.pathname === '/europepmc/search') {
+      res.end(JSON.stringify({ resultList: { result: [] } }));
+      return;
+    }
     res.writeHead(404);
     res.end(JSON.stringify({ responseCode: 100 }));
   });
@@ -262,6 +266,7 @@ async function waitHTTP(url, timeoutMs = 15000) {
       CITATION_OPENALEX_BASE: `${mockOrigin}/openalex`,
       CITATION_DOI_BASE: `${mockOrigin}/doi`,
       CITATION_PUBMED_BASE: `${mockOrigin}/pubmed`,
+      CITATION_EUROPEPMC_BASE: `${mockOrigin}/europepmc`,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

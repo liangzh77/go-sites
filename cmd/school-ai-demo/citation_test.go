@@ -806,3 +806,195 @@ func TestNamesakeTitleDisambiguationAndDOISegmentEscape(t *testing.T) {
 		t.Fatalf("enrichMatchedCandidate wrongly merged 2025 namesake DOI onto 2017 work: %+v", enriched)
 	}
 }
+
+func TestCrossref429RetryMultiSourceResilienceAndIntrinsicAnomalies(t *testing.T) {
+	var crAttempts atomic.Int32
+	var crAlways429 atomic.Bool
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		p := r.URL.Path
+
+		if strings.HasPrefix(p, "/crossref/") {
+			n := crAttempts.Add(1)
+			if crAlways429.Load() || n == 1 {
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			if p == "/crossref/works/10.1038/s41586-023-06291-2" {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"message": map[string]any{
+						"title":           []string{"Large language models encode clinical knowledge"},
+						"container-title": []string{"Nature"},
+						"DOI":             "10.1038/s41586-023-06291-2",
+						"issued":          map[string]any{"date-parts": [][]int{{2023}}},
+						"author":          []map[string]string{{"given": "Karan", "family": "Singhal"}},
+					},
+				})
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+
+		if strings.HasPrefix(p, "/openalex/works/https://doi.org/") {
+			doi := strings.TrimPrefix(p, "/openalex/works/https://doi.org/")
+			if doi == "10.1038/s41586-021-03819-2" {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"id":               "https://openalex.org/W3177828909",
+					"doi":              "https://doi.org/10.1038/s41586-021-03819-2",
+					"display_name":     "Highly accurate protein structure prediction with AlphaFold",
+					"publication_year": 2021,
+					"primary_location": map[string]any{"source": map[string]any{"display_name": "Nature"}},
+					"authorships":      []any{map[string]any{"author": map[string]any{"display_name": "John Jumper"}}},
+				})
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+
+		if p == "/openalex/works" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": []any{}})
+			return
+		}
+
+		if strings.HasPrefix(p, "/doi/api/handles/") {
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(map[string]any{"responseCode": 100})
+			return
+		}
+
+		if p == "/europepmc/search" {
+			q := r.URL.Query().Get("query")
+			if strings.Contains(q, "人工智能辅助影像诊断的多中心临床研究") {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"resultList": map[string]any{
+						"result": []any{map[string]any{
+							"id":           "38000001",
+							"pmid":         "38000001",
+							"title":        "人工智能辅助影像诊断的多中心临床研究.",
+							"authorString": "张伟, 李娜.",
+							"pubYear":      "2023",
+							"journalTitle": "中华放射学杂志",
+							"abstractText": "本研究评估了人工智能辅助影像诊断在多中心临床中的准确性。",
+						}},
+					},
+				})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"resultList": map[string]any{"result": []any{}}})
+			return
+		}
+
+		if p == "/pubmed/esearch.fcgi" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"esearchresult": map[string]any{"idlist": []string{}}})
+			return
+		}
+
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(srv.Close)
+
+	verifier := &academicVerifier{
+		http:          srv.Client(),
+		crossrefBase:  srv.URL + "/crossref",
+		openalexBase:  srv.URL + "/openalex",
+		doiBase:       srv.URL + "/doi",
+		pubmedBase:    srv.URL + "/pubmed",
+		europepmcBase: srv.URL + "/europepmc",
+		userAgent:     citationUserAgent,
+	}
+
+	t.Run("transient Crossref 429 succeeds via automatic retry", func(t *testing.T) {
+		crAttempts.Store(0)
+		crAlways429.Store(false)
+		res := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "1", Marker: "[1]",
+			Title:   "Large language models encode clinical knowledge",
+			Authors: []string{"Singhal K"},
+			Year:    2023,
+			Venue:   "Nature",
+			DOI:     "10.1038/s41586-023-06291-2",
+			Lang:    "en", DocType: "journal",
+		})
+		if res.Verdict != verdictVerified {
+			t.Fatalf("expected verified after retry, got %s (%s)", res.Verdict, res.EvidenceSummary)
+		}
+		if crAttempts.Load() < 2 {
+			t.Fatalf("expected retry on 429, attempts = %d", crAttempts.Load())
+		}
+	})
+
+	t.Run("persistent Crossref 429 does NOT mask 404 fake DOI or hijacked DOI when OpenAlex and DOI.org succeed", func(t *testing.T) {
+		crAlways429.Store(true)
+
+		fakeDOI := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "3", Marker: "[3]",
+			Title:   "Retrieval-grounded diagnostic verification across electronic health records in emergency departments",
+			Authors: []string{"Reynolds M K", "Zhou W"},
+			Year:    2024,
+			Venue:   "Journal of Biomedical Informatics",
+			DOI:     "10.1016/j.jbi.2024.997831",
+			Lang:    "en", DocType: "journal",
+		})
+		if fakeDOI.Verdict != verdictHighRisk {
+			t.Fatalf("fake 404 DOI should still be high_risk even when Crossref 429s, got %s (%s)", fakeDOI.Verdict, fakeDOI.EvidenceSummary)
+		}
+
+		hijacked := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "2", Marker: "[2]",
+			Title:   "Multi-turn clinical reasoning and hallucination mitigation in outpatient triage dialogues",
+			Authors: []string{"Zhao L", "Harrison P"},
+			Year:    2024,
+			Venue:   "Nature Medicine",
+			DOI:     "10.1038/s41586-021-03819-2",
+			Lang:    "en", DocType: "journal",
+		})
+		if hijacked.Verdict != verdictHighRisk || hijacked.DOIActualWork == nil {
+			t.Fatalf("hijacked DOI should still be high_risk even when Crossref 429s, got %s (%s)", hijacked.Verdict, hijacked.EvidenceSummary)
+		}
+	})
+
+	t.Run("Chinese paper indexed in EuropePMC is verified automatically", func(t *testing.T) {
+		crAlways429.Store(false)
+		zhOK := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "z1", Marker: "[1]",
+			Title:   "人工智能辅助影像诊断的多中心临床研究",
+			Authors: []string{"张伟", "李娜"},
+			Year:    2023,
+			Venue:   "中华放射学杂志",
+			Lang:    "zh", DocType: "journal",
+		})
+		if zhOK.Verdict != verdictVerified {
+			t.Fatalf("expected Chinese paper in EuropePMC to be verified, got %s (%s)", zhOK.Verdict, zhOK.EvidenceSummary)
+		}
+	})
+
+	t.Run("intrinsic page inversion and future year caught even for closed-DB Chinese citation", func(t *testing.T) {
+		invPages := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "z2", Marker: "[2]",
+			Title:   "闭源期刊测试论文标题",
+			Authors: []string{"王某"},
+			Year:    2024,
+			Venue:   "某中文期刊",
+			Pages:   "95-88",
+			Lang:    "zh", DocType: "journal",
+		})
+		if invPages.Verdict != verdictMetadataMismatch {
+			t.Fatalf("expected inverted pages metadata_mismatch, got %s (%s)", invPages.Verdict, invPages.EvidenceSummary)
+		}
+
+		futureYr := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+			ID: "z3", Marker: "[3]",
+			Title:   "未来年份异常测试标题",
+			Authors: []string{"王某"},
+			Year:    2099,
+			Venue:   "某中文期刊",
+			Lang:    "zh", DocType: "journal",
+		})
+		if futureYr.Verdict != verdictHighRisk {
+			t.Fatalf("expected future year high_risk, got %s (%s)", futureYr.Verdict, futureYr.EvidenceSummary)
+		}
+	})
+}

@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -35,12 +36,15 @@ const (
 	citationRateWindow         = time.Minute
 	citationMaxConcurrency     = 2
 	citationWorkerCount        = 3
-	citationAcademicReqTimeout = 6 * time.Second
-	citationStage2Timeout      = 30 * time.Second
+	citationAcademicReqTimeout = 12 * time.Second
+	citationStage2Timeout      = 50 * time.Second
 	citationStage3Timeout      = 45 * time.Second
 	citationAbstractMaxRunes   = 1200
-	citationUserAgent          = "liangz77-ai-demo/1.0 (https://liangz77.cn/ai-demo/)"
+	citationPoliteEmail        = "liangz77@qq.com"
+	citationUserAgent          = "liangz77-ai-demo/1.1 (https://liangz77.cn/ai-demo/; mailto:liangz77@qq.com)"
 	citationUsageSource        = "高校/论文引用假文献核查"
+	citationCacheTTL           = 30 * time.Minute
+	citationCacheMaxEntries    = 512
 )
 
 const (
@@ -387,6 +391,7 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Stage 2: Concurrent authoritative open database verification.
+	checkStart := time.Now()
 	stage2Ctx, cancelStage2 := context.WithTimeout(r.Context(), citationStage2Timeout)
 	defer cancelStage2()
 	results := s.getAcademicVerifier().verifyAll(stage2Ctx, itemsToCheck)
@@ -402,6 +407,9 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 	q, _ := s.st.quota(s.clock(), s.dailyLimit)
 	summary := summarizeCitationResults(results)
 	feedback := buildFeedbackDraft(results)
+	log.Printf("citation-check: items=%d verified=%d high_risk=%d mismatch=%d claim_suspect=%d manual=%d provider=%s elapsed=%s",
+		summary.Total, summary.Verified, summary.HighRisk, summary.MetadataMismatch, summary.ClaimSuspect, summary.ManualCheck,
+		provider.Name, time.Since(checkStart).Round(10*time.Millisecond))
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":            true,
@@ -771,23 +779,118 @@ func parseExtractedSubmission(content string) (extractedSubmission, error) {
 
 // --- Stage 2: Authoritative open academic database verifier -----------------
 
+// hostPacer caps in-flight requests and enforces minimum spacing between
+// request starts to respect external academic API rate limits (e.g. Crossref
+// polite-array 3 req/s and NCBI PubMed 3 req/s). Loopback test servers bypass
+// pacing automatically so unit tests remain instant.
+type hostPacer struct {
+	sem         chan struct{}
+	minInterval time.Duration
+	mu          sync.Mutex
+	nextAt      time.Time
+}
+
+func newHostPacer(maxInFlight int, minInterval time.Duration) *hostPacer {
+	if maxInFlight <= 0 {
+		maxInFlight = 2
+	}
+	return &hostPacer{
+		sem:         make(chan struct{}, maxInFlight),
+		minInterval: minInterval,
+	}
+}
+
+func isLoopbackEndpoint(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	h := u.Hostname()
+	if h == "localhost" {
+		return true
+	}
+	if ip := net.ParseIP(h); ip != nil && ip.IsLoopback() {
+		return true
+	}
+	return false
+}
+
+func (p *hostPacer) acquire(ctx context.Context, rawURL string) (func(), error) {
+	if p == nil || isLoopbackEndpoint(rawURL) {
+		return func() {}, nil
+	}
+	select {
+	case p.sem <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+
+	if p.minInterval > 0 {
+		p.mu.Lock()
+		now := time.Now()
+		wait := time.Duration(0)
+		if p.nextAt.After(now) {
+			wait = p.nextAt.Sub(now)
+			p.nextAt = p.nextAt.Add(p.minInterval)
+		} else {
+			p.nextAt = now.Add(p.minInterval)
+		}
+		p.mu.Unlock()
+
+		if wait > 0 {
+			timer := time.NewTimer(wait)
+			select {
+			case <-timer.C:
+			case <-ctx.Done():
+				timer.Stop()
+				<-p.sem
+				return nil, ctx.Err()
+			}
+		}
+	}
+	return func() { <-p.sem }, nil
+}
+
+type cachedHTTPResponse struct {
+	statusCode int
+	body       []byte
+	expiresAt  time.Time
+}
+
 type academicVerifier struct {
-	http         *http.Client
-	crossrefBase string
-	openalexBase string
-	doiBase      string
-	pubmedBase   string
-	userAgent    string
+	http          *http.Client
+	crossrefBase  string
+	openalexBase  string
+	openalexKey   string
+	doiBase       string
+	pubmedBase    string
+	europepmcBase string
+	userAgent     string
+
+	crossrefPacer  *hostPacer
+	openalexPacer  *hostPacer
+	pubmedPacer    *hostPacer
+	europepmcPacer *hostPacer
+
+	cacheMu sync.Mutex
+	cache   map[string]cachedHTTPResponse
 }
 
 func newAcademicVerifierFromEnv() *academicVerifier {
 	return &academicVerifier{
-		http:         &http.Client{Timeout: citationAcademicReqTimeout},
-		crossrefBase: strings.TrimRight(envOr("CITATION_CROSSREF_BASE", "https://api.crossref.org"), "/"),
-		openalexBase: strings.TrimRight(envOr("CITATION_OPENALEX_BASE", "https://api.openalex.org"), "/"),
-		doiBase:      strings.TrimRight(envOr("CITATION_DOI_BASE", "https://doi.org"), "/"),
-		pubmedBase:   strings.TrimRight(envOr("CITATION_PUBMED_BASE", "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"), "/"),
-		userAgent:    citationUserAgent,
+		http:           &http.Client{Timeout: citationAcademicReqTimeout},
+		crossrefBase:   strings.TrimRight(envOr("CITATION_CROSSREF_BASE", "https://api.crossref.org"), "/"),
+		openalexBase:   strings.TrimRight(envOr("CITATION_OPENALEX_BASE", "https://api.openalex.org"), "/"),
+		openalexKey:    strings.TrimSpace(os.Getenv("OPENALEX_API_KEY")),
+		doiBase:        strings.TrimRight(envOr("CITATION_DOI_BASE", "https://doi.org"), "/"),
+		pubmedBase:     strings.TrimRight(envOr("CITATION_PUBMED_BASE", "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"), "/"),
+		europepmcBase:  strings.TrimRight(envOr("CITATION_EUROPEPMC_BASE", "https://www.ebi.ac.uk/europepmc/webservices/rest"), "/"),
+		userAgent:      citationUserAgent,
+		crossrefPacer:  newHostPacer(2, 380*time.Millisecond),
+		openalexPacer:  newHostPacer(3, 150*time.Millisecond),
+		pubmedPacer:    newHostPacer(2, 380*time.Millisecond),
+		europepmcPacer: newHostPacer(3, 120*time.Millisecond),
+		cache:          make(map[string]cachedHTTPResponse),
 	}
 }
 
@@ -805,36 +908,231 @@ func (v *academicVerifier) ua() string {
 	return citationUserAgent
 }
 
-func (v *academicVerifier) getJSON(ctx context.Context, rawURL string, dst any) (statusCode int, err error) {
-	reqCtx, cancel := context.WithTimeout(ctx, citationAcademicReqTimeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return 0, err
+func (v *academicVerifier) pacerForURL(rawURL string) *hostPacer {
+	if v == nil {
+		return nil
 	}
-	req.Header.Set("User-Agent", v.ua())
-	req.Header.Set("Accept", "application/json")
-	resp, err := v.client().Do(req)
-	if err != nil {
-		return 0, err
+	switch {
+	case v.crossrefBase != "" && strings.HasPrefix(rawURL, v.crossrefBase):
+		return v.crossrefPacer
+	case v.openalexBase != "" && strings.HasPrefix(rawURL, v.openalexBase):
+		return v.openalexPacer
+	case v.pubmedBase != "" && strings.HasPrefix(rawURL, v.pubmedBase):
+		return v.pubmedPacer
+	case v.europepmcBase != "" && strings.HasPrefix(rawURL, v.europepmcBase):
+		return v.europepmcPacer
+	default:
+		return nil
 	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-	if err != nil {
-		return resp.StatusCode, err
+}
+
+func (v *academicVerifier) cacheGet(rawURL string) (int, []byte, bool) {
+	if v == nil || isLoopbackEndpoint(rawURL) {
+		return 0, nil, false
 	}
-	if resp.StatusCode == http.StatusNotFound {
-		return resp.StatusCode, nil
+	v.cacheMu.Lock()
+	defer v.cacheMu.Unlock()
+	if v.cache == nil {
+		return 0, nil, false
 	}
-	if resp.StatusCode != http.StatusOK {
-		return resp.StatusCode, fmt.Errorf("upstream status %d", resp.StatusCode)
+	entry, ok := v.cache[rawURL]
+	if !ok {
+		return 0, nil, false
 	}
-	if dst != nil {
-		if err := json.Unmarshal(body, dst); err != nil {
-			return resp.StatusCode, err
+	if time.Now().After(entry.expiresAt) {
+		delete(v.cache, rawURL)
+		return 0, nil, false
+	}
+	return entry.statusCode, entry.body, true
+}
+
+func (v *academicVerifier) cachePut(rawURL string, statusCode int, body []byte) {
+	if v == nil || isLoopbackEndpoint(rawURL) || len(body) > 512<<10 {
+		return
+	}
+	v.cacheMu.Lock()
+	defer v.cacheMu.Unlock()
+	if v.cache == nil {
+		v.cache = make(map[string]cachedHTTPResponse)
+	}
+	now := time.Now()
+	if len(v.cache) >= citationCacheMaxEntries {
+		for k, ent := range v.cache {
+			if now.After(ent.expiresAt) {
+				delete(v.cache, k)
+			}
+		}
+		if len(v.cache) >= citationCacheMaxEntries {
+			// Evict one arbitrary old entry to stay bounded.
+			for k := range v.cache {
+				delete(v.cache, k)
+				break
+			}
 		}
 	}
-	return resp.StatusCode, nil
+	copied := make([]byte, len(body))
+	copy(copied, body)
+	v.cache[rawURL] = cachedHTTPResponse{
+		statusCode: statusCode,
+		body:       copied,
+		expiresAt:  now.Add(citationCacheTTL),
+	}
+}
+
+func appendQueryParam(rawURL, key, val string) string {
+	if val == "" || isLoopbackEndpoint(rawURL) {
+		return rawURL
+	}
+	sep := "?"
+	if strings.Contains(rawURL, "?") {
+		sep = "&"
+	}
+	return rawURL + sep + url.QueryEscape(key) + "=" + url.QueryEscape(val)
+}
+
+func isRetryableAcademicStatus(code int) bool {
+	return code == http.StatusTooManyRequests ||
+		code == http.StatusInternalServerError ||
+		code == http.StatusBadGateway ||
+		code == http.StatusServiceUnavailable ||
+		code == http.StatusGatewayTimeout
+}
+
+func retryDelayFromHeader(resp *http.Response, attempt int, loopback bool) time.Duration {
+	if loopback {
+		return 15 * time.Millisecond
+	}
+	if resp != nil {
+		if ra := strings.TrimSpace(resp.Header.Get("Retry-After")); ra != "" {
+			if secs, err := strconv.Atoi(ra); err == nil && secs > 0 {
+				d := time.Duration(secs) * time.Second
+				if d > 3*time.Second {
+					d = 3 * time.Second
+				}
+				return d
+			}
+		}
+	}
+	if attempt == 0 {
+		return 700 * time.Millisecond
+	}
+	return 1500 * time.Millisecond
+}
+
+func (v *academicVerifier) getJSON(ctx context.Context, rawURL string, dst any) (statusCode int, err error) {
+	if cachedCode, cachedBody, ok := v.cacheGet(rawURL); ok {
+		if cachedCode == http.StatusNotFound {
+			return http.StatusNotFound, nil
+		}
+		if dst != nil {
+			if err := json.Unmarshal(cachedBody, dst); err != nil {
+				return cachedCode, err
+			}
+		}
+		return cachedCode, nil
+	}
+
+	loopback := isLoopbackEndpoint(rawURL)
+	pacer := v.pacerForURL(rawURL)
+	const maxAttempts = 3
+	var lastCode int
+	var lastErr error
+
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if ctx.Err() != nil {
+			if lastErr != nil {
+				return lastCode, lastErr
+			}
+			return 0, ctx.Err()
+		}
+
+		release, acqErr := pacer.acquire(ctx, rawURL)
+		if acqErr != nil {
+			return 0, acqErr
+		}
+
+		reqCtx, cancel := context.WithTimeout(ctx, citationAcademicReqTimeout)
+		req, reqErr := http.NewRequestWithContext(reqCtx, http.MethodGet, rawURL, nil)
+		if reqErr != nil {
+			cancel()
+			release()
+			return 0, reqErr
+		}
+		req.Header.Set("User-Agent", v.ua())
+		req.Header.Set("Accept", "application/json")
+
+		resp, doErr := v.client().Do(req)
+		if doErr != nil {
+			cancel()
+			release()
+			lastCode = 0
+			lastErr = doErr
+			if attempt+1 < maxAttempts && ctx.Err() == nil {
+				delay := retryDelayFromHeader(nil, attempt, loopback)
+				select {
+				case <-time.After(delay):
+					continue
+				case <-ctx.Done():
+					return 0, lastErr
+				}
+			}
+			return 0, lastErr
+		}
+
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+		_ = resp.Body.Close()
+		cancel()
+		release()
+
+		if readErr != nil {
+			lastCode = resp.StatusCode
+			lastErr = readErr
+			if attempt+1 < maxAttempts && ctx.Err() == nil {
+				delay := retryDelayFromHeader(resp, attempt, loopback)
+				select {
+				case <-time.After(delay):
+					continue
+				case <-ctx.Done():
+					return lastCode, lastErr
+				}
+			}
+			return lastCode, lastErr
+		}
+
+		if resp.StatusCode == http.StatusNotFound {
+			v.cachePut(rawURL, http.StatusNotFound, body)
+			return http.StatusNotFound, nil
+		}
+
+		if isRetryableAcademicStatus(resp.StatusCode) {
+			lastCode = resp.StatusCode
+			lastErr = fmt.Errorf("upstream status %d", resp.StatusCode)
+			if attempt+1 < maxAttempts && ctx.Err() == nil {
+				delay := retryDelayFromHeader(resp, attempt, loopback)
+				select {
+				case <-time.After(delay):
+					continue
+				case <-ctx.Done():
+					return lastCode, lastErr
+				}
+			}
+			return lastCode, lastErr
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			return resp.StatusCode, fmt.Errorf("upstream status %d", resp.StatusCode)
+		}
+
+		if dst != nil {
+			if err := json.Unmarshal(body, dst); err != nil {
+				return resp.StatusCode, err
+			}
+		}
+		v.cachePut(rawURL, http.StatusOK, body)
+		return resp.StatusCode, nil
+	}
+
+	return lastCode, lastErr
 }
 
 // Crossref parsing
@@ -935,7 +1233,7 @@ func (v *academicVerifier) lookupCrossrefDOI(ctx context.Context, doi string) (*
 	if v.crossrefBase == "" {
 		return nil, 0, errors.New("crossref disabled")
 	}
-	u := v.crossrefBase + "/works/" + url.PathEscape(doi)
+	u := appendQueryParam(v.crossrefBase+"/works/"+url.PathEscape(doi), "mailto", citationPoliteEmail)
 	var resp struct {
 		Message crossrefWork `json:"message"`
 	}
@@ -950,7 +1248,7 @@ func (v *academicVerifier) searchCrossref(ctx context.Context, query string) ([]
 	if v.crossrefBase == "" || strings.TrimSpace(query) == "" {
 		return nil, nil
 	}
-	u := v.crossrefBase + "/works?query.bibliographic=" + url.QueryEscape(query) + "&rows=3"
+	u := appendQueryParam(v.crossrefBase+"/works?query.bibliographic="+url.QueryEscape(query)+"&rows=3", "mailto", citationPoliteEmail)
 	var resp struct {
 		Message struct {
 			Items []crossrefWork `json:"items"`
@@ -1071,11 +1369,19 @@ func escapeDOISegments(doi string) string {
 	return strings.Join(parts, "/")
 }
 
+func (v *academicVerifier) decorateOpenAlexURL(u string) string {
+	u = appendQueryParam(u, "mailto", citationPoliteEmail)
+	if v.openalexKey != "" {
+		u = appendQueryParam(u, "api_key", v.openalexKey)
+	}
+	return u
+}
+
 func (v *academicVerifier) lookupOpenAlexDOI(ctx context.Context, doi string) (*academicWork, int, error) {
 	if v.openalexBase == "" {
 		return nil, 0, errors.New("openalex disabled")
 	}
-	u := v.openalexBase + "/works/https://doi.org/" + escapeDOISegments(doi)
+	u := v.decorateOpenAlexURL(v.openalexBase + "/works/https://doi.org/" + escapeDOISegments(doi))
 	var w openAlexWork
 	code, err := v.getJSON(ctx, u, &w)
 	if err != nil || code == http.StatusNotFound {
@@ -1088,7 +1394,7 @@ func (v *academicVerifier) searchOpenAlex(ctx context.Context, title string) ([]
 	if v.openalexBase == "" || strings.TrimSpace(title) == "" {
 		return nil, nil
 	}
-	u := v.openalexBase + "/works?search=" + url.QueryEscape(title) + "&per-page=3"
+	u := v.decorateOpenAlexURL(v.openalexBase + "/works?search=" + url.QueryEscape(title) + "&per-page=3")
 	var resp struct {
 		Results []openAlexWork `json:"results"`
 	}
@@ -1226,6 +1532,83 @@ func (v *academicVerifier) searchPubMed(ctx context.Context, title, pmid string)
 	return out, nil
 }
 
+// Europe PMC Core REST API (open scientific index covering 45M+ biomedical,
+// life-science, preprint, and 4,400+ Chinese medical journal articles, with full abstracts).
+
+var htmlTagStripRe = regexp.MustCompile(`<[^>]+>`)
+
+func stripSimpleHTML(s string) string {
+	s = htmlTagStripRe.ReplaceAllString(s, " ")
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func (v *academicVerifier) searchEuropePMC(ctx context.Context, title string) ([]*academicWork, error) {
+	if v.europepmcBase == "" || strings.TrimSpace(title) == "" {
+		return nil, nil
+	}
+	u := v.europepmcBase + "/search?query=" + url.QueryEscape(`TITLE:"`+title+`"`) + "&resultType=core&format=json&pageSize=3"
+	var resp struct {
+		ResultList struct {
+			Result []struct {
+				ID           string `json:"id"`
+				PMID         string `json:"pmid"`
+				DOI          string `json:"doi"`
+				Title        string `json:"title"`
+				AuthorString string `json:"authorString"`
+				PubYear      string `json:"pubYear"`
+				JournalTitle string `json:"journalTitle"`
+				AbstractText string `json:"abstractText"`
+				JournalInfo  struct {
+					Journal struct {
+						Title string `json:"title"`
+					} `json:"journal"`
+				} `json:"journalInfo"`
+			} `json:"result"`
+		} `json:"resultList"`
+	}
+	code, err := v.getJSON(ctx, u, &resp)
+	if err != nil || code == http.StatusNotFound {
+		return nil, err
+	}
+	out := make([]*academicWork, 0, len(resp.ResultList.Result))
+	for _, it := range resp.ResultList.Result {
+		t := strings.TrimRight(strings.TrimSpace(stripSimpleHTML(it.Title)), ".")
+		if t == "" {
+			continue
+		}
+		var authors []string
+		for _, part := range strings.Split(strings.TrimRight(it.AuthorString, "."), ",") {
+			if a := strings.TrimSpace(part); a != "" {
+				authors = append(authors, a)
+			}
+		}
+		year, _ := strconv.Atoi(strings.TrimSpace(it.PubYear))
+		doi := cleanDOI(it.DOI)
+		link := ""
+		if doi != "" {
+			link = "https://doi.org/" + doi
+		} else if strings.TrimSpace(it.PMID) != "" {
+			link = "https://pubmed.ncbi.nlm.nih.gov/" + strings.TrimSpace(it.PMID) + "/"
+		}
+		venue := nonEmpty(strings.TrimSpace(it.JournalInfo.Journal.Title), strings.TrimSpace(it.JournalTitle))
+		abs := stripSimpleHTML(it.AbstractText)
+		if r := []rune(abs); len(r) > citationAbstractMaxRunes {
+			abs = string(r[:citationAbstractMaxRunes])
+		}
+		out = append(out, &academicWork{
+			Title:    t,
+			Authors:  authors,
+			Year:     year,
+			Venue:    venue,
+			DOI:      doi,
+			URL:      link,
+			Abstract: abs,
+			Source:   "EuropePMC",
+		})
+	}
+	return out, nil
+}
+
 // Worker pool & single item verification
 
 func (v *academicVerifier) verifyAll(ctx context.Context, items []extractedCitation) []citationItemResult {
@@ -1323,48 +1706,50 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 	doiStatus := "" // "found", "not_found", "handle_only", "error"
 	doiNetErr := false
 
-	// Step A: DOI multi-source resolution (Crossref + OpenAlex, then DOI Handle fallback).
+	// Step A: Fault-tolerant DOI multi-source resolution (Crossref + OpenAlex,
+	// with unconditional DOI.org Handle fallback whenever metadata is not resolved).
 	if item.DOI != "" {
 		var crWork, oaWork *academicWork
-		var crCode, oaCode int
 		var crErr, oaErr error
 		var wg sync.WaitGroup
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			crWork, crCode, crErr = v.lookupCrossrefDOI(ctx, item.DOI)
+			crWork, _, crErr = v.lookupCrossrefDOI(ctx, item.DOI)
 		}()
 		go func() {
 			defer wg.Done()
-			oaWork, oaCode, oaErr = v.lookupOpenAlexDOI(ctx, item.DOI)
+			oaWork, _, oaErr = v.lookupOpenAlexDOI(ctx, item.DOI)
 		}()
 		wg.Wait()
 
-		addSource("Crossref")
-		addSource("OpenAlex")
+		if crErr == nil {
+			addSource("Crossref")
+		}
+		if oaErr == nil {
+			addSource("OpenAlex")
+		}
 
-		if crErr != nil {
-			doiNetErr = true
-		}
-		if oaErr != nil {
-			doiNetErr = true
-		}
 		doiWork = mergeAcademicWorks(crWork, oaWork)
 		if doiWork != nil {
 			doiStatus = "found"
-		} else if crErr == nil && oaErr == nil && crCode == http.StatusNotFound && oaCode == http.StatusNotFound {
-			addSource("DOI.org")
+		} else {
+			// Always query the authoritative global DOI Handle root whenever
+			// neither Crossref nor OpenAlex resolved metadata — even if one of
+			// them suffered a transient error — so a definitive 404 or valid
+			// non-Crossref handle is never masked by a single upstream hiccup.
 			exists, found404, hErr := v.lookupDOIHandle(ctx, item.DOI)
-			if hErr != nil {
+			if hErr == nil {
+				addSource("DOI.org")
+				if exists {
+					doiStatus = "handle_only"
+				} else if found404 {
+					doiStatus = "not_found"
+				}
+			} else if crErr != nil && oaErr != nil {
 				doiNetErr = true
 				doiStatus = "error"
-			} else if exists {
-				doiStatus = "handle_only"
-			} else if found404 {
-				doiStatus = "not_found"
 			}
-		} else if doiNetErr {
-			doiStatus = "error"
 		}
 	}
 
@@ -1373,10 +1758,10 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 		doiTitleSim = titleSimilarity(item.Title, doiWork.Title)
 	}
 
-	// Step B: Title / bibliographic search when DOI didn't already confirm the exact paper.
+	// Step B: Fault-tolerant Title / bibliographic search when DOI didn't already confirm the exact paper.
 	var bestWork *academicWork
 	bestSim := 0.0
-	searchNetErr := false
+	okSearchDBs := 0
 
 	needTitleSearch := doiWork == nil || doiTitleSim < 0.82
 	if needTitleSearch && (item.Title != "" || item.PMID != "") {
@@ -1394,59 +1779,68 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 		}()
 		wg.Wait()
 
-		addSource("OpenAlex")
-		addSource("Crossref")
-		if oaErr != nil || crErr != nil {
-			searchNetErr = true
+		if oaErr == nil {
+			addSource("OpenAlex")
+			okSearchDBs++
+		}
+		if crErr == nil {
+			addSource("Crossref")
+			okSearchDBs++
 		}
 
 		allCands := append([]*academicWork{}, oaList...)
 		allCands = append(allCands, crList...)
 		bestWork, bestSim = pickBestCandidate(item, allCands)
 
-		// Enrich bestWork with Crossref/OpenAlex counterpart if both found the same paper.
-		if bestWork != nil && bestSim >= 0.82 {
-			bestWork = enrichMatchedCandidate(bestWork, allCands)
+		// Supplement with EuropePMC when Crossref/OpenAlex didn't find >= 0.82
+		// (covers 4,400+ Chinese medical journals + 45M+ English works, and serves
+		// as an independent tie-breaker if either Crossref or OpenAlex had a hiccup).
+		if item.Title != "" && (bestSim < 0.82 || okSearchDBs < 2) && v.europepmcBase != "" {
+			epList, epErr := v.searchEuropePMC(ctx, item.Title)
+			if epErr == nil {
+				addSource("EuropePMC")
+				okSearchDBs++
+				if len(epList) > 0 {
+					allCands = append(allCands, epList...)
+					bestWork, bestSim = pickBestCandidate(item, allCands)
+				}
+			}
 		}
 
 		// Supplement with PubMed for English papers when bestSim < 0.78 or PMID given.
 		if item.Lang == "en" && (bestSim < 0.78 || item.PMID != "") {
 			pmList, pmErr := v.searchPubMed(ctx, item.Title, item.PMID)
-			if pmErr != nil {
-				// NCBI E-utilities caps unauthenticated callers at 3 req/s. Only
-				// treat a PubMed error as a blocking network failure if PMID was
-				// explicitly cited or if Crossref/OpenAlex also had an error.
-				if strings.TrimSpace(item.PMID) != "" {
-					addSource("PubMed")
-					searchNetErr = true
-				}
-			} else {
+			if pmErr == nil {
 				addSource("PubMed")
+				okSearchDBs++
 				if len(pmList) > 0 {
-					pmBest, pmSim := pickBestCandidate(item, pmList)
-					if pmSim > bestSim {
-						bestWork, bestSim = pmBest, pmSim
-					}
+					allCands = append(allCands, pmList...)
+					bestWork, bestSim = pickBestCandidate(item, allCands)
 				}
+			} else if strings.TrimSpace(item.PMID) != "" && okSearchDBs == 0 {
+				addSource("PubMed")
 			}
 		}
-	}
 
-	anyNetErr := doiNetErr || searchNetErr
+		if bestWork != nil && bestSim >= 0.82 {
+			bestWork = enrichMatchedCandidate(bestWork, allCands)
+		}
+	}
 
 	// --- Deterministic 5-state decision tree ---
 
 	// Rule 1: Claimed DOI definitively 404 (HANDLE NOT FOUND) & no title match.
 	if item.DOI != "" && doiStatus == "not_found" && bestSim < 0.75 {
-		if searchNetErr {
-			setManualCheck(&res, "外部学术库检索超时",
-				fmt.Sprintf("所附 DOI（%s）在 DOI.org 返回未找到，但标题检索时外部开放学术库发生超时/异常，未能完成全库排除；建议稍后重试或人工核对原文。", item.DOI))
+		if needTitleSearch && item.Title != "" && okSearchDBs == 0 {
+			setManualCheck(&res, "外部学术库网络波动",
+				fmt.Sprintf("所附 DOI（%s）在 DOI.org 返回未找到，但标题检索时外部开放学术库均未响应，未能完成全库排除；建议稍后重试或人工核对原文。", item.DOI))
 			return res
 		}
 		res.Verdict = verdictHighRisk
 		res.VerdictLabel = verdictLabelFor(verdictHighRisk)
 		res.ReasonTag = "DOI 不存在 · 全库未检出"
-		res.EvidenceSummary = fmt.Sprintf("所附 DOI（%s）在 DOI.org、Crossref 与 OpenAlex 均返回 404 不存在，且按标题检索开放学术库未发现匹配记录。", item.DOI)
+		res.EvidenceSummary = fmt.Sprintf("所附 DOI（%s）在 DOI.org 全球注册库返回 404 不存在，且在已响应的开放学术库（%s）按标题检索均未发现匹配记录。",
+			item.DOI, strings.Join(res.SourcesChecked, " / "))
 		return res
 	}
 
@@ -1470,9 +1864,9 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 				bestWork.Title, bestWork.Year, item.DOI, doiWork.Title, doiWork.Year)
 			return res
 		}
-		if searchNetErr {
-			setManualCheck(&res, "DOI 指向不符 · 标题检索超时",
-				fmt.Sprintf("所附 DOI（%s）实际指向《%s》（%s, %d），与引文标题明显不符；因标题检索时外部库超时，建议重试或请学生核对原文。",
+		if okSearchDBs == 0 {
+			setManualCheck(&res, "DOI 指向不符 · 标题检索未响应",
+				fmt.Sprintf("所附 DOI（%s）实际指向《%s》（%s, %d），与引文标题明显不符；因标题检索接口暂时未响应，建议重试或请学生核对原文。",
 					item.DOI, doiWork.Title, nonEmpty(doiWork.Venue, "未知载体"), doiWork.Year))
 			return res
 		}
@@ -1507,6 +1901,13 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 				Actual:  matched.DOI,
 			})
 		}
+		if pageErr := detectInvertedPages(item.Pages); pageErr != "" {
+			diffs = append(diffs, citationDiff{
+				Field:   "页码范围",
+				Claimed: item.Pages,
+				Actual:  pageErr,
+			})
+		}
 
 		if len(diffs) == 0 {
 			res.Verdict = verdictVerified
@@ -1530,16 +1931,34 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 		return res
 	}
 
+	// Intrinsic metadata sanity checks (future year / inverted pages) before open-DB fallback.
+	currentYear := time.Now().In(aiprovider.Beijing).Year()
+	if item.Year > currentYear+1 {
+		res.Verdict = verdictHighRisk
+		res.VerdictLabel = verdictLabelFor(verdictHighRisk)
+		res.ReasonTag = "发表年份超前异常"
+		res.EvidenceSummary = fmt.Sprintf("引文标注发表年份为 %d 年（超出当前年份），且开放学术库未检索到匹配记录。", item.Year)
+		return res
+	}
+	if pageErr := detectInvertedPages(item.Pages); pageErr != "" {
+		res.Verdict = verdictMetadataMismatch
+		res.VerdictLabel = verdictLabelFor(verdictMetadataMismatch)
+		res.ReasonTag = "起止页码倒挂"
+		res.Diffs = []citationDiff{{Field: "页码范围", Claimed: item.Pages, Actual: pageErr}}
+		res.EvidenceSummary = fmt.Sprintf("引文页码范围（%s）存在起止倒挂异常，且开放学术库暂未检索到对应标题，请重点核实原刊页码。", item.Pages)
+		return res
+	}
+
 	// Rule 4: No high-confidence title match (< 0.82). Strictly enforce Fail-Safe boundaries.
-	if anyNetErr {
-		setManualCheck(&res, "外部学术库检索超时",
-			"本次查询外部开放学术数据库时出现网络超时或服务波动，未能完成完整查证；未检出不代表文献有问题，建议稍后重试或人工核对。")
+	if doiNetErr || (needTitleSearch && okSearchDBs == 0) {
+		setManualCheck(&res, "外部学术库网络波动",
+			"本次连接外部开放学术数据库时全部请求均超时或受限，未能完成自动查证；未检出不代表文献有问题，建议稍后重试或点击下方学术检索链接核对。")
 		return res
 	}
 
 	if item.Lang == "zh" {
-		setManualCheck(&res, "中文文献 · 需查知网/万方",
-			"中文期刊及国内学术文献大多未注册国际 DOI，Crossref / OpenAlex 覆盖范围有限；未检出属正常情况，请使用下方检索词前往知网（CNKI）、万方或维普核对。")
+		setManualCheck(&res, "知网/万方闭源库 · 一键跳转核对",
+			"已检索国际开放库（"+strings.Join(res.SourcesChecked, " / ")+"）未命中。因知网（CNKI）、万方、维普未开放免登录公共查询接口，国内无国际 DOI 的中文期刊未检出属正常边界；可直接点击下方「百度学术核对」或「万方检索」一键查验真伪。")
 		return res
 	}
 
@@ -1555,8 +1974,15 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 		return res
 	}
 
-	// English journal/conference/preprint with sufficient title words and all open DBs responded 200.
+	// For unfound English journal/conference/preprint without DOI, require at least
+	// 2 independent open databases to have responded 200 OK before calling high_risk.
 	if item.Lang == "en" && significantWordCount(item.Title) >= 4 && bestSim < 0.65 {
+		if okSearchDBs < 2 {
+			setManualCheck(&res, "单库未检出 · 建议二次核对",
+				fmt.Sprintf("已在 %s 检索未发现匹配，但其余开放学术库本次响应受限，为避免单库漏收误判，建议点击下方检索链接二次确认。",
+					strings.Join(res.SourcesChecked, " / ")))
+			return res
+		}
 		res.Verdict = verdictHighRisk
 		res.VerdictLabel = verdictLabelFor(verdictHighRisk)
 		res.ReasonTag = "全库未检出"
@@ -2297,6 +2723,29 @@ func formatAuthorPreview(authors []string) string {
 		return strings.Join(authors, ", ")
 	}
 	return strings.Join(authors[:4], ", ") + " et al."
+}
+
+var pageRangeRe = regexp.MustCompile(`^\s*(\d+)\s*[-–—]\s*(\d+)\s*$`)
+
+// detectInvertedPages returns an explanation string when a numeric page range
+// like "95-88" is strictly inverted (ignoring abbreviated ranges like "124-8").
+func detectInvertedPages(pages string) string {
+	m := pageRangeRe.FindStringSubmatch(strings.TrimSpace(pages))
+	if len(m) != 3 {
+		return ""
+	}
+	if len(m[2]) < len(m[1]) {
+		return "" // e.g. "124-8" shorthand for 124-128
+	}
+	start, err1 := strconv.Atoi(m[1])
+	end, err2 := strconv.Atoi(m[2])
+	if err1 != nil || err2 != nil || start <= 0 || end <= 0 {
+		return ""
+	}
+	if start > end {
+		return fmt.Sprintf("起始页 %d 大于终止页 %d（页码倒挂）", start, end)
+	}
+	return ""
 }
 
 // --- small generic conversion helpers ---------------------------------------
