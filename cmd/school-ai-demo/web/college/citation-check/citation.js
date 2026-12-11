@@ -98,11 +98,11 @@
         lang: 'en',
         docType: 'journal',
       },
-      inTextClaims: ['系统综述指出人工智能在高等教育中的学习分析、智能辅导与课程评估方面呈现出明显潜力'],
+      inTextClaims: [],
       verdict: 'verified',
       verdictLabel: '已核实',
       reasonTag: '',
-      evidenceSummary: 'DOI 10.1186/s41239-019-0171-0 有效，标题、作者、发表年份（2019）与期刊（International Journal of Educational Technology in Higher Education）均与 Crossref / OpenAlex 记录吻合，正文概述与原文主题一致。',
+      evidenceSummary: 'DOI 10.1186/s41239-019-0171-0 有效，标题、作者、发表年份（2019）与期刊（International Journal of Educational Technology in Higher Education）均与 Crossref / OpenAlex 记录吻合。',
       sourcesChecked: ['Crossref', 'OpenAlex', 'DOI.org'],
       sourceHits: { Crossref: 'hit', OpenAlex: 'hit', 'DOI.org': 'hit' },
       matchedWork: {
@@ -131,7 +131,7 @@
         lang: 'en',
         docType: 'journal',
       },
-      inTextClaims: ['Li 与 Wang 的跨校区研究表明，AI 辅助写作组的课程论文表现显著优于传统对照组'],
+      inTextClaims: [],
       verdict: 'high_risk',
       verdictLabel: '高度可疑',
       reasonTag: 'DOI 张冠李戴',
@@ -165,7 +165,7 @@
         lang: 'en',
         docType: 'journal',
       },
-      inTextClaims: ['Chen 与 Thompson 的追踪研究亦报告生成式反馈持续提升了本科生的学术写作自我效能感'],
+      inTextClaims: [],
       verdict: 'high_risk',
       verdictLabel: '高度可疑',
       reasonTag: 'DOI 不存在 · 全库未检出',
@@ -191,7 +191,7 @@
         lang: 'en',
         docType: 'journal',
       },
-      inTextClaims: ['学界开始反思大规模语言模型在语料偏差、能耗与可解释性方面的潜在风险'],
+      inTextClaims: [],
       verdict: 'metadata_mismatch',
       verdictLabel: '信息有误',
       reasonTag: '年份与载体不符',
@@ -228,11 +228,11 @@
         lang: 'en',
         docType: 'conference',
       },
-      inTextClaims: ['Vaswani 等人在一项面向 1,200 名本科生的写作对照实验中发现，AI 辅助组学生的独立构思时间下降了 41.8%'],
-      verdict: 'claim_suspect',
-      verdictLabel: '引述存疑',
-      reasonTag: '真文献 · 正文数据失实',
-      evidenceSummary: '文献《Attention Is All You Need》（2017）本身真实存在，但正文引述的本科生写作对照实验与原论文内容明显背离。',
+      inTextClaims: [],
+      verdict: 'verified',
+      verdictLabel: '已核实',
+      reasonTag: '',
+      evidenceSummary: '权威开放学术库命中《Attention Is All You Need》（NeurIPS 2017, 30: 5998–6008），标题、作者、年份与载体均吻合。这类记录常被误报为“会议页码不存在”，实际是 NeurIPS 论文集页码形式（30: 5998–6008），未计为错误。',
       sourcesChecked: ['Crossref', 'OpenAlex'],
       sourceHits: { Crossref: 'hit', OpenAlex: 'hit' },
       matchedWork: {
@@ -244,8 +244,8 @@
         url: 'https://openalex.org/W2963403868',
       },
       diffs: [],
-      claimAnalysis: '该论文提出 Transformer 神经网络架构，核心实验为 WMT 2014 英德 / 英法机器翻译任务，不包含任何高校本科生写作对照实验或「独立构思时间下降 41.8%」的数据。',
-      teacherQuestion: '第 [5] 条文献本身真实存在，但其研究内容为机器翻译架构，不含「1,200 名本科生写作对照实验」；请核实该数据的真实出处并更正引用或调整正文表述。',
+      claimAnalysis: '',
+      teacherQuestion: '',
       searchQuery: '"Attention Is All You Need" Vaswani 2017',
     },
     {
@@ -261,7 +261,7 @@
         lang: 'zh',
         docType: 'journal',
       },
-      inTextClaims: ['国内学界围绕生成式 AI 融入高校课堂教学的实践路径与评价机制展开了讨论'],
+      inTextClaims: [],
       verdict: 'manual_check',
       verdictLabel: '待人工复核',
       reasonTag: '知网/万方闭源库 · 一键跳转核对',
@@ -467,7 +467,7 @@
   const sampleList = $('cardList');
   const sampleFilters = $('sampleFilters');
   const filterStat = $('filterStat');
-  const marks = [...document.querySelectorAll('.paper .mark[data-ref]')];
+  const marks = [...document.querySelectorAll('.paper .refli[data-ref]')];
   let highlightTimer = 0;
 
   function renderSampleCards() {
@@ -493,12 +493,12 @@
 
   function linkRef(n, { focus = false, scrollPaper = false, scrollCard = true } = {}) {
     document.querySelectorAll('#cardList .card.is-highlight').forEach((c) => c.classList.remove('is-highlight'));
-    document.querySelectorAll('.paper .mark.is-active').forEach((m) => m.classList.remove('is-active'));
+    document.querySelectorAll('.paper .refli.is-active').forEach((m) => m.classList.remove('is-active'));
     document.querySelectorAll('.paper .is-lit').forEach((el) => el.classList.remove('is-lit'));
 
     const card = document.getElementById('card-' + n);
-    const mark = document.querySelector(`.paper .mark[data-ref="${n}"]`);
-    const sent = document.querySelector(`.paper .sent[data-sent="${n}"]`);
+    const mark = document.querySelector(`.paper .refli[data-ref="${n}"]`);
+    const sent = null;
     const refLi = document.querySelector(`.paper [data-refli="${n}"]`);
 
     if (!card) return;
@@ -539,8 +539,8 @@
     mark.addEventListener('click', () => linkRef(mark.dataset.ref, { focus: false, scrollCard: true }));
     mark.addEventListener('keydown', (e) => {
       let next;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (idx + 1) % marks.length;
-      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (idx - 1 + marks.length) % marks.length;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (idx + 1) % marks.length;
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (idx - 1 + marks.length) % marks.length;
       else if (e.key === 'Home') next = 0;
       else if (e.key === 'End') next = marks.length - 1;
       if (next !== undefined) {
@@ -576,12 +576,15 @@
 
   // --- Live Workbench ------------------------------------------------------
 
-  const SAMPLE_A = `近年来，人工智能在高等教育中的应用受到广泛关注，系统综述表明其在学习支持与评估领域具备潜力[1]。此外，Li 与 Wang 的跨校区研究称生成式 AI 写作组表现优于对照组[2]。同时，学界也在探讨大型语言模型可能带来的偏见与风险[3]。
-
-参考文献：
+  const SAMPLE_A = `参考文献：
 [1] Zawacki-Richter O, Marín V I, Bond M, et al. Systematic review of research on artificial intelligence applications in higher education – where are the educators?. Int J Educ Technol High Educ, 2019, 16: 39. DOI:10.1186/s41239-019-0171-0
 [2] Li M, Wang Y. Generative AI and college writing: a multi-campus study. Nat Hum Behav, 2023. DOI:10.1038/nature14539
 [3] Bender E M, McMillan-Major A. On the dangers of stochastic parrots: can language models be too big?. Journal of Artificial Intelligence Research, 2024, 79: 112-128.`;
+
+  const SAMPLE_B = `参考文献：
+[1] Vaswani A, Shazeer N, Parmar N, et al. Attention is all you need. Advances in Neural Information Processing Systems, 2017, 30: 5998-6008.
+[2] Chen X, Thompson R. Longitudinal effects of generative AI feedback on undergraduate academic writing self-efficacy. Assess Eval High Educ, 2024, 49(3): 412-428. DOI:10.1080/02602938.2024.9984127
+[3] 王雪梅, 陈丽. 生成式人工智能融入高校教学的实践路径[J]. 现代教育技术, 2022, 32(5): 88-95.`;
 
   const SAMPLE_C = `参考文献：
 [1] Singhal K, Azizi S, Tu T, et al. Large language models encode clinical knowledge. Nature, 2023, 620: 172-180. DOI:10.1038/s41586-023-06291-2
@@ -597,13 +600,6 @@
 [11] 李明, 赵倩. 大模型辅助学术写作的可信度评估框架[J]. 中国远程教育, 2025, 45(2): 55-63.
 [12] Devlin J, Chang M W, Lee K, et al. BERT: pre-training of deep bidirectional transformers for language understanding. NAACL, 2019: 4171-4186. DOI:10.18653/v1/N19-1423
 [13] 陈立. 高校论文引用规范与学术诚信建设研究[J]. 教育评论, 2018, 34(6): 102-108.`;
-
-  const SAMPLE_B = `Vaswani 等人[1]在对 1,200 名大学本科生的写作对照实验中发现，AI 辅助组独立构思时间下降了 41.8%。Chen 与 Thompson[2]的追踪研究报告生成式反馈显著提升了本科生学术写作自我效能感。国内学者也就生成式 AI 融入高校课堂路径进行了探讨[3]。
-
-参考文献：
-[1] Vaswani A, Shazeer N, Parmar N, et al. Attention is all you need. NeurIPS, 2017.
-[2] Chen X, Thompson R. Longitudinal effects of generative AI feedback on undergraduate academic writing self-efficacy. Assess Eval High Educ, 2024, 49(3): 412-428. DOI:10.1080/02602938.2024.9984127
-[3] 王雪梅, 陈丽. 生成式人工智能融入高校教学的实践路径[J]. 现代教育技术, 2022, 32(5): 88-95.`;
 
   const tabPaste = $('tab-paste');
   const tabFile = $('tab-file');

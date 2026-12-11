@@ -122,6 +122,17 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .paper .refs ol{margin:0;padding-left:0;list-style:none;font:12.5px/1.85 var(--serif)}
 .paper .refs li{padding:5px 7px;border-radius:6px;overflow-wrap:anywhere;transition:background .25s}
 .paper .refs li.is-lit{background:#fdf3e7}
+/* Reference rows are the interaction target now that the sample has no body text */
+.paper .refli{position:relative;padding-left:24px;cursor:pointer}
+.paper .refli:hover{background:#f7f5ef}
+.paper .refli:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.paper .refli.is-active{background:#f2ede2;box-shadow:0 0 0 2px #f2ede2}
+.refdot{position:absolute;left:7px;top:14px;width:7px;height:7px;border-radius:50%;background:#c9c4ba}
+.paper .refli[data-st="ok"] .refdot{background:var(--ok-ink)}
+.paper .refli[data-st="risk"] .refdot{background:var(--risk-ink)}
+.paper .refli[data-st="warn"] .refdot{background:var(--warn-ink)}
+.paper .refli[data-st="rev"] .refdot{background:var(--rev-ink)}
+.paper .refli[data-st="quote"] .refdot{background:var(--quote-ink)}
 
 /* Inline citation marker pill */
 .mark{display:inline-flex;align-items:center;gap:4px;vertical-align:1px;
