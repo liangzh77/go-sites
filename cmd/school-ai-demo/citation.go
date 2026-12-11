@@ -343,6 +343,7 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	// Stage 1: AI structured extraction.
+	stage1Start := time.Now()
 	extracted, provider, err := s.extractCitationsWithAI(r.Context(), text)
 	if err != nil {
 		log.Printf("citation stage 1 failed: %v", err)
@@ -392,14 +393,18 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 		truncatedFrom = totalDetected
 	}
 
+	stage1Elapsed := time.Since(stage1Start)
+
 	// Stage 2: Concurrent authoritative open database verification.
 	checkStart := time.Now()
 	stage2Ctx, cancelStage2 := context.WithTimeout(r.Context(), citationStage2Timeout)
 	defer cancelStage2()
 	results := s.getAcademicVerifier().verifyAll(stage2Ctx, itemsToCheck)
+	stage2Elapsed := time.Since(checkStart)
 
 	// Stage 3: Claim consistency verification & feedback drafting (with deterministic fallback).
 	s.synthesizeClaimsAndQuestions(r.Context(), results)
+	stage3Elapsed := time.Since(checkStart) - stage2Elapsed
 
 	// Finalize: count against daily quota and record usage exactly once.
 	refund = false
@@ -409,9 +414,10 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 	q, _ := s.st.quota(s.clock(), s.dailyLimit)
 	summary := summarizeCitationResults(results)
 	feedback := buildFeedbackDraft(results)
-	log.Printf("citation-check: items=%d verified=%d high_risk=%d mismatch=%d claim_suspect=%d manual=%d provider=%s elapsed=%s",
+	log.Printf("citation-check: items=%d verified=%d high_risk=%d mismatch=%d claim_suspect=%d manual=%d provider=%s elapsed=%s (stage1=%s stage2=%s stage3=%s)",
 		summary.Total, summary.Verified, summary.HighRisk, summary.MetadataMismatch, summary.ClaimSuspect, summary.ManualCheck,
-		provider.Name, time.Since(checkStart).Round(10*time.Millisecond))
+		provider.Name, time.Since(checkStart).Round(10*time.Millisecond),
+		stage1Elapsed.Round(10*time.Millisecond), stage2Elapsed.Round(10*time.Millisecond), stage3Elapsed.Round(10*time.Millisecond))
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":            true,
