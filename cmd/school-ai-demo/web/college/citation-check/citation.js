@@ -440,7 +440,9 @@
 
     const askHTML = item.teacherQuestion
       ? `<p class="ask"><b>建议核实：</b>${escapeHTML(item.teacherQuestion)}</p>`
-      : `<p class="ask"><b>核对说明：</b>该条目在开放学术库中信息吻合，暂无异常差异。</p>`;
+      : item.verdict === 'verified'
+        ? `<p class="ask"><b>核对说明：</b>该条目在开放学术库中信息吻合，暂无异常差异。</p>`
+        : `<p class="ask"><b>核对说明：</b>该条自动核验未得出确定结论，请按上方提示人工核对。</p>`;
 
     return `
       <article class="card" data-st="${info.st}" data-verdict="${escapeHTML(item.verdict)}" id="${cardId}" tabindex="-1">

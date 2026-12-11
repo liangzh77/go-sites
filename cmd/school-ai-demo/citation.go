@@ -491,6 +491,9 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 			"quota":         q,
 			"model":         provider.Model,
 			"provider":      provider.Name,
+			// Stage 3 fills claim analysis and the teacher question after the
+			// per-citation frames, so the final list must be sent again here.
+			"items": results,
 		})
 		stream.close()
 		return
@@ -2475,6 +2478,12 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 			}
 			setManualCheck(&res, "公开网页题录吻合 · 建议核对原刊",
 				fmt.Sprintf("百度全网搜索命中题目一致的公开网页《%s》，但该页不属于知网/万方/维普等学术题录站，无法据此确认期刊卷期与页码，请对照原刊核对。", nonEmpty(baiduHit.Title, item.Title)))
+			return res
+		}
+		if v.baiduKey != "" && v.baiduQuotaBlocked() {
+			setManualCheck(&res, "百度题录额度用尽 · 一键跳转核对",
+				fmt.Sprintf("本服务使用的百度联网题录检索今日免费额度（约 50 次/天）已用完，暂时无法自动做中文全网题录比对；已检索的国际开放库（%s）未命中该中文期刊。下方可直接一键到百度学术或万方核对，明日 00:00 额度自动恢复。",
+					strings.Join(res.SourcesChecked, " / ")))
 			return res
 		}
 		if baiduSearched {
