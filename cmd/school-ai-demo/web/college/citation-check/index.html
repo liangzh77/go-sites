@@ -100,7 +100,7 @@
       <div class="wb-head-main">
         <span class="eyebrow">Live Workbench · 实时查证</span>
         <h2 id="wbH">实时核查论文引用</h2>
-        <p>粘贴论文片段或上传文档，现场连接权威开放学术库逐条核对（单次上限 12,000 字，最多核查前 15 条文献）。</p>
+        <p>粘贴论文片段或上传文档，现场连接权威开放学术库逐条核对（单次上限 <span id="capChars">40,000</span> 字，最多核查前 <span id="capItems">40</span> 条文献）。</p>
       </div>
       <span class="modelstat" id="modelStatus" role="status">
         <span class="pulse" aria-hidden="true"></span>
@@ -120,8 +120,8 @@
             <button class="btn btn-ghost btn-s" type="button" id="fillA">填入测试样例 A（含张冠李戴 DOI 与年份篡改）</button>
             <button class="btn btn-ghost btn-s" type="button" id="fillB">填入测试样例 B（含乱引数据与中文文献）</button>
           </div>
-          <textarea class="ta" id="srcText" maxlength="12000" placeholder="建议同时粘贴论文正文段落 + 文末参考文献（可同步核查引述一致性）；也可以仅粘贴参考文献列表或 BibTeX……"></textarea>
-          <div class="ta-count"><span id="charN">0</span> / 12000 字</div>
+          <textarea class="ta" id="srcText" maxlength="40000" placeholder="建议同时粘贴论文正文段落 + 文末参考文献（可同步核查引述一致性）；也可以仅粘贴参考文献列表或 BibTeX……"></textarea>
+          <div class="ta-count"><span id="charN">0</span> / <span id="charMax">40000</span> 字</div>
         </div>
 
         <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>

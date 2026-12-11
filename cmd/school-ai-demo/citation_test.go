@@ -1092,3 +1092,32 @@ func TestBaiduWebEvidenceChineseTitleRecord(t *testing.T) {
 		t.Errorf("expected miss reason tag, got %q", miss.ReasonTag)
 	}
 }
+
+func TestSplitCitationInputAndDynamicPrompt(t *testing.T) {
+	// Short input stays in one chunk.
+	if got := splitCitationInput("短文本", 100); len(got) != 1 {
+		t.Fatalf("short input chunks = %d, want 1", len(got))
+	}
+
+	// Long input is cut at line boundaries, never mid-line when avoidable,
+	// and never exceeds four chunks.
+	var b strings.Builder
+	for i := 0; i < 60; i++ {
+		b.WriteString(strings.Repeat("参考文献测试内容", 20))
+		b.WriteString("\n")
+	}
+	chunks := splitCitationInput(b.String(), 1000)
+	if len(chunks) < 2 || len(chunks) > 4 {
+		t.Fatalf("chunk count = %d, want 2..4", len(chunks))
+	}
+	for _, c := range chunks {
+		if n := len([]rune(c)); n > 1000 {
+			t.Fatalf("chunk too long: %d runes", n)
+		}
+	}
+
+	prompt := citationExtractSystemPrompt(40)
+	if !strings.Contains(prompt, "列出前 40 条参考文献") {
+		t.Fatalf("prompt did not embed the item cap: %q", prompt[:200])
+	}
+}

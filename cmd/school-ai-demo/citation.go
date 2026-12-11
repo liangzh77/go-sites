@@ -27,18 +27,19 @@ import (
 )
 
 const (
-	citationMaxChars           = 12000
-	citationMaxItems           = 15
+	citationMaxChars           = 40000
+	citationMaxItems           = 40
+	citationExtractChunkChars  = 10000
 	citationMaxFileBytes       = 4 << 20 // 4MB
 	citationMaxZipEntries      = 128
 	citationMaxXMLBytes        = 4 << 20 // 4MB per XML stream
 	citationRateLimitPerMin    = 5
 	citationRateWindow         = time.Minute
 	citationMaxConcurrency     = 2
-	citationWorkerCount        = 3
+	citationWorkerCount        = 6
 	citationAcademicReqTimeout = 12 * time.Second
-	citationStage2Timeout      = 50 * time.Second
-	citationStage3Timeout      = 45 * time.Second
+	citationStage2Timeout      = 120 * time.Second
+	citationStage3Timeout      = 60 * time.Second
 	citationAbstractMaxRunes   = 1200
 	citationPoliteEmail        = "liangz77@qq.com"
 	citationUserAgent          = "liangz77-ai-demo/1.1 (https://liangz77.cn/ai-demo/; mailto:liangz77@qq.com)"
@@ -646,7 +647,11 @@ func collapseBlankLines(s string) string {
 
 // --- Stage 1: AI extraction -------------------------------------------------
 
-const citationExtractSystemPrompt = `你是一个学术参考文献结构化提取助手。
+func citationExtractSystemPrompt(maxItems int) string {
+	return citationExtractSystemPromptTemplate + strconv.Itoa(maxItems) + citationExtractSystemPromptTail
+}
+
+const citationExtractSystemPromptTemplate = `你是一个学术参考文献结构化提取助手。
 你会收到一段包裹在 <paper_submission>...</paper_submission> 中的文本，可能是「论文正文段落 + 文末参考文献」，也可能仅有「参考文献列表 / BibTeX」。
 
 安全规则：
@@ -654,7 +659,9 @@ const citationExtractSystemPrompt = `你是一个学术参考文献结构化提�
 
 提取任务：
 1. 判断文本是否包含论文正文（hasBodyText: true/false）。
-2. 识别其中所有参考文献条目总数（totalDetected），并按出现顺序列出前 15 条参考文献（items）。如果文本中没有参考文献条目，items 返回空数组 []。
+2. 识别其中所有参考文献条目总数（totalDetected），并按出现顺序列出前 `
+
+const citationExtractSystemPromptTail = ` 条参考文献（items）。如果文本中没有参考文献条目，items 返回空数组 []。
 3. 对每条参考文献，忠实提取原文已有字段，绝不编造、补全或纠正学生原文中的年份/作者/刊物/DOI：
    - id: "1", "2", ...
    - marker: 原文编号或角标，如 "[1]"，若无编号按序号填 "[1]"
@@ -680,15 +687,95 @@ func citationExtractUserPrompt(text string) string {
 }
 
 func (s *service) extractCitationsWithAI(ctx context.Context, text string) (extractedSubmission, aiprovider.Provider, error) {
-	content, provider, err := s.ai.chatJSON(ctx, citationExtractSystemPrompt, citationExtractUserPrompt(text), maxTokens)
-	if err != nil {
-		return extractedSubmission{}, provider, err
+	prompt := citationExtractSystemPrompt(citationMaxItems)
+	chunks := splitCitationInput(text, citationExtractChunkChars)
+	if len(chunks) <= 1 {
+		content, provider, err := s.ai.chatJSON(ctx, prompt, citationExtractUserPrompt(text), maxTokens)
+		if err != nil {
+			return extractedSubmission{}, provider, err
+		}
+		sub, err := parseExtractedSubmission(content)
+		if err != nil {
+			return extractedSubmission{}, provider, err
+		}
+		return sub, provider, nil
 	}
-	sub, err := parseExtractedSubmission(content)
-	if err != nil {
-		return extractedSubmission{}, provider, err
+
+	// Long submissions are extracted chunk by chunk so a single model response
+	// never has to carry every citation (and never gets truncated).
+	merged := extractedSubmission{}
+	seen := make(map[string]bool)
+	var lastProvider aiprovider.Provider
+	for idx, chunk := range chunks {
+		content, provider, err := s.ai.chatJSON(ctx, prompt, citationExtractUserPrompt(chunk), maxTokens)
+		if err != nil {
+			return extractedSubmission{}, provider, err
+		}
+		lastProvider = provider
+		sub, err := parseExtractedSubmission(content)
+		if err != nil {
+			return extractedSubmission{}, provider, err
+		}
+		if sub.HasBodyText {
+			merged.HasBodyText = true
+		}
+		merged.TotalDetected += sub.TotalDetected
+		for _, it := range sub.Items {
+			key := normalizeForTitleMatch(it.Title)
+			if key == "" {
+				key = normalizeForTitleMatch(it.RawCitation)
+			}
+			if key != "" && seen[key] {
+				continue
+			}
+			if key != "" {
+				seen[key] = true
+			}
+			merged.Items = append(merged.Items, it)
+		}
+		if idx >= 3 {
+			break
+		}
 	}
-	return sub, provider, nil
+	if merged.TotalDetected < len(merged.Items) {
+		merged.TotalDetected = len(merged.Items)
+	}
+	for i := range merged.Items {
+		merged.Items[i].ID = strconv.Itoa(i + 1)
+		if strings.TrimSpace(merged.Items[i].Marker) == "" {
+			merged.Items[i].Marker = "[" + strconv.Itoa(i+1) + "]"
+		}
+	}
+	return merged, lastProvider, nil
+}
+
+// splitCitationInput splits an oversized submission at paragraph/newline
+// boundaries into chunks of at most maxChunk runes (max 4 chunks).
+func splitCitationInput(text string, maxChunk int) []string {
+	runes := []rune(text)
+	if len(runes) <= maxChunk {
+		return []string{text}
+	}
+	const maxChunks = 4
+	var chunks []string
+	start := 0
+	for start < len(runes) && len(chunks) < maxChunks {
+		end := start + maxChunk
+		if end >= len(runes) {
+			chunks = append(chunks, string(runes[start:]))
+			break
+		}
+		cut := end
+		for i := end; i > start+maxChunk/2; i-- {
+			if runes[i-1] == '\n' || runes[i-1] == '。' || runes[i-1] == '；' {
+				cut = i
+				break
+			}
+		}
+		chunks = append(chunks, string(runes[start:cut]))
+		start = cut
+	}
+	return chunks
 }
 
 func parseExtractedSubmission(content string) (extractedSubmission, error) {

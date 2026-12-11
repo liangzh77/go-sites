@@ -613,7 +613,7 @@
     configured: true,
     quotaSpent: false,
     maxFileBytes: 4 * 1024 * 1024,
-    maxChars: 12000,
+    maxChars: 40000,
     lastData: null,
   };
 
@@ -672,14 +672,14 @@
     switchTab('paste');
     if (srcText) srcText.value = SAMPLE_A;
     updateCharCount();
-    showToast('已填入测试样例 A，勾选同意后即可点击「开始核查文献」');
+    showToast('已填入测试样例 A，点击「开始核查文献」即可提交');
   });
 
   $('fillB')?.addEventListener('click', () => {
     switchTab('paste');
     if (srcText) srcText.value = SAMPLE_B;
     updateCharCount();
-    showToast('已填入测试样例 B，勾选同意后即可点击「开始核查文献」');
+    showToast('已填入测试样例 B，点击「开始核查文献」即可提交');
   });
 
   srcText?.addEventListener('input', updateCharCount);
@@ -743,7 +743,18 @@
   function renderStatusBadge(data) {
     if (!modelStatusEl) return;
     wbState.configured = !!data.configured;
-    if (data.maxChars) wbState.maxChars = data.maxChars;
+    if (data.maxChars) {
+      wbState.maxChars = data.maxChars;
+      if (srcText) srcText.maxLength = data.maxChars;
+      const capEl = $('capChars');
+      if (capEl) capEl.textContent = Number(data.maxChars).toLocaleString('en-US');
+      const maxEl = $('charMax');
+      if (maxEl) maxEl.textContent = String(data.maxChars);
+    }
+    if (data.maxItems) {
+      const capItems = $('capItems');
+      if (capItems) capItems.textContent = String(data.maxItems);
+    }
     if (data.maxFileBytes) wbState.maxFileBytes = data.maxFileBytes;
 
     const q = data.quota;
