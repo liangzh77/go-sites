@@ -2018,16 +2018,28 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 
 	needTitleSearch := doiWork == nil || doiTitleSim < 0.82
 	if needTitleSearch && (item.Title != "" || item.PMID != "") {
+		// Crossref / OpenAlex barely index Chinese-language titles; searching them
+		// with a pure-Chinese title only burns a request (and occasionally a 12s
+		// timeout) per citation. EuropePMC and the Baidu record check still run.
+		skipLatinIndexes := item.DOI == "" && isMostlyCJK(item.Title)
 		var oaList, crList []*academicWork
 		var oaErr, crErr error
 		var wg sync.WaitGroup
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
+			if skipLatinIndexes {
+				oaErr = errors.New("skipped for Chinese title")
+				return
+			}
 			oaList, oaErr = v.searchOpenAlex(ctx, item.Title)
 		}()
 		go func() {
 			defer wg.Done()
+			if skipLatinIndexes {
+				crErr = errors.New("skipped for Chinese title")
+				return
+			}
 			crList, crErr = v.searchCrossref(ctx, buildBibliographicQuery(item))
 		}()
 		wg.Wait()
@@ -2987,6 +2999,23 @@ func buildBibliographicQuery(item extractedCitation) string {
 // buildBaiduTitleQuery builds the web search query used for Chinese public
 // title-record verification: exact title first, plus author and venue as
 // disambiguating context.
+// isMostlyCJK reports whether a title is predominantly Chinese characters.
+func isMostlyCJK(title string) bool {
+	var cjk, other int
+	for _, r := range title {
+		switch {
+		case unicode.Is(unicode.Han, r):
+			cjk++
+		case unicode.IsLetter(r) || unicode.IsNumber(r):
+			other++
+		}
+	}
+	if cjk < 4 {
+		return false
+	}
+	return cjk*2 > other*3
+}
+
 func buildBaiduTitleQuery(item extractedCitation) string {
 	title := strings.TrimSpace(item.Title)
 	if title == "" {
