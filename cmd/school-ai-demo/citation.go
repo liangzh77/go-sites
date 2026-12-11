@@ -27,19 +27,21 @@ import (
 )
 
 const (
-	citationMaxChars           = 40000
-	citationMaxItems           = 40
-	citationExtractChunkChars  = 10000
+	citationMaxChars = 12000
+	citationMaxItems = 15
+	// Chunked extraction is a safety net for a future higher cap: it stays equal
+	// to citationMaxChars, so today every submission is still a single model call.
+	citationExtractChunkChars  = citationMaxChars
 	citationMaxFileBytes       = 4 << 20 // 4MB
 	citationMaxZipEntries      = 128
 	citationMaxXMLBytes        = 4 << 20 // 4MB per XML stream
 	citationRateLimitPerMin    = 5
 	citationRateWindow         = time.Minute
 	citationMaxConcurrency     = 2
-	citationWorkerCount        = 6
+	citationWorkerCount        = 3
 	citationAcademicReqTimeout = 12 * time.Second
-	citationStage2Timeout      = 120 * time.Second
-	citationStage3Timeout      = 60 * time.Second
+	citationStage2Timeout      = 50 * time.Second
+	citationStage3Timeout      = 45 * time.Second
 	citationAbstractMaxRunes   = 1200
 	citationPoliteEmail        = "liangz77@qq.com"
 	citationUserAgent          = "liangz77-ai-demo/1.1 (https://liangz77.cn/ai-demo/; mailto:liangz77@qq.com)"

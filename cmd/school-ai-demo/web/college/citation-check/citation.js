@@ -613,7 +613,7 @@
     configured: true,
     quotaSpent: false,
     maxFileBytes: 4 * 1024 * 1024,
-    maxChars: 40000,
+    maxChars: 12000,
     lastData: null,
   };
 
