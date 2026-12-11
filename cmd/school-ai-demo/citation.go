@@ -1648,6 +1648,13 @@ func (v *academicVerifier) searchEuropePMC(ctx context.Context, title string) ([
 	if v.europepmcBase == "" || strings.TrimSpace(title) == "" {
 		return nil, nil
 	}
+	// CJK title queries on EuropePMC occasionally stall past 10s; cap them so a
+	// single citation cannot dominate the whole batch.
+	if isMostlyCJK(title) {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 6*time.Second)
+		defer cancel()
+	}
 	u := v.europepmcBase + "/search?query=" + url.QueryEscape(`TITLE:"`+title+`"`) + "&resultType=core&format=json&pageSize=3"
 	var resp struct {
 		ResultList struct {
