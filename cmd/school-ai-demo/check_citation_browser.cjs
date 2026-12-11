@@ -399,22 +399,25 @@ async function waitHTTP(url, timeoutMs = 15000) {
     await ev("document.querySelector('#sampleFilters [data-f=\"all\"]').click()");
     assert.equal(await ev("[...document.querySelectorAll('#cardList .card')].filter(c => !c.hidden).length"), 6);
 
-    // Click paper marker [2] -> sentence 2, ref 2, card-2 highlighted
-    await ev("document.querySelector('.paper .mark[data-ref=\"2\"]').click()");
-    assert.equal(await ev("document.querySelector('.paper .sent[data-sent=\"2\"]').classList.contains('is-lit')"), true);
+    // The sample carries only a reference list (no paper body)
+    assert.equal(await ev("document.querySelectorAll('.paper .body').length"), 0);
+    assert.equal(await ev("document.querySelectorAll('.paper .refli').length"), 6);
+
+    // Click reference row [2] -> row 2 highlighted + card-2 highlighted
+    await ev("document.querySelector('.paper .refli[data-ref=\"2\"]').click()");
     assert.equal(await ev("document.querySelector('.paper [data-refli=\"2\"]').classList.contains('is-lit')"), true);
     assert.equal(await ev("document.querySelector('#card-2').classList.contains('is-highlight')"), true);
 
-    // Click card [5] index -> reverse highlight sentence 5
+    // Click card [5] index -> reverse highlight reference row 5
     await ev("document.querySelector('#card-5 .idx').click()");
-    assert.equal(await ev("document.querySelector('.paper .sent[data-sent=\"5\"]').classList.contains('is-lit')"), true);
-    assert.equal(await ev("document.querySelector('.paper .sent[data-sent=\"2\"]').classList.contains('is-lit')"), false);
+    assert.equal(await ev("document.querySelector('.paper [data-refli=\"5\"]').classList.contains('is-lit')"), true);
+    assert.equal(await ev("document.querySelector('.paper [data-refli=\"2\"]').classList.contains('is-lit')"), false);
 
-    // Keyboard roving tabindex on markers
-    await ev("document.querySelector('.paper .mark[data-ref=\"1\"]').focus()");
-    await key('ArrowRight', 39);
+    // Keyboard roving tabindex on the reference rows
+    await ev("document.querySelector('.paper .refli[data-ref=\"1\"]').focus()");
+    await key('ArrowDown', 40);
     assert.equal(await ev("document.activeElement.dataset.ref"), '2');
-    await key('ArrowLeft', 37);
+    await key('ArrowUp', 38);
     assert.equal(await ev("document.activeElement.dataset.ref"), '1');
 
     // 5. Live Workbench: Sample A -> run -> verify meter, cards, feedback draft (uses quota 1/2).
