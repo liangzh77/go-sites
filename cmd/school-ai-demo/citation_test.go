@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -1119,5 +1120,65 @@ func TestSplitCitationInputAndDynamicPrompt(t *testing.T) {
 	prompt := citationExtractSystemPrompt(40)
 	if !strings.Contains(prompt, "列出前 40 条参考文献") {
 		t.Fatalf("prompt did not embed the item cap: %q", prompt[:200])
+	}
+}
+
+func TestSSEWriterFrames(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/citation-check", nil)
+	req.Header.Set("Accept", "text/event-stream")
+	s := newSSEWriter(rec, req)
+	if s == nil {
+		t.Fatal("expected an SSE writer for text/event-stream")
+	}
+	s.send(map[string]any{"type": "meta", "checking": 2})
+	s.send(map[string]any{"type": "item", "index": 0})
+	s.close()
+
+	body := rec.Body.String()
+	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/event-stream") {
+		t.Fatalf("content-type = %q", ct)
+	}
+	if strings.Count(body, "data: ") < 3 {
+		t.Fatalf("expected 3 frames, got %q", body)
+	}
+	if !strings.Contains(body, `"type":"meta"`) || !strings.Contains(body, `"type":"end"`) {
+		t.Fatalf("missing expected frames: %q", body)
+	}
+
+	// Requests that do not ask for a stream keep the JSON behaviour.
+	plainReq := httptest.NewRequest(http.MethodPost, "/api/citation-check", nil)
+	if got := newSSEWriter(httptest.NewRecorder(), plainReq); got != nil {
+		t.Fatal("non-streaming request should not get an SSE writer")
+	}
+}
+
+func TestVerifyAllStreamEmitsEachItem(t *testing.T) {
+	_, verifier := newMockAcademicServer(t, nil)
+
+	items := []extractedCitation{
+		{ID: "1", Marker: "[1]", Title: "Large language models encode clinical knowledge", Authors: []string{"Singhal K"}, Year: 2023, Venue: "Nature", DOI: "10.1038/s41586-023-06291-2", Lang: "en", DocType: "journal"},
+		{ID: "2", Marker: "[2]", Title: "Attention Is All You Need", Authors: []string{"Vaswani A"}, Year: 2017, Venue: "NeurIPS", Lang: "en", DocType: "conference"},
+		{ID: "3", Marker: "[3]", Title: "闭源期刊测试论文标题", Authors: []string{"王某"}, Year: 2024, Venue: "某中文期刊", Lang: "zh", DocType: "journal"},
+	}
+
+	var mu sync.Mutex
+	seen := map[int]bool{}
+	results := verifier.verifyAllStream(context.Background(), items, func(index int, res citationItemResult) {
+		mu.Lock()
+		defer mu.Unlock()
+		if _, dup := seen[index]; dup {
+			t.Errorf("item %d emitted twice", index)
+		}
+		seen[index] = true
+		if res.ID != items[index].ID {
+			t.Errorf("callback item %d has id %q", index, res.ID)
+		}
+	})
+	if len(seen) != len(items) {
+		t.Fatalf("callback fired for %d/%d items", len(seen), len(items))
+	}
+	if len(results) != len(items) || results[2].ID != "3" {
+		t.Fatalf("results out of order: %+v", results)
 	}
 }

@@ -907,6 +907,23 @@
     $('copyReport2')?.addEventListener('click', doCopyDraft);
   }
 
+  function renderLiveProgress(items, meta, done, elapsedSec) {
+    if (!liveResult) return;
+    const total = (meta && meta.checking) || 0;
+    const got = items.filter(Boolean).length;
+    const banner = meta && meta.hasBodyText === false
+      ? '<div class="live-alert is-info">本次为「仅书目核查」：没有提供论文正文，因此只判断每条文献是否真实存在、书目字段是否准确，不涉及正文引述比对。</div>'
+      : '';
+    const cards = items.filter(Boolean).map((item) => renderCardHTML(item, { prefix: 'live-card-', isSample: false })).join('');
+    liveResult.innerHTML = `
+      ${banner}
+      <div class="live-alert is-info" id="streamStatus" aria-live="polite">
+        <span class="spin" aria-hidden="true"></span>
+        <span>正在并行核查：已返回 ${got} / ${total || '…'} 条 · 已用时 ${elapsedSec}s · 返回一条就显示一条，不必等全部完成</span>
+      </div>
+      <div id="liveCards">${cards}</div>`;
+  }
+
   function renderLiveError(message, kind = 'error') {
     if (!liveResult) return;
     const cls = kind === 'warn' ? 'live-alert is-warn' : 'live-alert';
@@ -949,7 +966,79 @@
         };
       }
 
+      fetchOpts.headers = Object.assign({}, fetchOpts.headers, { Accept: 'text/event-stream' });
       const res = await fetch(CHECK_URL, fetchOpts);
+
+      // Streaming path: the server pushes one frame per finished citation, so the
+      // page shows live progress instead of waiting for the whole batch.
+      if (res.ok && (res.headers.get('content-type') || '').includes('text/event-stream')) {
+        clearInterval(stageTimer);
+        const startedAt = Date.now();
+        const items = [];
+        let meta = null;
+        let doneEvent = null;
+        const paint = () => renderLiveProgress(items, meta, null, Math.round((Date.now() - startedAt) / 1000));
+        const ticker = setInterval(paint, 1000);
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        try {
+          for (;;) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            buf += decoder.decode(chunk.value, { stream: true });
+            let cut = buf.indexOf('\n\n');
+            while (cut >= 0) {
+              const frame = buf.slice(0, cut);
+              buf = buf.slice(cut + 2);
+              const payload = frame
+                .split('\n')
+                .filter((line) => line.startsWith('data:'))
+                .map((line) => line.slice(5).trim())
+                .join('');
+              if (payload) {
+                let evt = null;
+                try { evt = JSON.parse(payload); } catch (_) { evt = null; }
+                if (evt) {
+                  if (evt.type === 'status') {
+                    if (runStat) runStat.innerHTML = `<span class="spin" aria-hidden="true"></span><span>${escapeHTML(evt.message || '正在核查…')}</span>`;
+                  } else if (evt.type === 'meta') {
+                    meta = evt;
+                    renderLiveProgress(items, meta, null, Math.round((Date.now() - startedAt) / 1000));
+                  } else if (evt.type === 'item') {
+                    items[evt.index] = evt.item;
+                    renderLiveProgress(items, meta, evt.done, Math.round((Date.now() - startedAt) / 1000));
+                  } else if (evt.type === 'done') {
+                    doneEvent = evt;
+                  } else if (evt.type === 'error') {
+                    throw new Error(evt.message || '核查失败');
+                  }
+                }
+              }
+              cut = buf.indexOf('\n\n');
+            }
+          }
+        } finally {
+          clearInterval(ticker);
+        }
+        const finalItems = items.filter(Boolean);
+        if (!doneEvent) throw new Error('与核查服务的连接已中断，请重试。');
+        const finalData = Object.assign({}, meta, doneEvent, { items: (doneEvent.items && doneEvent.items.length ? doneEvent.items : finalItems) });
+        if (finalData.quota && !finalData.quota.unlimited && finalData.quota.remaining <= 0) {
+          wbState.quotaSpent = true;
+          if (modelStatusEl) {
+            modelStatusEl.classList.add('is-warn');
+            modelStatusEl.innerHTML = `<span class="pulse" aria-hidden="true"></span>今日在线核查次数已用完 · 明日 00:00 重置`;
+          }
+        }
+        renderLiveResults(finalData);
+        const total = finalItems.length;
+        if (runStat) runStat.textContent = total > 0 ? `核查完成 · 共 ${total} 条文献` : '核查完成 · 未识别到参考文献条目';
+        if (total > 0) liveResult?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
+
       let data = {};
       try { data = await res.json(); } catch (_) {}
 

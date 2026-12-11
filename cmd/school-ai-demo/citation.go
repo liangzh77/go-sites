@@ -40,8 +40,10 @@ const (
 	citationMaxConcurrency     = 2
 	citationWorkerCount        = 3
 	citationAcademicReqTimeout = 12 * time.Second
-	citationStage2Timeout      = 50 * time.Second
+	citationStage2Timeout      = 50 * time.Second // non-streaming requests only
 	citationStage3Timeout      = 45 * time.Second
+	citationPerItemTimeout     = 40 * time.Second // hard ceiling for a single citation
+	citationRequestBackstop    = 10 * time.Minute // runaway guard, not a UX timeout
 	citationAbstractMaxRunes   = 1200
 	citationPoliteEmail        = "liangz77@qq.com"
 	citationUserAgent          = "liangz77-ai-demo/1.1 (https://liangz77.cn/ai-demo/; mailto:liangz77@qq.com)"
@@ -344,6 +346,13 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
+	// The stream opens before extraction so the page can show "still working"
+	// from the first second, even while the model is still parsing the text.
+	stream := newSSEWriter(w, r)
+	if stream != nil {
+		stream.send(map[string]any{"type": "status", "stage": "extract", "message": "正在拆解参考文献…"})
+	}
+
 	// Stage 1: AI structured extraction.
 	stage1Start := time.Now()
 	extracted, provider, err := s.extractCitationsWithAI(r.Context(), text)
@@ -352,6 +361,11 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 		msg := err.Error()
 		if errors.Is(err, errNoAPIKey) {
 			msg = "当前时段的模型密钥尚未配置"
+		}
+		if stream != nil {
+			stream.send(map[string]any{"type": "error", "code": "ai_failed", "message": "引文拆解失败：" + msg})
+			stream.close()
+			return
 		}
 		writeJSON(w, http.StatusBadGateway, map[string]any{
 			"ok":    false,
@@ -367,6 +381,22 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 		s.st.releaseQuota(day)
 		refund = false
 		q, _ := s.st.quota(s.clock(), s.dailyLimit)
+		if stream != nil {
+			stream.send(map[string]any{
+				"type":          "done",
+				"hasBodyText":   extracted.HasBodyText,
+				"totalDetected": 0,
+				"truncatedFrom": 0,
+				"summary":       citationSummary{},
+				"items":         []citationItemResult{},
+				"feedbackDraft": "",
+				"quota":         q,
+				"model":         provider.Model,
+				"provider":      provider.Name,
+			})
+			stream.close()
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":            true,
 			"model":         provider.Model,
@@ -398,14 +428,43 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 	stage1Elapsed := time.Since(stage1Start)
 
 	// Stage 2: Concurrent authoritative open database verification.
+	// Every upstream request, every citation and the model call each carry their
+	// own timeout, so there is no short overall deadline here: the batch is
+	// allowed to take as long as it needs, and progress is streamed instead.
 	checkStart := time.Now()
-	stage2Ctx, cancelStage2 := context.WithTimeout(r.Context(), citationStage2Timeout)
-	defer cancelStage2()
-	results := s.getAcademicVerifier().verifyAll(stage2Ctx, itemsToCheck)
+	if stream != nil {
+		stream.send(map[string]any{
+			"type":          "meta",
+			"hasBodyText":   extracted.HasBodyText,
+			"totalDetected": totalDetected,
+			"truncatedFrom": truncatedFrom,
+			"checking":      len(itemsToCheck),
+			"model":         provider.Model,
+			"provider":      provider.Name,
+		})
+	}
+
+	batchCtx, cancelBatch := context.WithTimeout(r.Context(), citationRequestBackstop)
+	defer cancelBatch()
+	done := 0
+	onItem := func(index int, res citationItemResult) {
+		if stream == nil {
+			return
+		}
+		done++
+		stream.send(map[string]any{
+			"type":  "item",
+			"index": index,
+			"done":  done,
+			"total": len(itemsToCheck),
+			"item":  res,
+		})
+	}
+	results := s.getAcademicVerifier().verifyAllStream(batchCtx, itemsToCheck, onItem)
 	stage2Elapsed := time.Since(checkStart)
 
 	// Stage 3: Claim consistency verification & feedback drafting (with deterministic fallback).
-	s.synthesizeClaimsAndQuestions(r.Context(), results)
+	s.synthesizeClaimsAndQuestions(batchCtx, results)
 	stage3Elapsed := time.Since(checkStart) - stage2Elapsed
 
 	// Finalize: count against daily quota and record usage exactly once.
@@ -416,10 +475,26 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 	q, _ := s.st.quota(s.clock(), s.dailyLimit)
 	summary := summarizeCitationResults(results)
 	feedback := buildFeedbackDraft(results)
-	log.Printf("citation-check: items=%d body=%t verified=%d high_risk=%d mismatch=%d claim_suspect=%d manual=%d provider=%s elapsed=%s (stage1=%s stage2=%s stage3=%s)",
+	log.Printf("citation-check: items=%d body=%t verified=%d high_risk=%d mismatch=%d claim_suspect=%d manual=%d stream=%t provider=%s elapsed=%s (stage1=%s stage2=%s stage3=%s)",
 		summary.Total, extracted.HasBodyText, summary.Verified, summary.HighRisk, summary.MetadataMismatch, summary.ClaimSuspect, summary.ManualCheck,
-		provider.Name, time.Since(checkStart).Round(10*time.Millisecond),
+		stream != nil, provider.Name, time.Since(checkStart).Round(10*time.Millisecond),
 		stage1Elapsed.Round(10*time.Millisecond), stage2Elapsed.Round(10*time.Millisecond), stage3Elapsed.Round(10*time.Millisecond))
+
+	if stream != nil {
+		stream.send(map[string]any{
+			"type":          "done",
+			"hasBodyText":   extracted.HasBodyText,
+			"totalDetected": totalDetected,
+			"truncatedFrom": truncatedFrom,
+			"summary":       summary,
+			"feedbackDraft": feedback,
+			"quota":         q,
+			"model":         provider.Model,
+			"provider":      provider.Name,
+		})
+		stream.close()
+		return
+	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":            true,
@@ -433,6 +508,83 @@ func (s *service) handleCitationCheck(w http.ResponseWriter, r *http.Request) {
 		"feedbackDraft": feedback,
 		"quota":         q,
 	})
+}
+
+// --- server-sent events -----------------------------------------------------
+
+// sseWriter streams progress frames to the browser so the workbench can render
+// each citation as soon as it is verified. Returns nil when the caller did not
+// ask for a stream (or the response writer cannot flush).
+type sseWriter struct {
+	w    http.ResponseWriter
+	fl   http.Flusher
+	mu   sync.Mutex
+	stop chan struct{}
+	once sync.Once
+}
+
+func newSSEWriter(w http.ResponseWriter, r *http.Request) *sseWriter {
+	wantsStream := false
+	if strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/event-stream") ||
+		r.URL.Query().Get("stream") == "1" {
+		wantsStream = true
+	}
+	if !wantsStream {
+		return nil
+	}
+	fl, ok := w.(http.Flusher)
+	if !ok {
+		return nil
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream; charset=utf-8")
+	h.Set("Cache-Control", "no-cache, no-transform")
+	h.Set("Connection", "keep-alive")
+	h.Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	s := &sseWriter{w: w, fl: fl, stop: make(chan struct{})}
+	go s.heartbeat(8 * time.Second)
+	return s
+}
+
+// heartbeat keeps the connection alive (and proves the job is still running)
+// while a slow citation is being verified.
+func (s *sseWriter) heartbeat(every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-s.stop:
+			return
+		case <-ticker.C:
+			s.mu.Lock()
+			fmt.Fprint(s.w, ": ping\n\n")
+			s.fl.Flush()
+			s.mu.Unlock()
+		}
+	}
+}
+
+func (s *sseWriter) send(payload any) {
+	if s == nil {
+		return
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", "message", raw)
+	s.fl.Flush()
+}
+
+func (s *sseWriter) close() {
+	if s == nil {
+		return
+	}
+	s.send(map[string]any{"type": "end"})
+	s.once.Do(func() { close(s.stop) })
 }
 
 // --- security & request parsing helpers -------------------------------------
@@ -1909,6 +2061,12 @@ func bestWebTitleHit(title string, evidence []webEvidence) *webEvidence {
 // Worker pool & single item verification
 
 func (v *academicVerifier) verifyAll(ctx context.Context, items []extractedCitation) []citationItemResult {
+	return v.verifyAllStream(ctx, items, nil)
+}
+
+// verifyAllStream verifies citations in parallel and calls onItem as soon as a
+// single citation is finished, so callers can stream progress to the browser.
+func (v *academicVerifier) verifyAllStream(ctx context.Context, items []extractedCitation, onItem func(index int, res citationItemResult)) []citationItemResult {
 	results := make([]citationItemResult, len(items))
 	if len(items) == 0 {
 		return results
@@ -1923,13 +2081,24 @@ func (v *academicVerifier) verifyAll(ctx context.Context, items []extractedCitat
 	}
 	close(jobs)
 
+	var cbMu sync.Mutex
 	var wg sync.WaitGroup
 	for w := 0; w < workers; w++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			for idx := range jobs {
-				results[idx] = v.verifyBibliographicItem(ctx, items[idx])
+				// Per-citation ceiling: one slow upstream can only cost this item,
+				// never the whole batch.
+				itemCtx, cancel := context.WithTimeout(ctx, citationPerItemTimeout)
+				res := v.verifyBibliographicItem(itemCtx, items[idx])
+				cancel()
+				results[idx] = res
+				if onItem != nil {
+					cbMu.Lock()
+					onItem(idx, res)
+					cbMu.Unlock()
+				}
 			}
 		}()
 	}
