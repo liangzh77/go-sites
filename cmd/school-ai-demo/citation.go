@@ -1903,6 +1903,13 @@ type baiduSearchResponse struct {
 // searchBaiduWeb runs one web search through the Baidu Qianfan AI Search API.
 // Returns nil without error when the feature is not configured.
 func (v *academicVerifier) searchBaiduWeb(ctx context.Context, query string) ([]webEvidence, error) {
+	return v.searchBaiduWebWithSites(ctx, query, nil)
+}
+
+// searchBaiduWebWithSites runs one Baidu search, optionally restricted to a
+// whitelist of sites (search_filter.match.site) — the API equivalent of typing
+// a title into 百度学术 / 万方, but callable from the server.
+func (v *academicVerifier) searchBaiduWebWithSites(ctx context.Context, query string, sites []string) ([]webEvidence, error) {
 	if v == nil || v.baiduKey == "" || v.baiduBase == "" {
 		return nil, nil
 	}
@@ -1913,7 +1920,7 @@ func (v *academicVerifier) searchBaiduWeb(ctx context.Context, query string) ([]
 	if blocked := v.baiduQuotaBlocked(); blocked {
 		return nil, errors.New("baidu daily free quota already exhausted")
 	}
-	cacheKey := "baidu-web:" + query
+	cacheKey := "baidu-web:" + query + strings.Join(sites, ",")
 	if code, body, ok := v.cacheGet(cacheKey); ok {
 		if code == http.StatusOK {
 			return parseBaiduWebEvidence(body)
@@ -1921,11 +1928,18 @@ func (v *academicVerifier) searchBaiduWeb(ctx context.Context, query string) ([]
 		return nil, nil
 	}
 
+	topK := 8
+	if len(sites) > 0 {
+		topK = 10
+	}
 	payload := map[string]any{
 		"messages":             []map[string]string{{"role": "user", "content": query}},
 		"search_source":        "baidu_search_v2",
-		"resource_type_filter": []map[string]any{{"type": "web", "top_k": 8}},
+		"resource_type_filter": []map[string]any{{"type": "web", "top_k": topK}},
 		"stream":               false,
+	}
+	if len(sites) > 0 {
+		payload["search_filter"] = map[string]any{"match": map[string]any{"site": sites}}
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -2006,6 +2020,23 @@ func (v *academicVerifier) blockBaiduUntilTomorrow() {
 	next := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, aiprovider.Beijing).AddDate(0, 0, 1)
 	v.baiduBlockedUntil = next
 	log.Printf("citation-check: Baidu search daily free quota exhausted; skipping web title checks until %s", next.Format(time.RFC3339))
+}
+
+// baiduScholarlySites is the site filter used for the second (academic) pass.
+var baiduScholarlySites = []string{
+	"xueshu.baidu.com", "d.wanfangdata.com.cn", "s.wanfangdata.com.cn", "wanfangdata.com.cn",
+	"kns.cnki.net", "www.cnki.com.cn", "cnki.net", "qikan.cqvip.com", "cqvip.com",
+	"medjournals.cn", "yiigle.com", "sinomed.ac.cn",
+}
+
+// buildBaiduShortQuery keeps the query inside the API's 72-unit limit
+// (one Chinese character counts as two), title first so nothing important is cut.
+func buildBaiduShortQuery(title string) string {
+	runes := []rune(strings.TrimSpace(title))
+	if len(runes) > 34 {
+		runes = runes[:34]
+	}
+	return strings.TrimSpace(string(runes))
 }
 
 var chineseScholarlyDomains = []string{
@@ -2327,6 +2358,25 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 				addSource("百度搜索")
 				res.SearchQuery = q
 				baiduHit = bestWebTitleHit(item.Title, evidence)
+
+				// Second pass: restrict the same search to 百度学术 / 万方 / 知网 / 维普
+				// style sites — the server-side equivalent of clicking those links.
+				if baiduHit == nil {
+					if siteHits, sErr := v.searchBaiduWebWithSites(ctx, buildBaiduShortQuery(item.Title), baiduScholarlySites); sErr == nil && len(siteHits) > 0 {
+						seenURL := make(map[string]bool, len(evidence))
+						for _, e := range evidence {
+							seenURL[e.URL] = true
+						}
+						for _, e := range siteHits {
+							if !seenURL[e.URL] {
+								evidence = append(evidence, e)
+								seenURL[e.URL] = true
+							}
+						}
+						baiduHitCount = len(evidence)
+						baiduHit = bestWebTitleHit(item.Title, evidence)
+					}
+				}
 				if len(evidence) > 4 {
 					evidence = evidence[:4]
 				}
@@ -2488,7 +2538,7 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 		}
 		if baiduSearched {
 			setManualCheck(&res, "中文题录未命中 · 一键跳转核对",
-				fmt.Sprintf("已检索国际开放库（%s），并用百度全网搜索按标题检索到 %d 条结果，均未出现与题目完全一致的公开题录页。知网/万方/维普未开放免登录接口，未命中不代表文献不存在，请点击下方「百度学术核对」或「万方检索」逐条确认。",
+				fmt.Sprintf("已检索国际开放库（%s），并通过百度搜索做了两轮题录核对：先按「标题+作者+期刊+年份」全网检索，再把检索范围限定到百度学术 / 万方 / 知网 / 维普等学术站点，累计返回 %d 条结果，均未出现与题目完全一致的题录页。未命中不代表文献不存在（付费库收录未对公网开放），请点击下方「百度学术核对」或「万方检索」逐条确认。",
 					strings.Join(res.SourcesChecked, " / "), baiduHitCount))
 			return res
 		}
