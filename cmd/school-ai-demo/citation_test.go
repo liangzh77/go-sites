@@ -998,3 +998,97 @@ func TestCrossref429RetryMultiSourceResilienceAndIntrinsicAnomalies(t *testing.T
 		}
 	})
 }
+
+func TestBaiduWebEvidenceChineseTitleRecord(t *testing.T) {
+	var baiduQueries []string
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/crossref"), strings.HasPrefix(r.URL.Path, "/openalex"),
+			strings.HasPrefix(r.URL.Path, "/europepmc"), strings.HasPrefix(r.URL.Path, "/pubmed"):
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"message":{"items":[]},"results":[],"resultList":{"result":[]}}`))
+		case strings.HasPrefix(r.URL.Path, "/doi"):
+			w.WriteHeader(http.StatusNotFound)
+		case strings.HasPrefix(r.URL.Path, "/baidu"):
+			if got := r.Header.Get("Authorization"); got != "Bearer test-key" {
+				t.Errorf("missing bearer auth: %q", got)
+			}
+			var payload struct {
+				Messages []struct {
+					Content string `json:"content"`
+				} `json:"messages"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+				t.Errorf("decode payload: %v", err)
+				return
+			}
+			if len(payload.Messages) == 0 || strings.TrimSpace(payload.Messages[0].Content) == "" {
+				t.Errorf("empty search query: %+v", payload)
+			}
+			if strings.Contains(payload.Messages[0].Content, "面向临床辅助决策") {
+				baiduQueries = append(baiduQueries, payload.Messages[0].Content)
+			}
+			_, _ = w.Write([]byte(`{"code":0,"references":[
+				{"title":"面向临床辅助决策的医疗大模型知识核验机制研究-万方数据","url":"https://d.wanfangdata.com.cn/periodical/zgszyx202404006","content":"刘洋,周敏.中国数字医学,2024,19(4):31-37."},
+				{"title":"无关网页","url":"https://news.example.com/x","content":"别的新闻"}]}`))
+		default:
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{}`))
+		}
+	}))
+	defer mock.Close()
+
+	verifier := &academicVerifier{
+		http:           mock.Client(),
+		crossrefBase:   mock.URL + "/crossref",
+		openalexBase:   mock.URL + "/openalex",
+		doiBase:        mock.URL + "/doi",
+		pubmedBase:     mock.URL + "/pubmed",
+		europepmcBase:  mock.URL + "/europepmc",
+		baiduBase:      mock.URL + "/baidu",
+		baiduKey:       "test-key",
+		userAgent:      citationUserAgent,
+		crossrefPacer:  newHostPacer(2, 0),
+		openalexPacer:  newHostPacer(3, 0),
+		pubmedPacer:    newHostPacer(2, 0),
+		europepmcPacer: newHostPacer(3, 0),
+		baiduPacer:     newHostPacer(2, 0),
+		cache:          make(map[string]cachedHTTPResponse),
+	}
+
+	hit := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+		ID: "6", Marker: "[6]",
+		Title:   "面向临床辅助决策的医疗大模型知识核验机制研究",
+		Authors: []string{"刘洋", "周敏"},
+		Year:    2024,
+		Venue:   "中国数字医学",
+		Pages:   "31-37",
+		Lang:    "zh", DocType: "journal",
+	})
+	if hit.Verdict != verdictVerified {
+		t.Fatalf("scholarly title-record hit should verify, got %s (%s)", hit.Verdict, hit.EvidenceSummary)
+	}
+	if len(hit.WebEvidence) == 0 || !strings.Contains(hit.WebEvidence[0].URL, "wanfangdata") {
+		t.Fatalf("expected wanfang evidence link, got %+v", hit.WebEvidence)
+	}
+	if len(baiduQueries) == 0 || !strings.Contains(baiduQueries[0], "刘洋") {
+		t.Fatalf("expected title+author query, got %+v", baiduQueries)
+	}
+
+	// No title-record hit at all must stay a manual check, never a high-risk verdict.
+	miss := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+		ID: "7", Marker: "[7]",
+		Title:   "量子纠缠驱动的中医经络纳米共振临床随机双盲试验",
+		Authors: []string{"某甲"},
+		Year:    2025,
+		Venue:   "某中文期刊",
+		Pages:   "11-19",
+		Lang:    "zh", DocType: "journal",
+	})
+	if miss.Verdict != verdictManualCheck {
+		t.Fatalf("missing web hit must stay manual check, got %s (%s)", miss.Verdict, miss.EvidenceSummary)
+	}
+	if !strings.Contains(miss.ReasonTag, "未命中") {
+		t.Errorf("expected miss reason tag, got %q", miss.ReasonTag)
+	}
+}

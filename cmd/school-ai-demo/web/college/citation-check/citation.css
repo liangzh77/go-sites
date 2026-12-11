@@ -343,3 +343,11 @@ footer.site{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 40px
   box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s;z-index:99;
   max-width:calc(100vw - 32px);text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Baidu public title-record evidence list */
+.webhits{border:1px solid var(--line);border-radius:var(--radius-s);padding:10px 14px;
+  margin:0 0 14px;background:#fbfaf7}
+.webhits h5{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 6px;letter-spacing:.02em}
+.webhits ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.webhits li{font-size:12.5px;line-height:1.6;overflow-wrap:anywhere}
+.webhits a{font-weight:600;color:var(--ink);text-decoration:underline}

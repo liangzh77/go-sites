@@ -30,6 +30,12 @@
     return allow.some((prefix) => s.startsWith(prefix)) ? s : '';
   }
 
+  function safeWebURL(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s.length > 500) return '';
+    return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+  }
+
   let toastTimer = 0;
   function showToast(msg) {
     const el = $('toast');
@@ -371,6 +377,20 @@
           <thead><tr><th>字段</th><th>学生所写</th><th>权威库记录</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>`;
+    }
+
+    // 3.5 Baidu public title-record evidence (Chinese citations without DOI coverage)
+    if (Array.isArray(item.webEvidence) && item.webEvidence.length > 0) {
+      const rows = item.webEvidence.map((e) => {
+        const u = safeWebURL(e.url);
+        const label = escapeHTML(e.title || u || '');
+        return `<li>${u ? `<a href="${escapeHTML(u)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>` : label}</li>`;
+      }).join('');
+      evidenceHTML += `
+        <div class="webhits">
+          <h5>百度全网题录检索（命中 ${item.webEvidence.length} 条相关网页）</h5>
+          <ul>${rows}</ul>
+        </div>`;
     }
 
     // 4. Matched work or notebox summary

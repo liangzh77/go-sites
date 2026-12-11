@@ -183,6 +183,7 @@ type citationDiff struct {
 
 type citationItemResult struct {
 	ID              string             `json:"id"`
+	WebEvidence     []webEvidence      `json:"webEvidence,omitempty"`
 	Marker          string             `json:"marker"`
 	RawCitation     string             `json:"rawCitation"`
 	Parsed          citationParsedView `json:"parsed"`
@@ -865,12 +866,15 @@ type academicVerifier struct {
 	doiBase       string
 	pubmedBase    string
 	europepmcBase string
+	baiduBase     string
+	baiduKey      string
 	userAgent     string
 
 	crossrefPacer  *hostPacer
 	openalexPacer  *hostPacer
 	pubmedPacer    *hostPacer
 	europepmcPacer *hostPacer
+	baiduPacer     *hostPacer
 
 	cacheMu sync.Mutex
 	cache   map[string]cachedHTTPResponse
@@ -885,11 +889,14 @@ func newAcademicVerifierFromEnv() *academicVerifier {
 		doiBase:        strings.TrimRight(envOr("CITATION_DOI_BASE", "https://doi.org"), "/"),
 		pubmedBase:     strings.TrimRight(envOr("CITATION_PUBMED_BASE", "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"), "/"),
 		europepmcBase:  strings.TrimRight(envOr("CITATION_EUROPEPMC_BASE", "https://www.ebi.ac.uk/europepmc/webservices/rest"), "/"),
+		baiduBase:      strings.TrimSpace(envOr("CITATION_BAIDU_BASE", "https://qianfan.baidubce.com/v2/ai_search")),
+		baiduKey:       strings.TrimSpace(os.Getenv("BAIDU_QIANFAN_API_KEY")),
 		userAgent:      citationUserAgent,
 		crossrefPacer:  newHostPacer(2, 380*time.Millisecond),
 		openalexPacer:  newHostPacer(3, 150*time.Millisecond),
 		pubmedPacer:    newHostPacer(2, 380*time.Millisecond),
 		europepmcPacer: newHostPacer(3, 120*time.Millisecond),
+		baiduPacer:     newHostPacer(2, 200*time.Millisecond),
 		cache:          make(map[string]cachedHTTPResponse),
 	}
 }
@@ -921,6 +928,8 @@ func (v *academicVerifier) pacerForURL(rawURL string) *hostPacer {
 		return v.pubmedPacer
 	case v.europepmcBase != "" && strings.HasPrefix(rawURL, v.europepmcBase):
 		return v.europepmcPacer
+	case v.baiduBase != "" && strings.HasPrefix(rawURL, v.baiduBase):
+		return v.baiduPacer
 	default:
 		return nil
 	}
@@ -1609,6 +1618,163 @@ func (v *academicVerifier) searchEuropePMC(ctx context.Context, title string) ([
 	return out, nil
 }
 
+// Baidu Qianfan AI Search (official 百度搜索 OpenAPI) — used only as a
+// conservative public-title-record cross-check for Chinese-language citations
+// that the international open indexes cannot cover. A hit can only *upgrade*
+// the verdict; a miss never proves the citation false.
+
+type webEvidence struct {
+	Title   string `json:"title"`
+	URL     string `json:"url"`
+	Snippet string `json:"snippet,omitempty"`
+	Source  string `json:"source"`
+}
+
+type baiduSearchResponse struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+	Refs    []struct {
+		Title   string `json:"title"`
+		URL     string `json:"url"`
+		Content string `json:"content"`
+	} `json:"references"`
+}
+
+// searchBaiduWeb runs one web search through the Baidu Qianfan AI Search API.
+// Returns nil without error when the feature is not configured.
+func (v *academicVerifier) searchBaiduWeb(ctx context.Context, query string) ([]webEvidence, error) {
+	if v == nil || v.baiduKey == "" || v.baiduBase == "" {
+		return nil, nil
+	}
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return nil, nil
+	}
+	cacheKey := "baidu-web:" + query
+	if code, body, ok := v.cacheGet(cacheKey); ok {
+		if code == http.StatusOK {
+			return parseBaiduWebEvidence(body)
+		}
+		return nil, nil
+	}
+
+	payload := map[string]any{
+		"messages":             []map[string]string{{"role": "user", "content": query}},
+		"search_source":        "baidu_search_v2",
+		"resource_type_filter": []map[string]any{{"type": "web", "top_k": 8}},
+		"stream":               false,
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+
+	release, err := v.pacerForURL(v.baiduBase).acquire(ctx, v.baiduBase)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, v.baiduBase, bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+v.baiduKey)
+	req.Header.Set("User-Agent", v.ua())
+	resp, err := v.client().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("baidu ai_search status %d", resp.StatusCode)
+	}
+	v.cachePut(cacheKey, resp.StatusCode, body)
+	return parseBaiduWebEvidence(body)
+}
+
+func parseBaiduWebEvidence(body []byte) ([]webEvidence, error) {
+	var parsed baiduSearchResponse
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return nil, err
+	}
+	if parsed.Code != 0 {
+		return nil, fmt.Errorf("baidu ai_search code %d: %s", parsed.Code, parsed.Message)
+	}
+	out := make([]webEvidence, 0, len(parsed.Refs))
+	for _, r := range parsed.Refs {
+		title := strings.TrimSpace(stripSimpleHTML(r.Title))
+		link := strings.TrimSpace(r.URL)
+		if title == "" || link == "" {
+			continue
+		}
+		snippet := stripSimpleHTML(r.Content)
+		if runes := []rune(snippet); len(runes) > 160 {
+			snippet = string(runes[:160])
+		}
+		out = append(out, webEvidence{Title: title, URL: link, Snippet: snippet, Source: "百度搜索"})
+	}
+	return out, nil
+}
+
+var chineseScholarlyDomains = []string{
+	"cnki.net", "cnki.com.cn", "wanfangdata.com.cn", "wanfangdata.com", "cqvip.com", "cqvip.cn",
+	"yiigle.com", "sinomed.ac.cn", "chinaxiv.org", "medjournals.cn", "xueshu.baidu.com",
+	"scholar.google", "doi.org", "cstr.cn",
+}
+
+// isScholarlyDomain reports whether a web hit looks like an academic title record
+// (journal platform, index, or DOI landing page) rather than generic news/blog copy.
+func isScholarlyDomain(rawURL string) bool {
+	lower := strings.ToLower(rawURL)
+	for _, d := range chineseScholarlyDomains {
+		if strings.Contains(lower, d) {
+			return true
+		}
+	}
+	// Chinese journal platforms hosted on their own domains, e.g.
+	// <journal>.ac.cn/CN/10.xxxx/yyyy or *.cn/CN/abstract/1234.shtml
+	if strings.Contains(lower, ".ac.cn") || strings.Contains(lower, "/cn/") {
+		return true
+	}
+	return false
+}
+
+// normalizeForTitleMatch strips punctuation and whitespace so that a web page
+// title containing the same Chinese article title is detected reliably.
+func normalizeForTitleMatch(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsNumber(r):
+			b.WriteRune(unicode.ToLower(r))
+		}
+	}
+	return b.String()
+}
+
+// bestWebTitleHit returns the first evidence whose title/snippet contains the
+// full normalized citation title (no fuzzy credit for partial overlap).
+func bestWebTitleHit(title string, evidence []webEvidence) *webEvidence {
+	target := normalizeForTitleMatch(title)
+	if len([]rune(target)) < 6 || len(evidence) == 0 {
+		return nil
+	}
+	for i := range evidence {
+		e := &evidence[i]
+		hay := normalizeForTitleMatch(e.Title + " " + e.Snippet)
+		if strings.Contains(hay, target) {
+			return e
+		}
+	}
+	return nil
+}
+
 // Worker pool & single item verification
 
 func (v *academicVerifier) verifyAll(ctx context.Context, items []extractedCitation) []citationItemResult {
@@ -1827,6 +1993,32 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 		}
 	}
 
+	// Step C: Chinese-language public title-record cross-check via the official
+	// Baidu search OpenAPI. International open indexes barely cover no-DOI Chinese
+	// journals, so this is the only automated path for those entries. A hit can
+	// upgrade the verdict; a miss alone never marks a citation as suspect.
+	var baiduHit *webEvidence
+	baiduSearched := false
+	baiduHitCount := 0
+	if v.baiduKey != "" && item.Title != "" && item.Lang != "en" &&
+		!(doiWork != nil && doiTitleSim >= 0.82) && bestSim < 0.82 {
+		q := buildBaiduTitleQuery(item)
+		if q != "" {
+			evidence, bErr := v.searchBaiduWeb(ctx, q)
+			if bErr == nil {
+				baiduSearched = true
+				baiduHitCount = len(evidence)
+				addSource("百度搜索")
+				res.SearchQuery = q
+				baiduHit = bestWebTitleHit(item.Title, evidence)
+				if len(evidence) > 4 {
+					evidence = evidence[:4]
+				}
+				res.WebEvidence = evidence
+			}
+		}
+	}
+
 	// --- Deterministic 5-state decision tree ---
 
 	// Rule 1: Claimed DOI definitively 404 (HANDLE NOT FOUND) & no title match.
@@ -1957,6 +2149,25 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 	}
 
 	if item.Lang == "zh" {
+		if baiduHit != nil {
+			if isScholarlyDomain(baiduHit.URL) {
+				res.Verdict = verdictVerified
+				res.VerdictLabel = verdictLabelFor(verdictVerified)
+				res.ReasonTag = "中文题录命中 · 百度搜索"
+				res.EvidenceSummary = fmt.Sprintf("国际开放库（%s）未收录该中文期刊，但百度全网搜索命中题目完全一致的公开题录页《%s》（%s）；因知网/万方不开放免登录接口，未逐字段比对卷期页码，建议点击题录链接确认卷期与页码。",
+					strings.Join(res.SourcesChecked, " / "), nonEmpty(baiduHit.Title, item.Title), baiduHit.URL)
+				return res
+			}
+			setManualCheck(&res, "公开网页题录吻合 · 建议核对原刊",
+				fmt.Sprintf("百度全网搜索命中题目一致的公开网页《%s》，但该页不属于知网/万方/维普等学术题录站，无法据此确认期刊卷期与页码，请对照原刊核对。", nonEmpty(baiduHit.Title, item.Title)))
+			return res
+		}
+		if baiduSearched {
+			setManualCheck(&res, "中文题录未命中 · 一键跳转核对",
+				fmt.Sprintf("已检索国际开放库（%s），并用百度全网搜索按标题检索到 %d 条结果，均未出现与题目完全一致的公开题录页。知网/万方/维普未开放免登录接口，未命中不代表文献不存在，请点击下方「百度学术核对」或「万方检索」逐条确认。",
+					strings.Join(res.SourcesChecked, " / "), baiduHitCount))
+			return res
+		}
 		setManualCheck(&res, "知网/万方闭源库 · 一键跳转核对",
 			"已检索国际开放库（"+strings.Join(res.SourcesChecked, " / ")+"）未命中。因知网（CNKI）、万方、维普未开放免登录公共查询接口，国内无国际 DOI 的中文期刊未检出属正常边界；可直接点击下方「百度学术核对」或「万方检索」一键查验真伪。")
 		return res
@@ -2679,6 +2890,27 @@ func buildBibliographicQuery(item extractedCitation) string {
 	}
 	if len(item.Authors) > 0 {
 		parts = append(parts, item.Authors[0])
+	}
+	if item.Year > 0 {
+		parts = append(parts, strconv.Itoa(item.Year))
+	}
+	return strings.Join(parts, " ")
+}
+
+// buildBaiduTitleQuery builds the web search query used for Chinese public
+// title-record verification: exact title first, plus author and venue as
+// disambiguating context.
+func buildBaiduTitleQuery(item extractedCitation) string {
+	title := strings.TrimSpace(item.Title)
+	if title == "" {
+		return ""
+	}
+	parts := []string{title}
+	if len(item.Authors) > 0 {
+		parts = append(parts, strings.TrimSpace(item.Authors[0]))
+	}
+	if item.Venue != "" {
+		parts = append(parts, strings.TrimSpace(item.Venue))
 	}
 	if item.Year > 0 {
 		parts = append(parts, strconv.Itoa(item.Year))
