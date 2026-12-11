@@ -100,7 +100,7 @@
       <div class="wb-head-main">
         <span class="eyebrow">Live Workbench · 实时查证</span>
         <h2 id="wbH">实时核查论文引用</h2>
-        <p>粘贴论文片段或上传文档，现场连接权威开放学术库逐条核对（单次上限 <span id="capChars">12,000</span> 字，最多核查前 <span id="capItems">15</span> 条文献）。</p>
+        <p>只贴文末参考文献列表就行，不必提供论文正文；若同时附上正文段落，会额外核对正文引述与原论文是否一致。（单次上限 <span id="capChars">12,000</span> 字，最多核查前 <span id="capItems">15</span> 条文献）</p>
       </div>
       <span class="modelstat" id="modelStatus" role="status">
         <span class="pulse" aria-hidden="true"></span>
@@ -119,8 +119,9 @@
           <div class="samples-bar">
             <button class="btn btn-ghost btn-s" type="button" id="fillA">填入测试样例 A（含张冠李戴 DOI 与年份篡改）</button>
             <button class="btn btn-ghost btn-s" type="button" id="fillB">填入测试样例 B（含乱引数据与中文文献）</button>
+            <button class="btn btn-ghost btn-s" type="button" id="fillC">填入测试样例 C（只有 13 条参考文献，无正文）</button>
           </div>
-          <textarea class="ta" id="srcText" maxlength="12000" placeholder="建议同时粘贴论文正文段落 + 文末参考文献（可同步核查引述一致性）；也可以仅粘贴参考文献列表或 BibTeX……"></textarea>
+          <textarea class="ta" id="srcText" maxlength="12000" placeholder="直接粘贴参考文献列表即可，例如：&#10;[1] Singhal K, et al. Large language models encode clinical knowledge. Nature, 2023, 620: 172-180. DOI:10.1038/s41586-023-06291-2&#10;[2] 刘洋, 周敏. 面向临床辅助决策的医疗大模型知识核验机制研究[J]. 中国数字医学, 2024, 19(4): 31-37.&#10;……也支持同时粘贴正文段落，或整份 BibTeX。"></textarea>
           <div class="ta-count"><span id="charN">0</span> / <span id="charMax">12000</span> 字</div>
         </div>
 

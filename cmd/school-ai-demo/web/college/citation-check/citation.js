@@ -581,6 +581,21 @@
 [2] Li M, Wang Y. Generative AI and college writing: a multi-campus study. Nat Hum Behav, 2023. DOI:10.1038/nature14539
 [3] Bender E M, McMillan-Major A. On the dangers of stochastic parrots: can language models be too big?. Journal of Artificial Intelligence Research, 2024, 79: 112-128.`;
 
+  const SAMPLE_C = `参考文献：
+[1] Singhal K, Azizi S, Tu T, et al. Large language models encode clinical knowledge. Nature, 2023, 620: 172-180. DOI:10.1038/s41586-023-06291-2
+[2] Vaswani A, Shazeer N, Parmar N, et al. Attention is all you need. NeurIPS, 2017, 30: 5998-6008.
+[3] He K, Zhang X, Ren S, Sun J. Deep residual learning for image recognition. CVPR, 2016: 770-778. DOI:10.1109/CVPR.2016.90
+[4] Zhao L, Harrison P. Multi-turn clinical reasoning in outpatient triage dialogues. Nature Medicine, 2024, 30(4): 1102-1115. DOI:10.1038/s41586-021-03819-2
+[5] Reynolds M K, Zhou W. Retrieval-grounded diagnostic verification across emergency department records. Journal of Biomedical Informatics, 2024, 152: 104698. DOI:10.1016/j.jbi.2024.997831
+[6] Ji Z, Lee N, Frieske R, et al. Survey of hallucination in natural language generation. IEEE Transactions on Knowledge and Data Engineering, 2025, 37(2): 510-529.
+[7] 刘洋, 周敏. 面向临床辅助决策的医疗大模型知识核验机制研究[J]. 中国数字医学, 2024, 19(4): 31-37.
+[8] 王雪梅, 陈丽. 生成式人工智能融入高校教学的实践路径[J]. 现代教育技术, 2022, 32(5): 88-95.
+[9] Zawacki-Richter O, Marín V I, Bond M, et al. Systematic review of research on artificial intelligence applications in higher education. Int J Educ Technol High Educ, 2019, 16: 39. DOI:10.1186/s41239-019-0171-0
+[10] Bommasani R, Hudson D A, Adeli E, et al. On the opportunities and risks of foundation models. arXiv, 2021. arXiv:2108.07258
+[11] 李明, 赵倩. 大模型辅助学术写作的可信度评估框架[J]. 中国远程教育, 2025, 45(2): 55-63.
+[12] Devlin J, Chang M W, Lee K, et al. BERT: pre-training of deep bidirectional transformers for language understanding. NAACL, 2019: 4171-4186. DOI:10.18653/v1/N19-1423
+[13] 陈立. 高校论文引用规范与学术诚信建设研究[J]. 教育评论, 2018, 34(6): 102-108.`;
+
   const SAMPLE_B = `Vaswani 等人[1]在对 1,200 名大学本科生的写作对照实验中发现，AI 辅助组独立构思时间下降了 41.8%。Chen 与 Thompson[2]的追踪研究报告生成式反馈显著提升了本科生学术写作自我效能感。国内学者也就生成式 AI 融入高校课堂路径进行了探讨[3]。
 
 参考文献：
@@ -680,6 +695,13 @@
     if (srcText) srcText.value = SAMPLE_B;
     updateCharCount();
     showToast('已填入测试样例 B，点击「开始核查文献」即可提交');
+  });
+
+  $('fillC')?.addEventListener('click', () => {
+    switchTab('paste');
+    if (srcText) srcText.value = SAMPLE_C;
+    updateCharCount();
+    showToast('已填入 13 条参考文献（无正文），点击「开始核查文献」即可逐条核查');
   });
 
   srcText?.addEventListener('input', updateCharCount);
@@ -834,6 +856,10 @@
     if (counts.rev) filterChips.push(`<button class="fchip" type="button" data-f="rev" aria-pressed="false">待人工复核 <span class="n">${counts.rev}</span></button>`);
     if (counts.ok) filterChips.push(`<button class="fchip" type="button" data-f="ok" aria-pressed="false">已核实 <span class="n">${counts.ok}</span></button>`);
 
+    const modeBanner = data.hasBodyText === false
+      ? `<div class="live-alert is-info">本次为「仅书目核查」：没有提供论文正文，因此只判断每条文献是否真实存在、书目字段是否准确，不涉及正文引述与原论文是否一致的比对。</div>`
+      : '';
+
     const truncBanner = data.truncatedFrom > items.length
       ? `<div class="live-alert is-info">本次共检测到 ${escapeHTML(data.totalDetected)} 条参考文献，已按单次上限自动核查前 ${items.length} 条；其余条目可分批提交核查。</div>`
       : '';
@@ -842,6 +868,7 @@
     const draftText = data.feedbackDraft || '';
 
     liveResult.innerHTML = `
+      ${modeBanner}
       ${truncBanner}
       <div class="meter" id="liveMeter" role="group" aria-label="实时核查汇总与筛选">
         <span class="total">共核查 ${items.length} 条文献</span>
