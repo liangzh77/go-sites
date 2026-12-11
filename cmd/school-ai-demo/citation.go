@@ -971,6 +971,9 @@ type academicVerifier struct {
 	europepmcPacer *hostPacer
 	baiduPacer     *hostPacer
 
+	baiduMu           sync.Mutex
+	baiduBlockedUntil time.Time
+
 	cacheMu sync.Mutex
 	cache   map[string]cachedHTTPResponse
 }
@@ -1752,6 +1755,9 @@ func (v *academicVerifier) searchBaiduWeb(ctx context.Context, query string) ([]
 	if query == "" {
 		return nil, nil
 	}
+	if blocked := v.baiduQuotaBlocked(); blocked {
+		return nil, errors.New("baidu daily free quota already exhausted")
+	}
 	cacheKey := "baidu-web:" + query
 	if code, body, ok := v.cacheGet(cacheKey); ok {
 		if code == http.StatusOK {
@@ -1794,6 +1800,9 @@ func (v *academicVerifier) searchBaiduWeb(ctx context.Context, query string) ([]
 		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusTooManyRequests || bytes.Contains(body, []byte("QUOTA_USER_DAILY_FREE")) {
+			v.blockBaiduUntilTomorrow()
+		}
 		return nil, fmt.Errorf("baidu ai_search status %d", resp.StatusCode)
 	}
 	v.cachePut(cacheKey, resp.StatusCode, body)
@@ -1822,6 +1831,26 @@ func parseBaiduWebEvidence(body []byte) ([]webEvidence, error) {
 		out = append(out, webEvidence{Title: title, URL: link, Snippet: snippet, Source: "百度搜索"})
 	}
 	return out, nil
+}
+
+// baiduQuotaBlocked reports whether the daily free quota was already exhausted;
+// the Baidu search API returns 429 QUOTA_USER_DAILY_FREE until midnight Beijing.
+func (v *academicVerifier) baiduQuotaBlocked() bool {
+	v.baiduMu.Lock()
+	defer v.baiduMu.Unlock()
+	return time.Now().Before(v.baiduBlockedUntil)
+}
+
+func (v *academicVerifier) blockBaiduUntilTomorrow() {
+	v.baiduMu.Lock()
+	defer v.baiduMu.Unlock()
+	if time.Now().Before(v.baiduBlockedUntil) {
+		return
+	}
+	now := time.Now().In(aiprovider.Beijing)
+	next := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, aiprovider.Beijing).AddDate(0, 0, 1)
+	v.baiduBlockedUntil = next
+	log.Printf("citation-check: Baidu search daily free quota exhausted; skipping web title checks until %s", next.Format(time.RFC3339))
 }
 
 var chineseScholarlyDomains = []string{
