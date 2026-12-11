@@ -1285,6 +1285,12 @@ window.WEBPAGES_DATA = {
         {
           "应用": [
             {
+              "名称": "AI 雷达",
+              "地址": "https://liangz77.cn/ai-radar/",
+              "备注": "中国 | 直连 | 免费",
+              "功能": "多源 AI 科技资讯聚合：自动抓取 Hacker News、GitHub、AI Timeline、范凯专栏，并结合本机 Worker 定时同步 X 短评与 YouTube 视频，支持自动中文翻译与源状态监控"
+            },
+            {
               "名称": "Motion Studio",
               "地址": "https://liangz77.cn/motion-studio/",
               "备注": "中国 | 主站登录",
