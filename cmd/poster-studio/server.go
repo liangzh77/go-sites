@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -53,14 +55,23 @@ func ParsePaperLink(raw string) (kind, arxivID, cleanURL string, err error) {
 	return "pdf_url", "", u.String(), nil
 }
 
+type cachedAsset struct {
+	raw         []byte
+	gzipped     []byte
+	hash        string
+	etag        string
+	contentType string
+}
+
 type Server struct {
-	Cfg    Config
-	Store  *Store
-	Hub    *Coordinator
-	Auth   *Authenticator
-	Mailer *MailSender
-	WebFS  fs.FS
-	mux    *http.ServeMux
+	Cfg        Config
+	Store      *Store
+	Hub        *Coordinator
+	Auth       *Authenticator
+	Mailer     *MailSender
+	WebFS      fs.FS
+	assetCache map[string]*cachedAsset
+	mux        *http.ServeMux
 }
 
 func NewServer(cfg Config, st *Store, coord *Coordinator, webFS fs.FS) *Server {
@@ -76,11 +87,140 @@ func NewServer(cfg Config, st *Store, coord *Coordinator, webFS fs.FS) *Server {
 			Pass: cfg.SMTPPass,
 			From: cfg.SMTPFrom,
 		}),
-		WebFS: webFS,
-		mux:   http.NewServeMux(),
+		WebFS:      webFS,
+		assetCache: make(map[string]*cachedAsset),
+		mux:        http.NewServeMux(),
 	}
+	s.initEmbeddedAssetCache()
 	s.registerRoutes()
 	return s
+}
+
+func buildCachedAsset(relPath string, raw []byte) *cachedAsset {
+	sum := sha256.Sum256(raw)
+	hash := hex.EncodeToString(sum[:6]) // 12 hex chars
+	ext := strings.ToLower(filepath.Ext(relPath))
+	ct := mime.TypeByExtension(ext)
+	if ct == "" {
+		switch ext {
+		case ".svg":
+			ct = "image/svg+xml"
+		case ".css":
+			ct = "text/css; charset=utf-8"
+		case ".js":
+			ct = "application/javascript; charset=utf-8"
+		case ".html":
+			ct = "text/html; charset=utf-8"
+		case ".png":
+			ct = "image/png"
+		case ".pdf":
+			ct = "application/pdf"
+		case ".zip":
+			ct = "application/zip"
+		default:
+			ct = http.DetectContentType(raw)
+		}
+	}
+	var gz []byte
+	if ext == ".html" || ext == ".css" || ext == ".js" || ext == ".svg" || ext == ".json" {
+		var buf bytes.Buffer
+		if zw, err := gzip.NewWriterLevel(&buf, gzip.BestCompression); err == nil {
+			_, _ = zw.Write(raw)
+			if zw.Close() == nil && buf.Len() < len(raw) {
+				gz = buf.Bytes()
+			}
+		}
+	}
+	return &cachedAsset{
+		raw:         raw,
+		gzipped:     gz,
+		hash:        hash,
+		etag:        `"` + hash + `"`,
+		contentType: ct,
+	}
+}
+
+func (s *Server) initEmbeddedAssetCache() {
+	if s.Cfg.WebDir != "" || s.WebFS == nil {
+		return
+	}
+	sub, err := fs.Sub(s.WebFS, "web")
+	if err != nil {
+		return
+	}
+	_ = fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if p == "index.html" {
+			return nil
+		}
+		b, rErr := fs.ReadFile(sub, p)
+		if rErr != nil {
+			return nil
+		}
+		s.assetCache[filepath.ToSlash(p)] = buildCachedAsset(p, b)
+		return nil
+	})
+	if rawHTML, err := fs.ReadFile(sub, "index.html"); err == nil {
+		htmlStr := string(rawHTML)
+		verURL := func(rel string) string {
+			if a, ok := s.assetCache[rel]; ok {
+				return "./" + rel + "?v=" + a.hash
+			}
+			return "./" + rel
+		}
+		replacements := [][2]string{
+			{"./css/style.css", verURL("css/style.css")},
+			{"./js/app.js", verURL("js/app.js")},
+			{"./favicon.svg?v=2", verURL("favicon.svg")},
+			{"./showcase/attention-preview.png", verURL("showcase/attention-preview.png")},
+			{"./showcase/attention-poster.pdf", verURL("showcase/attention-poster.pdf")},
+			{"./showcase/attention-source.zip", verURL("showcase/attention-source.zip")},
+		}
+		for _, pair := range replacements {
+			htmlStr = strings.ReplaceAll(htmlStr, pair[0], pair[1])
+		}
+		s.assetCache["index.html"] = buildCachedAsset("index.html", []byte(htmlStr))
+	}
+}
+
+func (s *Server) versionedAssetURL(rel string) string {
+	if a, ok := s.assetCache[rel]; ok && a.hash != "" {
+		return "./" + rel + "?v=" + a.hash
+	}
+	return "./" + rel
+}
+
+func serveCachedAsset(w http.ResponseWriter, r *http.Request, a *cachedAsset, isHTML bool) {
+	w.Header().Set("Content-Type", a.contentType)
+	w.Header().Set("ETag", a.etag)
+	if isHTML {
+		w.Header().Set("Cache-Control", "no-cache")
+	} else if r.URL.Query().Get("v") == a.hash {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800")
+	}
+	if inm := strings.TrimSpace(r.Header.Get("If-None-Match")); inm != "" && (inm == a.etag || inm == "W/"+a.etag || inm == "*") {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	if len(a.gzipped) > 0 && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Add("Vary", "Accept-Encoding")
+		w.Header().Set("Content-Length", strconv.Itoa(len(a.gzipped)))
+		w.WriteHeader(http.StatusOK)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write(a.gzipped)
+		}
+		return
+	}
+	w.Header().Set("Content-Length", strconv.Itoa(len(a.raw)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(a.raw)
+	}
 }
 
 func (s *Server) registerRoutes() {
@@ -121,21 +261,24 @@ func (s *Server) registerRoutes() {
 	// Protected user-generated poster media
 	s.mux.HandleFunc("GET /media/output/{path...}", s.handleServeOutputMedia)
 
-	// Static frontend & built-in showcase assets
-	var staticHandler http.Handler
-	if s.Cfg.WebDir != "" {
-		staticHandler = http.FileServer(http.Dir(s.Cfg.WebDir))
-	} else if s.WebFS != nil {
-		sub, err := fs.Sub(s.WebFS, "web")
-		if err == nil {
-			staticHandler = http.FileServer(http.FS(sub))
-		}
-	}
-	if staticHandler != nil {
+	// Static frontend & built-in showcase assets (content-hashed immutable cache + ETag + pre-gzip)
+	if len(s.assetCache) > 0 {
 		s.mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
-			if !s.Cfg.Production {
-				w.Header().Set("Cache-Control", "no-cache")
+			clean := strings.TrimPrefix(filepath.ToSlash(filepath.Clean("/"+r.URL.Path)), "/")
+			if clean == "" || clean == "." {
+				clean = "index.html"
 			}
+			a, ok := s.assetCache[clean]
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			serveCachedAsset(w, r, a, clean == "index.html")
+		})
+	} else if s.Cfg.WebDir != "" {
+		staticHandler := http.FileServer(http.Dir(s.Cfg.WebDir))
+		s.mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-cache")
 			staticHandler.ServeHTTP(w, r)
 		})
 	}
@@ -511,13 +654,14 @@ func (s *Server) handleListShowcase(w http.ResponseWriter, r *http.Request) {
 			"venue":         "NeurIPS 2017 · arXiv:1706.03762",
 			"arxivId":       "1706.03762",
 			"specLabel":     "tikzposter · A0 横版 · 3 栏 · 现代学术蓝 · 中文解读版",
-			"previewUrl":    "./showcase/attention-preview.png",
-			"pdfUrl":        "./showcase/attention-poster.pdf",
-			"sourceZipUrl":  "./showcase/attention-source.zip",
-			"previewWidth":  2400,
-			"previewHeight": 1697,
+			"previewUrl":    s.versionedAssetURL("showcase/attention-preview.png"),
+			"pdfUrl":        s.versionedAssetURL("showcase/attention-poster.pdf"),
+			"sourceZipUrl":  s.versionedAssetURL("showcase/attention-source.zip"),
+			"previewWidth":  5600,
+			"previewHeight": 3960,
 		},
 	}
+	w.Header().Set("Cache-Control", "public, max-age=300, stale-while-revalidate=3600")
 	writeJSON(w, http.StatusOK, map[string]any{"showcase": items})
 }
 
@@ -1030,6 +1174,16 @@ func (s *Server) handleServeOutputMedia(w http.ResponseWriter, r *http.Request) 
 	if !strings.HasPrefix(filepath.Clean(abs), cleanOut) {
 		http.NotFound(w, r)
 		return
+	}
+	if st, err := os.Stat(abs); err == nil && !st.IsDir() {
+		etag := fmt.Sprintf(`"%x-%x"`, st.Size(), st.ModTime().UnixNano())
+		w.Header().Set("ETag", etag)
+		// Each generated poster version path (/generated/<projId>/v<N>/...) is immutable once finalized
+		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+		if inm := strings.TrimSpace(r.Header.Get("If-None-Match")); inm != "" && (inm == etag || inm == "W/"+etag) {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
 	}
 	if r.URL.Query().Get("dl") == "1" {
 		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filepath.Base(abs)))

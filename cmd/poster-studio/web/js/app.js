@@ -5,6 +5,7 @@
   const LS_DEVICE_FP = 'ps_device_fp_v2';
   const LS_DEVICE_HW = 'ps_device_hw_v2';
   const LS_THEME = 'ps_theme_v1';
+  const LS_SWR_CACHE = 'ps_swr_cache_v1';
   const IDB_NAME = 'ps_device_anchor_v1';
   const IDB_STORE = 'anchors';
 
@@ -1361,8 +1362,16 @@
         return `<button type="button" class="ver-pill ${v.versionNum === ver.versionNum ? 'active' : ''}" data-ver="${v.versionNum}" title="${esc(tip)}">v${v.versionNum}</button>`;
       }).join('');
       pills.querySelectorAll('[data-ver]').forEach((b) => {
+        const vn = Number(b.getAttribute('data-ver'));
+        b.addEventListener('mouseenter', () => {
+          const targetVer = succeededVers.find((x) => x.versionNum === vn);
+          if (targetVer?.previewUrl) {
+            const pre = new Image();
+            pre.src = withAuthQuery(targetVer.previewUrl);
+          }
+        }, { once: true });
         b.addEventListener('click', () => {
-          selectItem({ type: 'project', id: proj.id, verNum: Number(b.getAttribute('data-ver')) });
+          selectItem({ type: 'project', id: proj.id, verNum: vn });
         });
       });
     } else {
@@ -2101,7 +2110,49 @@
     }
   }
 
-  // ── Bootstrap ───────────────────────────────────────────────
+  // ── Bootstrap & Local SWR First-Paint Cache ─────────────────
+  function saveSWRCache() {
+    try {
+      const payload = {
+        savedAt: Date.now(),
+        me: state.me,
+        showcase: state.showcase,
+        projects: state.projects,
+      };
+      localStorage.setItem(LS_SWR_CACHE, JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  function hydrateFromSWRCache() {
+    try {
+      const raw = localStorage.getItem(LS_SWR_CACHE);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return false;
+      if (d.me) {
+        state.me = d.me;
+        renderMe();
+      }
+      if (Array.isArray(d.showcase) && d.showcase.length) {
+        state.showcase = d.showcase;
+      }
+      if (Array.isArray(d.projects)) {
+        state.projects = d.projects;
+      }
+      renderGallery();
+      const firstDone = state.projects.find((p) => (p.versions || []).some((v) => v.status === 'succeeded'));
+      if (firstDone) {
+        const okVers = firstDone.versions.filter((v) => v.status === 'succeeded');
+        selectItem({ type: 'project', id: firstDone.id, verNum: okVers[okVers.length - 1].versionNum });
+      } else if (state.showcase.length) {
+        selectItem({ type: 'showcase', id: state.showcase[0].id });
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function refreshMe() {
     const res = await apiFetch('./api/me');
     if (res.deviceToken) {
@@ -2111,6 +2162,13 @@
     if (res.worker) state.worker = res.worker;
     renderMe();
     renderWorker();
+    saveSWRCache();
+  }
+
+  async function refreshShowcase() {
+    const sc = await apiFetch('./api/showcase');
+    state.showcase = sc.showcase || [];
+    saveSWRCache();
   }
 
   async function refreshProjects() {
@@ -2123,6 +2181,7 @@
     if (state.selectedItem?.type === 'project') {
       renderViewer();
     }
+    saveSWRCache();
   }
 
   async function init() {
@@ -2133,23 +2192,38 @@
     bindModals();
     initStageInteractions();
 
+    // Instant 0ms first-paint from local SWR cache while fresh data fetches in parallel
+    const hadCache = hydrateFromSWRCache();
+
     const persistedTok = await readPersistedDeviceToken();
     if (persistedTok) state.deviceToken = persistedTok;
     const anchors = await computeDeviceAnchors();
     state.fpHash = anchors.fpHash;
     state.hwHash = anchors.hwHash;
-    await refreshMe();
 
-    const sc = await apiFetch('./api/showcase');
-    state.showcase = sc.showcase || [];
-    await refreshProjects();
+    if (state.deviceToken) {
+      await Promise.all([refreshMe(), refreshShowcase(), refreshProjects()]);
+    } else {
+      await refreshMe();
+      await Promise.all([refreshShowcase(), refreshProjects()]);
+    }
 
-    const firstDone = state.projects.find((p) => (p.versions || []).some((v) => v.status === 'succeeded'));
-    if (firstDone) {
-      const okVers = firstDone.versions.filter((v) => v.status === 'succeeded');
-      selectItem({ type: 'project', id: firstDone.id, verNum: okVers[okVers.length - 1].versionNum });
-    } else if (state.showcase.length) {
-      selectItem({ type: 'showcase', id: state.showcase[0].id });
+    // Select default item if nothing selected yet or cached selection no longer exists
+    const selValid = state.selectedItem && (
+      (state.selectedItem.type === 'project' && state.projects.some((p) => p.id === state.selectedItem.id)) ||
+      (state.selectedItem.type === 'showcase' && state.showcase.some((s) => s.id === state.selectedItem.id))
+    );
+    if (!hadCache || !selValid) {
+      const firstDone = state.projects.find((p) => (p.versions || []).some((v) => v.status === 'succeeded'));
+      if (firstDone) {
+        const okVers = firstDone.versions.filter((v) => v.status === 'succeeded');
+        selectItem({ type: 'project', id: firstDone.id, verNum: okVers[okVers.length - 1].versionNum });
+      } else if (state.showcase.length) {
+        selectItem({ type: 'showcase', id: state.showcase[0].id });
+      }
+    } else {
+      renderViewer();
+      renderGallery();
     }
 
     connectSSE();
