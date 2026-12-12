@@ -6,21 +6,10 @@
   <string>com.liang.poster-worker</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/liang/Desktop/github_projects/go-sites/cmd/poster-studio/poster-studio</string>
-    <string>--mode=worker</string>
-    <string>--server=https://liangz77.cn/poster-studio</string>
-    <string>--max-concurrent=3</string>
+    <string>/Users/liang/.config/poster-studio/run-worker.sh</string>
   </array>
   <key>WorkingDirectory</key>
-  <string>/Users/liang/Desktop/github_projects/go-sites</string>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>PATH</key>
-    <string>/Users/liang/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
-    <key>POSTER_SHARED_DIR</key>
-    <string>/Users/liang/Desktop/github_projects/go-sites/poster-studio-data</string>
-    <!-- 请在 ~/.config/poster-studio/worker.env (权限 0600) 中写入 POSTER_WORKER_TOKEN=<与云端一致的256-bit密钥> -->
-  </dict>
+  <string>/Users/liang/.local/share/poster-studio</string>
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>

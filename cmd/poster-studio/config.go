@@ -164,8 +164,7 @@ func resolveSkillDir(explicit string) string {
 		strings.TrimSpace(explicit),
 		".agents/skills/latex-posters",
 		"../../.agents/skills/latex-posters",
-		filepath.Join(homeDir(), "Desktop", "github_projects", "go-sites", ".agents", "skills", "latex-posters"),
-		filepath.Join(homeDir(), "Desktop", "github_projects", "temp", ".agents", "skills", "latex-posters"),
+		filepath.Join(homeDir(), ".local", "share", "poster-studio", ".agents", "skills", "latex-posters"),
 	}
 	if exe, err := os.Executable(); err == nil {
 		exeDir := filepath.Dir(exe)
