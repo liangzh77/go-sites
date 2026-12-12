@@ -1303,6 +1303,18 @@ window.WEBPAGES_DATA = {
               "功能": "学术研究海报在线工作台：输入 arXiv 论文链接或上传 PDF / LaTeX 源码，选定版式、配色与中英文，由本机 Mac 协同编译印刷级 PDF 与可编辑源码包并支持多版本微调"
             },
             {
+              "名称": "Figure Studio",
+              "地址": "https://liangz77.cn/figure-studio/",
+              "备注": "中国 | 邮箱积分",
+              "功能": "学术论文生物医学插画工作台：内置 5 大专业科研绘图 Skill（医学解剖剖面、STEM 3D 剖切、跨尺度机制图、BioRender 原生可编辑 SVG、顶刊 3D 封面与分层 PPTX），支持在线创建与多版本迭代修改"
+            },
+            {
+              "名称": "论文引用核查",
+              "地址": "https://liangz77.cn/ai-demo/college/citation-check/",
+              "备注": "中国 | 直连 | 免费",
+              "功能": "参考文献真伪在线核查：粘贴参考文献或上传论文文档，自动联查 Crossref / OpenAlex / DOI / arXiv / PubMed 与中文学术题录，标出未检出条目、张冠李戴 DOI 及作者年份期刊出入"
+            },
+            {
               "名称": "FDE 手册",
               "地址": "https://liangz77.cn/fde-playbook/",
               "备注": "中国 | 直连 | 私有",
