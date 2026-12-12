@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>国自然选题风口与情报雷达 · NSFC Topic &amp; Funding Intelligence</title>
+  <meta name="description" content="国家自然科学基金选题风口与经费情报雷达：聚合2026高校公开立项真题、OpenAlex最新论文8位基金号透视、基金委官网滚动专项指南与历年结题代码底盘，支持跨学部报口分布建议与资助额度速查。">
+  <link rel="icon" href="/favicon.svg">
+  <script>
+    (function(){
+      try {
+        var t = localStorage.getItem('nsfc-theme') || 'system';
+        var dark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme-pref', t);
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./radar.css?v=20261212-1">
+</head>
+<body>
+  <!-- ============ TOPBAR ============ -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" id="brandReset">
+        <svg class="brand-ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <circle cx="12" cy="12" r="4.6"/>
+          <path d="M12 12 18.4 5.6"/>
+          <circle cx="18.4" cy="5.6" r="1.4" fill="currentColor" stroke="none"/>
+        </svg>
+        <div class="brand-txt">
+          <span class="brand-name">国自然选题雷达</span>
+          <span class="brand-sub" lang="en" translate="no">NSFC Intelligence</span>
+        </div>
+      </a>
+
+      <nav class="hot-words" id="hotWords" aria-label="2026 飙升选题风口词">
+        <button type="button" data-q="大模型">大模型推理</button>
+        <button type="button" data-q="智能体">智能体安全</button>
+        <button type="button" data-q="脑机接口">脑机接口</button>
+        <button type="button" data-q="低空">低空经济</button>
+        <button type="button" data-q="电池">钠电/固态电池</button>
+        <button type="button" data-q="肿瘤">肿瘤微环境</button>
+        <button type="button" data-q="供应链">供应链韧性</button>
+        <button type="button" data-q="遥感">极地/月球遥感</button>
+        <button type="button" data-q="量子">量子调控</button>
+      </nav>
+
+      <div class="topbar-right">
+        <button class="sync-pill" id="syncPill" type="button" title="点击检查基金委官网与 OpenAlex 最新增量（10分钟冷却保护）">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span class="sync-text" id="syncText">四源已就绪</span>
+          <svg class="sync-refresh" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>
+          </svg>
+        </button>
+
+        <div class="theme-switch" id="themeSwitch" role="radiogroup" aria-label="界面主题">
+          <span class="theme-pill" id="themePill" aria-hidden="true"></span>
+          <button type="button" role="radio" data-theme-opt="system" aria-checked="true" title="跟随系统">◐<span>系统</span></button>
+          <button type="button" role="radio" data-theme-opt="light" aria-checked="false" title="亮色纸本">☀<span>亮色</span></button>
+          <button type="button" role="radio" data-theme-opt="dark" aria-checked="false" title="暗色审稿台">☾<span>暗色</span></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ HERO BANNER (Collapsible context header) ============ -->
+  <section class="hero-band" id="heroBand">
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <p class="hero-kicker">2026–2027 国家自然科学基金 · 四源真实公开情报聚合</p>
+        <h1 class="hero-title">看清今年哪些选题拿了国自然，<em>多少钱、该报哪个口子</em>。</h1>
+        <p class="hero-sub">支持中英文双向语义穿透（搜「大模型」「脑机接口」「钠离子」同步召回中文立项真题、官方专项指南与名校最新 SCI 论文致谢基金号）。</p>
+      </div>
+      <div class="hero-kpis" id="heroKpis" aria-label="实时入库数据规模">
+        <div class="kpi kpi-l1"><span class="kpi-lbl">L1 · 2026 公开真题</span><b class="mono" id="kpiPub">207</b><small>全国高校/院系喜报</small></div>
+        <div class="kpi kpi-l2"><span class="kpi-lbl">L2 · 论文新基金号</span><b class="mono" id="kpiPg">670</b><small>穿透校内网未公开课题</small></div>
+        <div class="kpi kpi-l3"><span class="kpi-lbl">L3 · 官方滚动指南</span><b class="mono" id="kpiGl">90</b><small>nsfc.gov.cn 明码标价</small></div>
+        <div class="kpi kpi-l4"><span class="kpi-lbl">L4 · 历年结题底盘</span><b class="mono" id="kpiBm">1,000</b><small>精确经费与代码基线</small></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STICKY SEARCH & MULTI-DIMENSIONAL FILTER DOCK ============ -->
+  <section class="search-dock" id="searchDock" aria-label="多维检索与条件过滤">
+    <div class="wrap">
+      <form class="search-row" id="searchForm" role="search">
+        <div class="search-box">
+          <svg class="search-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input id="qInput" type="search" autocomplete="off" spellcheck="false"
+                 placeholder="输入研究方向、靶点、技术词或高校（如：大模型、智能体、脑机接口、电池、肿瘤、供应链、南开）…"
+                 aria-label="选题关键词检索">
+          <button type="button" class="search-clear" id="clearBtn" hidden aria-label="清空关键词">×</button>
+          <kbd class="search-kbd" aria-hidden="true">/</kbd>
+        </div>
+        <button class="search-go" type="submit">检索情报</button>
+        <button class="decoder-open-btn" id="openDecoderTop" type="button">
+          <span class="mono">8位</span> 批准号破译
+        </button>
+      </form>
+
+      <div class="filter-bar" id="filterBar">
+        <div class="filter-line">
+          <span class="flabel">科学部</span>
+          <div class="fgroup" data-filter="dept" role="radiogroup" aria-label="科学部筛选">
+            <button type="button" class="fchip on" data-val="all" aria-checked="true">全部学部</button>
+            <button type="button" class="fchip" data-val="A" aria-checked="false"><i style="--c:var(--dept-A)"></i>A 数理</button>
+            <button type="button" class="fchip" data-val="B" aria-checked="false"><i style="--c:var(--dept-B)"></i>B 化学</button>
+            <button type="button" class="fchip" data-val="C" aria-checked="false"><i style="--c:var(--dept-C)"></i>C 生命</button>
+            <button type="button" class="fchip" data-val="D" aria-checked="false"><i style="--c:var(--dept-D)"></i>D 地球</button>
+            <button type="button" class="fchip" data-val="E" aria-checked="false"><i style="--c:var(--dept-E)"></i>E 工材</button>
+            <button type="button" class="fchip" data-val="F" aria-checked="false"><i style="--c:var(--dept-F)"></i>F 信息</button>
+            <button type="button" class="fchip" data-val="G" aria-checked="false"><i style="--c:var(--dept-G)"></i>G 管理</button>
+            <button type="button" class="fchip" data-val="H" aria-checked="false"><i style="--c:var(--dept-H)"></i>H 医学</button>
+            <button type="button" class="fchip" data-val="T" aria-checked="false"><i style="--c:var(--dept-T)"></i>T 交叉/联合</button>
+          </div>
+        </div>
+
+        <div class="filter-line filter-line--split">
+          <div class="filter-sub">
+            <span class="flabel">类别</span>
+            <div class="fgroup" data-filter="category" role="radiogroup" aria-label="资助类别筛选">
+              <button type="button" class="fchip on" data-val="all" aria-checked="true">全部类别</button>
+              <button type="button" class="fchip" data-val="youth" aria-checked="false">青年C · 30万</button>
+              <button type="button" class="fchip" data-val="general" aria-checked="false">面上 · 40~50万</button>
+              <button type="button" class="fchip" data-val="region" aria-checked="false">地区 · 27~32万</button>
+              <button type="button" class="fchip" data-val="key" aria-checked="false">重点/联合 · 230万+</button>
+              <button type="button" class="fchip" data-val="talent" aria-checked="false">青A/青B · 200~400万</button>
+              <button type="button" class="fchip" data-val="special" aria-checked="false">专项指南</button>
+            </div>
+          </div>
+
+          <div class="filter-sub">
+            <span class="flabel">额度</span>
+            <div class="fgroup" data-filter="amountBand" role="radiogroup" aria-label="资助经费区间">
+              <button type="button" class="fchip on" data-val="all" aria-checked="true">不限额度</button>
+              <button type="button" class="fchip" data-val="0-35" aria-checked="false">≤35万</button>
+              <button type="button" class="fchip" data-val="36-80" aria-checked="false">40~80万</button>
+              <button type="button" class="fchip" data-val="100-9999" aria-checked="false">≥100万大额</button>
+            </div>
+          </div>
+
+          <div class="filter-sub">
+            <span class="flabel">年份</span>
+            <div class="fgroup" data-filter="year" role="radiogroup" aria-label="立项或指南年份">
+              <button type="button" class="fchip on" data-val="all" aria-checked="true">全部年份</button>
+              <button type="button" class="fchip" data-val="2027" aria-checked="false">2027指南</button>
+              <button type="button" class="fchip" data-val="2026" aria-checked="false">2026最新</button>
+              <button type="button" class="fchip" data-val="2025" aria-checked="false">2025在研</button>
+              <button type="button" class="fchip" data-val="history" aria-checked="false">历年结题</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap main-area" id="main">
+    <!-- ============ INTELLIGENCE STRIP ============ -->
+    <section class="intel-strip" id="intelStrip" aria-label="当前检索条件选题情报总览">
+      <div class="strip-head">
+        <div class="strip-title-wrap">
+          <span class="strip-dot" aria-hidden="true"></span>
+          <h2 class="strip-title" id="stripHeading">全库四维选题情报总览</h2>
+          <span class="strip-count mono" id="stripTotalBadge">命中 1,967 条</span>
+        </div>
+        <div class="strip-actions">
+          <button type="button" class="reset-filter-btn" id="resetAllBtn" hidden>重置筛选</button>
+          <button type="button" class="strip-fold" id="stripFold" aria-expanded="true" aria-controls="stripBody">
+            <span>收起研判</span>
+            <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="strip-body" id="stripBody">
+        <!-- Col 1: Cross-Department Submission Recommendation -->
+        <div class="strip-col">
+          <div class="scol-head">
+            <h3>跨学部报口分布与选口建议</h3>
+            <span class="scol-sub">点击条形可按该学部过滤</span>
+          </div>
+          <div class="dept-bars" id="deptBars"></div>
+          <div class="advice-box" id="deptAdviceBox"></div>
+        </div>
+
+        <!-- Col 2: Funding Benchmarks & Distribution -->
+        <div class="strip-col">
+          <div class="scol-head">
+            <h3>资助额度档位与 2026 标准口径</h3>
+            <span class="scol-sub mono" id="amtMedianNote">中位 -- 万 · 均值 -- 万</span>
+          </div>
+          <div class="amt-tiers" id="amtTiers">
+            <div class="tier-row">
+              <div class="tier-meta"><b class="mono">30万</b><span>青年C包干 / 地区(27~32万)</span></div>
+              <div class="tier-track"><i id="barTier30"></i></div>
+              <span class="tier-n mono" id="numTier30">0</span>
+            </div>
+            <div class="tier-row">
+              <div class="tier-meta"><b class="mono">40~55万</b><span>面上（理工医50万 / 管理40~43万）</span></div>
+              <div class="tier-track"><i id="barTier50"></i></div>
+              <span class="tier-n mono" id="numTier50">0</span>
+            </div>
+            <div class="tier-row tier-row--big">
+              <div class="tier-meta"><b class="mono">200万+</b><span>重点(230万+) / 青A·B / 专项指南</span></div>
+              <div class="tier-track"><i id="barTier200"></i></div>
+              <span class="tier-n mono" id="numTier200">0</span>
+            </div>
+          </div>
+          <p class="strip-footnote">2026 实测校准：青年科学基金(C/B/A类)实行包干制（30/200/400万）；面上与地区项目按学部标准核定。</p>
+        </div>
+
+        <!-- Col 3: High-Frequency Funded Title Naming Syntax -->
+        <div class="strip-col">
+          <div class="scol-head">
+            <h3>中标题目高频起名范式拆解</h3>
+            <span class="scol-sub"><em class="s-obj">研究场景/对象</em> · <em class="s-mtd">方法/通路</em> · <em class="s-end">落脚词</em></span>
+          </div>
+          <ul class="syntax-list" id="syntaxList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW SWITCHER ============ -->
+    <div class="view-toolbar">
+      <div class="view-switch" id="viewSwitch" role="radiogroup" aria-label="四层情报视图切换">
+        <button type="button" role="radio" class="vtab on" data-view="all" aria-checked="true">四维全景同屏</button>
+        <button type="button" role="radio" class="vtab" data-view="l1" aria-checked="false">L1 今年公开真题 <b class="mono" id="tabCnt1">0</b></button>
+        <button type="button" role="radio" class="vtab" data-view="l2" aria-checked="false">L2 论文基金号透视 <b class="mono" id="tabCnt2">0</b></button>
+        <button type="button" role="radio" class="vtab" data-view="l3" aria-checked="false">L3 基金委明码指南 <b class="mono" id="tabCnt3">0</b></button>
+        <button type="button" role="radio" class="vtab" data-view="l4" aria-checked="false">L4 历年结题底盘 <b class="mono" id="tabCnt4">0</b></button>
+      </div>
+      <div class="expanded-hint" id="expandedHint"></div>
+    </div>
+
+    <!-- ============ 4-LAYER INTELLIGENCE PANELS ============ -->
+    <div class="layers-grid" id="layersGrid" data-mode="all">
+      <!-- Layer 1 -->
+      <section class="layer-col" data-layer="l1" aria-labelledby="lh1">
+        <header class="layer-head lh-l1">
+          <div>
+            <span class="ltag b-l1">L1 · 当年高校公开真题</span>
+            <h3 id="lh1">2026 高校/院系公开立项清单</h3>
+          </div>
+          <span class="lcount mono" id="colCnt1">0 项</span>
+        </header>
+        <p class="layer-desc">抓取自全国高校、二级学院与医院官网公开喜报（公网透明上限约 8%~15%），展示一字不差的中文立项原题与经费口径。</p>
+        <div class="card-list" id="listL1"></div>
+      </section>
+
+      <!-- Layer 2 -->
+      <section class="layer-col" data-layer="l2" aria-labelledby="lh2">
+        <header class="layer-head lh-l2">
+          <div>
+            <span class="ltag b-l2">L2 · 名校论文基金号透视</span>
+            <h3 id="lh2">OpenAlex 最新论文 8 位基金号反推</h3>
+          </div>
+          <span class="lcount mono" id="colCnt2">0 条</span>
+        </header>
+        <p class="layer-desc">穿透校内网锁榜名校（如上交大、浙大、华工、中科院）：从最新发表 SCI 论文致谢捕获 2026/2025 批准号并破译学部、类别与研究课题。</p>
+        <div class="card-list" id="listL2"></div>
+      </section>
+
+      <!-- Layer 3 -->
+      <section class="layer-col" data-layer="l3" aria-labelledby="lh3">
+        <header class="layer-head lh-l3">
+          <div>
+            <span class="ltag b-l3">L3 · 官方滚动指南风向</span>
+            <h3 id="lh3">基金委专项 / 重大 / 联合基金明码指南</h3>
+          </div>
+          <span class="lcount mono" id="colCnt3">0 份</span>
+        </header>
+        <p class="layer-desc">实时同步 nsfc.gov.cn 2026–2027 项目指南：既是百万级定向项目申报入口，也是自由探索面上/青年选题的官方政策风向标。</p>
+        <div class="card-list" id="listL3"></div>
+      </section>
+
+      <!-- Layer 4 -->
+      <section class="layer-col" data-layer="l4" aria-labelledby="lh4">
+        <header class="layer-head lh-l4">
+          <div>
+            <span class="ltag b-l4">L4 · 历年结题代码底盘</span>
+            <h3 id="lh4">官方历史公开项目与精确经费基线</h3>
+          </div>
+          <span class="lcount mono" id="colCnt4">0 项</span>
+        </header>
+        <p class="layer-desc">带精确人民币批准金额与官方批准号的已结题归档项目，用于核验该细分方向在各科学部的历史资助水位与立项命题延续性。</p>
+        <div class="card-list" id="listL4"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ============ FOOTER · HONEST DATA BOUNDARY STATEMENT ============ -->
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-honesty">
+        <strong>数据透明与合规边界声明：</strong>
+        基金委近年不再对外打包公开当年新立项 100% 全量清单。本雷达绝不编造数据、不违规绕过任何登录或验证码，所有记录 100% 聚合自<strong>高校/院所公开喜报（约占全国公网上限 8%~15%，原网页打码处忠实标注脱敏）</strong>、<strong>OpenAlex 国际开放论文致谢基金号接口</strong>与<strong>基金委官网（nsfc.gov.cn）公开项目指南</strong>，每条均附原始出处或 DOI 链接供学者核验。
+      </div>
+      <div class="footer-links">
+        <a href="/ai-demo/cases/nsfc-radar/">产品原理介绍</a>
+        <span>·</span>
+        <a href="/ai-demo/#college">AI Demo · 高校</a>
+        <span>·</span>
+        <a href="https://www.nsfc.gov.cn/" target="_blank" rel="noopener noreferrer">国家自然科学基金委官网 ↗</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ============ FLOATING FAB FOR 8-DIGIT GRANT DECODER ============ -->
+  <button type="button" class="decoder-fab" id="decoderFab" aria-label="打开 8 位国自然基金批准号破译器">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h2M11 9h2M15 9h2M7 14h10"/>
+    </svg>
+    <span>8位基金号破译器</span>
+  </button>
+
+  <!-- ============ 8-DIGIT GRANT ID DECODER DRAWER ============ -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="decoder-drawer" id="decoderDrawer" role="dialog" aria-modal="true" aria-labelledby="decoderTitle" hidden>
+    <header class="decoder-head">
+      <div>
+        <p class="decoder-kicker">NSFC GRANT NUMBER DECODER</p>
+        <h2 id="decoderTitle">8 位国自然项目批准号破译器</h2>
+      </div>
+      <button type="button" class="decoder-close" id="decoderClose" aria-label="关闭破译器">×</button>
+    </header>
+
+    <div class="decoder-body">
+      <div class="decoder-presets">
+        <span>试试真实号码：</span>
+        <button type="button" data-preset="62601001">62601001</button>
+        <button type="button" data-preset="82660089">82660089</button>
+        <button type="button" data-preset="72673058">72673058</button>
+        <button type="button" data-preset="52675605">52675605</button>
+        <button type="button" data-preset="U26A2031">U26A2031</button>
+      </div>
+
+      <div class="decoder-input-row">
+        <input id="grantInput" class="mono" type="text" maxlength="10" value="62601001"
+               placeholder="输入 8 位批准号，如 62601001" aria-label="输入 8 位国自然项目批准号">
+        <button type="button" id="decodeRunBtn">破译</button>
+      </div>
+
+      <div id="decoderResult" aria-live="polite"></div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./radar.js?v=20261212-1"></script>
+</body>
+</html>

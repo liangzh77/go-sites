@@ -1,0 +1,22 @@
+[Unit]
+Description=NSFC Topic & Funding Intelligence Radar (Go + SQLite WAL)
+After=network.target go-sites-demo.service
+
+[Service]
+Type=simple
+User=nsfc-radar
+Group=nsfc-radar
+WorkingDirectory=/srv/apps/nsfc-radar/shared
+ExecStart=/srv/apps/nsfc-radar/current/nsfc-radar --addr=127.0.0.1:9052 --db=/srv/apps/nsfc-radar/shared/data/nsfc_radar.db --sync-hours=6
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/apps/nsfc-radar/shared
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

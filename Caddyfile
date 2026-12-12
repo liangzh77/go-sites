@@ -209,6 +209,12 @@ https://liangz77.cn {
             flush_interval -1
         }
     }
+    redir /nsfc-radar /nsfc-radar/ 308
+    handle_path /nsfc-radar/* {
+        reverse_proxy 127.0.0.1:9052 {
+            header_up X-Real-IP {remote_host}
+        }
+    }
     # Paseo 0.17.4 fixes the WebSocket path at /ws; separate from /relay/.
     @paseo_relay_ws {
         path /ws

@@ -416,6 +416,19 @@
       cta: '进入核查',
       open: () => { window.location.href = BASE + '/cases/citation-check/'; },
     },
+    {
+      key: 'nsfc-radar',
+      cat: 'college',
+      title: '国自然选题风口与情报雷达',
+      glyph: '基金',
+      typeLabel: '四源情报 · 自动增量',
+      cover: 'nsfc',
+      desc: '聚合当年高校公开立项真题、OpenAlex 最新论文 8 位基金号透视、基金委官网滚动专项指南与历年结题底盘，看清哪些选题中了、多少钱、该报哪个口子。',
+      tags: () => ['8 位批准号破译', { text: '四层情报 · 定时更新', outline: true }],
+      note: () => '内置 1,967+ 条真实可溯源记录',
+      cta: '介绍与体验',
+      open: () => { window.location.href = BASE + '/cases/nsfc-radar/'; },
+    },
   ];
 
   DEMOS.unshift(...FDE_CASES);
@@ -492,6 +505,17 @@
       </div>
     </div>`;
 
+  const COVER_NSFC_RADAR = `
+    <div class="shot radarshot" aria-hidden="true">
+      <div class="rs-paper">
+        <div class="rs-head"><i class="rs-dot"></i><span class="rs-grant"><b class="g1">6</b><b class="g2">26</b><b class="g3">0</b><b class="g4">1001</b></span></div>
+        <div class="rs-line w80"></div>
+        <div class="rs-line w55 teal"></div>
+        <div class="rs-row"><span class="rs-stamp">50万 / 30万</span><i class="rs-line w40 plain"></i></div>
+        <div class="rs-bars"><i style="--h:46%"></i><i style="--h:72%"></i><i class="hot" style="--h:100%"></i><i style="--h:40%"></i><i style="--h:58%"></i></div>
+      </div>
+    </div>`;
+
   function demoCard(d, tpls) {
     const cats = demoCats(d);
     if (d.cat === 'tools') return `
@@ -527,9 +551,11 @@
         ? '<img class="shot" src="cases/essay-review/essay/example-aunt.png" alt="" width="190" height="107">'
         : d.cover === 'math'
           ? '<img class="shot" src="cases/math-review/math/example-01.png" alt="" width="190" height="107">'
-          : d.cover === 'citation'
-            ? COVER_CITATION
-            : COVER_FORM;
+          : d.cover === 'nsfc'
+            ? COVER_NSFC_RADAR
+            : d.cover === 'citation'
+              ? COVER_CITATION
+              : COVER_FORM;
     const note = d.note ? d.note(tpls) : '';
     return `
       <article class="demo" data-demo="${escapeHTML(d.key)}" data-cat="${escapeHTML(d.cat || '')}" data-cats="${escapeHTML(cats.join(','))}">

@@ -85,6 +85,7 @@ var pageTitles = map[string]string{
 	"/ai-demo/cases/essay-review/":                       "学校/批改作文",
 	"/ai-demo/cases/math-review/":                        "学校/数学判卷",
 	"/ai-demo/cases/citation-check/":                     "高校/论文引用假文献核查",
+	"/ai-demo/cases/nsfc-radar/":                         "高校/国自然选题风口与情报雷达",
 	"/ai-demo/cases/figure-studio/":                      "制作/Figure Studio 科研插画",
 	"/ai-demo/cases/poster-studio/":                      "制作/Poster Studio 学术海报",
 	"/ai-demo/cases/motion-studio/":                      "制作/Motion Studio 动态视频",

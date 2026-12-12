@@ -561,3 +561,24 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offs
 .exp-tg[data-exp-tag="边界与场景筛选"]{background:#f5f3ff;color:#5b21b6;border-color:#ddd6fe}
 .exp-tg[data-exp-tag="产品形态与交付"]{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
 .exp-tg[data-exp-tag="商务与长期复购"]{background:#fdf2f8;color:#be185d;border-color:#fbcfe8}
+
+/* NSFC Topic & Funding Radar mini-cover in #college catalog */
+.radarshot{width:190px;height:107px;padding:8px 10px;background:#f4f2ec;border-radius:10px;box-sizing:border-box}
+.radarshot .rs-paper{background:#fff;border-radius:8px;padding:8px 10px;height:100%;display:flex;flex-direction:column;gap:5px;box-shadow:0 1px 3px rgba(20,47,89,.12);box-sizing:border-box}
+.radarshot .rs-head{display:flex;align-items:center;gap:6px}
+.radarshot .rs-dot{width:7px;height:7px;border-radius:50%;background:#0f7b6c;flex:none}
+.radarshot .rs-grant{display:inline-flex;gap:1px}
+.radarshot .rs-grant b{font:700 10px/1 "SF Mono",Consolas,monospace;font-style:normal;padding:1px 3px;border-radius:3px}
+.radarshot .rs-grant .g1{background:#2451b3;color:#fff}
+.radarshot .rs-grant .g2{background:rgba(233,161,59,.22);color:#8a5e06}
+.radarshot .rs-grant .g3{background:rgba(15,123,108,.14);color:#0f7b6c}
+.radarshot .rs-grant .g4{color:#787770}
+.radarshot .rs-line{height:4px;border-radius:3px;background:rgba(36,81,179,.2);display:block}
+.radarshot .rs-line.teal{background:rgba(15,123,108,.22)}
+.radarshot .rs-line.plain{background:#e8e6e1}
+.radarshot .w80{width:82%}.radarshot .w55{width:58%}.radarshot .w40{width:38%}
+.radarshot .rs-row{display:flex;align-items:center;gap:7px}
+.radarshot .rs-stamp{font:700 9.5px/1 "SF Mono",Consolas,monospace;color:#b04a1f;border:1.2px solid #b04a1f;border-radius:4px;padding:1.5px 4px;transform:rotate(-1.5deg);white-space:nowrap}
+.radarshot .rs-bars{margin-top:auto;display:flex;align-items:flex-end;gap:4px;height:20px}
+.radarshot .rs-bars i{width:9px;height:var(--h);border-radius:2px 2px 0 0;background:rgba(36,81,179,.28);display:block}
+.radarshot .rs-bars i.hot{background:#e9a13b}

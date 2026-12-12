@@ -159,6 +159,22 @@ class CasesTest(unittest.TestCase):
             self.assertIn(text, page)
         self.assertNotIn('target="_blank"', page.split('</header>')[0])
 
+    def test_nsfc_radar_college_card_and_detail_page(self):
+        app_js = (WEB / 'app.js').read_text()
+        page = (WEB / 'cases' / 'nsfc-radar' / 'index.html').read_text()
+        self.assertIn("key: 'nsfc-radar'", app_js)
+        self.assertIn("BASE + '/cases/nsfc-radar/'", app_js)
+        for text in [
+            'href="../../#college"',
+            'src="../../logo.svg"',
+            'href="../../case-nav.css"',
+            'src="../../case-nav.js"',
+            'href="https://liangz77.cn/nsfc-radar/" target="_blank"',
+            '62601001',
+        ]:
+            self.assertIn(text, page)
+        self.assertNotIn('target="_blank"', page.split('</header>')[0])
+
     def test_fde_pages_content_and_anonymization(self):
         p0a = (WEB / 'cases' / 'auto-video-editing' / 'index.html').read_text()
         p0b = (WEB / 'cases' / 'ai-team-transformation' / 'index.html').read_text()
