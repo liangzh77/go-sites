@@ -3,190 +3,119 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>国自然选题风口与情报雷达 · 高校 · AI Demo</title>
-  <meta name="description" content="国家自然科学基金选题风口与资助额度情报雷达：聚合2026高校公开立项真题、OpenAlex最新论文8位基金号透视、基金委官网滚动专项指南与历年结题代码底盘，支持跨学部报口建议与定时增量更新。">
+  <title>国自然选题风口与情报雷达 · AI Demo</title>
+  <meta name="description" content="面向高校教师、青年学者与博士后的国自然申报参考工具：查最新立项真题、看官方专项指南与资助额度、辅助选择申报学部与代码。">
   <link rel="canonical" href="https://liangz77.cn/ai-demo/cases/nsfc-radar/">
   <link rel="icon" href="../../favicon.svg?v=mark-1">
   <link rel="stylesheet" href="../../app.css?v=college-2">
   <link rel="stylesheet" href="../../case-nav.css">
-  <link rel="stylesheet" href="radar-intro.css?v=20261212-1">
+  <link rel="stylesheet" href="radar-intro.css?v=20261212-2">
 </head>
 <body>
-  <header class="nav case-nav"><a class="brand" href="../../#college"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo · 高校</a><a class="case-return" href="../../#college">← 全部案例</a></header>
+  <header class="nav case-nav">
+    <a class="brand" href="../../#college"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a>
+    <a class="case-return" href="../../#college">← 全部案例</a>
+  </header>
 
   <main id="main" class="nr-page">
-    <!-- ============ §1 HERO · 价值速读与四源拼图流水线 ============ -->
+    <!-- 这是干什么的 -->
     <section class="nr-hero nr-wrap">
-      <p class="nr-crumb">高校科研　/　基金选题情报　·　<span lang="en" translate="no" class="notranslate">NSFC Topic &amp; Funding Radar</span></p>
-      <h1 class="nr-hero-title">看清今年哪些选题拿了国自然，<br><em>多少钱、该报哪个口子</em>。</h1>
+      <p class="nr-crumb">高校科研　/　国自然申报助手</p>
+      <h1 class="nr-hero-title">看清今年哪些选题拿了国自然，<br><em>资助多少、该报哪个口</em>。</h1>
       <p class="nr-hero-sub">
-        面向<strong>高校教师、青年学者与博士后</strong>的国自然申报情报雷达。<br>
-        把分散在公网喜报、国际最新 SCI 论文致谢与基金委通知里的<strong>四层 100% 真实可溯源数据</strong>拼成一张活地图。
+        一个帮科研人员在动笔写本子前<strong>找准选题方向、看清资助风口、选对申报学部</strong>的在线查询工具。
+        把分散在高校公开立项、最新论文基金致谢和基金委官方指南里的信息聚到一处，输入关键词就能直接查。
       </p>
-
-      <ul class="nr-pills" aria-label="核心情报亮点">
-        <li class="nr-pill nr-pill--indigo">2026 高校公开真题与立项句式</li>
-        <li class="nr-pill nr-pill--teal"><code>62601001</code> 论文 8 位基金号穿透校内网</li>
-        <li class="nr-pill nr-pill--cinnabar"><code>nsfc.gov.cn</code> 滚动专项指南明码标价</li>
-      </ul>
-
-      <ol class="nr-pipeline" aria-label="四源合规情报拼图流水线">
-        <li class="nr-pipe-node n1"><b>L1 / 高校公开喜报</b><span>当年中文立项原题与句式拆解</span></li>
-        <li class="nr-pipe-link" aria-hidden="true"><i></i></li>
-        <li class="nr-pipe-node n2"><b>L2 / OpenAlex 论文致谢</b><span>捕获 8 位新批准号穿透锁榜高校</span></li>
-        <li class="nr-pipe-link" aria-hidden="true"><i></i></li>
-        <li class="nr-pipe-node n3"><b>L3 / 基金委官方指南</b><span>专项/重大/联合基金明码资助强度</span></li>
-        <li class="nr-pipe-link" aria-hidden="true"><i></i></li>
-        <li class="nr-pipe-node n4"><b>L4 / 历年结题底盘</b><span>9 大科学部报口分布与精确经费基线</span></li>
-      </ol>
-
       <div class="nr-hero-cta">
         <a class="nr-btn nr-btn--primary" href="https://liangz77.cn/nsfc-radar/" target="_blank" rel="noopener noreferrer">打开国自然选题雷达 ↗</a>
-        <span class="nr-hero-note">免费直连 · 无需注册 · 云端服务每 6 小时自动巡检增量</span>
+        <span class="nr-hero-note">免费直连 · 无需注册</span>
       </div>
     </section>
 
-    <!-- ============ §2 DECODER · 互动亮点 A：8 位论文基金号实时破译仪 ============ -->
-    <section class="nr-sec nr-wrap" aria-labelledby="decoder-h">
+    <!-- 01 · 什么人需要 -->
+    <section class="nr-sec nr-wrap" aria-labelledby="who-h">
       <header class="nr-sec-head">
-        <p class="nr-kicker">INTERACTIVE GRANT DECODER · 8 位批准号实时破译</p>
-        <h2 id="decoder-h">名校把立项名单锁在内网？<em>最新论文致谢里的 8 位号码全写明白了</em></h2>
-        <p class="nr-sec-sub">点选或输入任意一串真实 2026 批准号，亲手拆开国自然编号密码（第 1 位科学部 · 第 2–3 位获批年份 · 第 4 位资助类别与经费档位）。</p>
+        <p class="nr-kicker">01 · 什么人需要</p>
+        <h2 id="who-h">谁最适合在申报前用它？</h2>
       </header>
-
-      <div class="dc-card">
-        <div class="dc-grid">
-          <div class="dc-panel">
-            <p class="dc-label">点选真实 2026 获批号码</p>
-            <div class="dc-presets" id="dcPresets" role="radiogroup" aria-label="预置真实批准号">
-              <button type="button" role="radio" aria-checked="true" data-grant="62601001">
-                <code>62601001</code>
-                <span>上海交通大学 · 信息部 · 青年C 30万</span>
-              </button>
-              <button type="button" role="radio" aria-checked="false" data-grant="82660089">
-                <code>82660089</code>
-                <span>南昌医学院一附院 · 医学部 · 地区 32万</span>
-              </button>
-              <button type="button" role="radio" aria-checked="false" data-grant="72673058">
-                <code>72673058</code>
-                <span>华中科技大学 · 管理部 · 面上 40~43万</span>
-              </button>
-              <button type="button" role="radio" aria-checked="false" data-grant="52675605">
-                <code>52675605</code>
-                <span>西安交通大学 · 工材部 · 面上 50万</span>
-              </button>
-            </div>
-
-            <label class="dc-manual" for="dcInput">
-              <span>或亲手输入任意 8 位批准号（支持 U26Axxxx 联合基金号）</span>
-              <input id="dcInput" class="mono" type="text" maxlength="9" value="62601001" placeholder="例如 62672188">
-            </label>
-          </div>
-
-          <div class="dc-stage" id="dcStage" aria-live="polite">
-            <div class="dc-big mono" id="dcBig">
-              <i data-seg="dept">6</i>
-              <i data-seg="year">26</i>
-              <i data-seg="cat">0</i>
-              <i data-seg="seq">1001</i>
-            </div>
-
-            <ol class="dc-rows" id="dcRows">
-              <li data-seg="dept"><b>第 1 位 · 科学部</b><span id="dcDept"></span></li>
-              <li data-seg="year"><b>第 2–3 位 · 获批年份</b><span id="dcYear"></span></li>
-              <li data-seg="cat"><b>第 4 位 · 类别与额度</b><span id="dcCat"></span></li>
-              <li data-seg="seq"><b>第 5–8 位 · 处代码与序号</b><span id="dcSeq"></span></li>
-            </ol>
-
-            <div class="dc-paper" id="dcPaper"></div>
-          </div>
-        </div>
+      <div class="nr-grid3">
+        <article class="nr-card">
+          <span class="nr-tag nr-tag--indigo">青年学者 · 博士后</span>
+          <h3>准备首次申报青基或面上</h3>
+          <p>摸不清今年哪些方向容易获批、题目怎么起更贴近评审习惯，想先看一批真实立项样本再动笔。</p>
+        </article>
+        <article class="nr-card">
+          <span class="nr-tag nr-tag--teal">高校教师 · 课题组</span>
+          <h3>正在凝练明年的新选题</h3>
+          <p>想快速掌握同行最新获批动态，以及基金委近期在专项、重大、联合基金里重点布局的方向。</p>
+        </article>
+        <article class="nr-card">
+          <span class="nr-tag nr-tag--cinnabar">医院科研 · 科研管理</span>
+          <h3>需要辅助判断报口与额度</h3>
+          <p>涉及临床或学科交叉时，快速对照不同学部的立项分布和常见资助档位，减少报口偏差。</p>
+        </article>
       </div>
     </section>
 
-    <!-- ============ §3 SANDBOX · 互动亮点 B：四层选题风口在线试玩沙盒 ============ -->
-    <section class="nr-sec nr-wrap" aria-labelledby="sandbox-h">
+    <!-- 02 · 解决什么问题 -->
+    <section class="nr-sec nr-wrap" aria-labelledby="problem-h">
       <header class="nr-sec-head">
-        <p class="nr-kicker">LIVE TOPIC SANDBOX · 四层选题情报联动试玩</p>
-        <h2 id="sandbox-h">切换你的学科赛道，<em>一眼看齐真题、新基金号、官方指南与报口建议</em></h2>
-        <p class="nr-sec-sub">以下展示均为本雷达实测入库的 2026–2027 真实记录；选定赛道后可带着检索词一键进入完整雷达库。</p>
+        <p class="nr-kicker">02 · 解决什么问题</p>
+        <h2 id="problem-h">把申报前最费时间的三件事讲清楚</h2>
       </header>
-
-      <div class="sb-card">
-        <div class="sb-grid">
-          <div class="sb-dirs" id="sbDirs" role="radiogroup" aria-label="热门学科赛道选择">
-            <button type="button" role="radio" aria-checked="true" data-dir="ai">
-              <i style="--dot:#2451b3"></i>
-              <div><b>人工智能 · 大模型与智能体</b><span>信息科学部 F02 / F06</span></div>
-            </button>
-            <button type="button" role="radio" aria-checked="false" data-dir="bio">
-              <i style="--dot:#b04a1f"></i>
-              <div><b>生命医学 · 脑机接口与肿瘤免疫</b><span>医学 H18 / 交叉科学部 T03</span></div>
-            </button>
-            <button type="button" role="radio" aria-checked="false" data-dir="mater">
-              <i style="--dot:#a87005"></i>
-              <div><b>工程材料 · 钠电储能与低空感知</b><span>工材 E02 / 化学 B02 / 交叉 T</span></div>
-            </button>
-            <button type="button" role="radio" aria-checked="false" data-dir="mgmt">
-              <i style="--dot:#0f7b6c"></i>
-              <div><b>经管交叉 · 数字经济与供应链韧性</b><span>管理科学部 G01 / G02 / G03</span></div>
-            </button>
+      <div class="nr-problems">
+        <article class="nr-problem">
+          <div class="nr-prob-q">
+            <span class="nr-badge">痛点 1</span>
+            <h3>当年立项名单分散，很多高校锁在内网查不到</h3>
           </div>
-
-          <div class="sb-right">
-            <div class="sb-board" id="sbBoard" aria-live="polite"></div>
-            <div class="sb-foot">
-              <p class="sb-summary mono" id="sbSummary"></p>
-              <a class="nr-btn nr-btn--primary nr-btn--wide" id="sbCta" href="https://liangz77.cn/nsfc-radar/?q=%E5%A4%A7%E6%A8%A1%E5%9E%8B" target="_blank" rel="noopener noreferrer">
-                带着「大模型」进入完整在线雷达检索 ↗
-              </a>
-            </div>
+          <p class="nr-prob-a">聚合公网可查的高校立项真题，并从最新发表的学术论文致谢中提取新获批基金号，让原本分散的信息在一个页面就能搜到。</p>
+        </article>
+        <article class="nr-problem">
+          <div class="nr-prob-q">
+            <span class="nr-badge">痛点 2</span>
+            <h3>只凭往年经验定题，看不准眼下的资助风口</h3>
           </div>
-        </div>
+          <p class="nr-prob-a">同步基金委全年滚动发布的专项、重大与联合基金指南，明确列出官方点名资助的具体方向与大致经费范围，避免盲目撞题。</p>
+        </article>
+        <article class="nr-problem">
+          <div class="nr-prob-q">
+            <span class="nr-badge">痛点 3</span>
+            <h3>交叉选题拿不准报哪个学部，经费心里没底</h3>
+          </div>
+          <p class="nr-prob-a">输入研究关键词即可对比不同科学部的立项分布与历年资助档位，帮助你判断该报信息、医学、工材还是交叉科学部。</p>
+        </article>
       </div>
     </section>
 
-    <!-- ============ §4 HONESTY BENTO · 诚实数据边界与经费标准规格卡 ============ -->
-    <section class="nr-sec nr-wrap" aria-labelledby="honest-h">
+    <!-- 03 · 这是干什么的 / 核心功能 -->
+    <section class="nr-sec nr-wrap" aria-labelledby="what-h">
       <header class="nr-sec-head">
-        <p class="nr-kicker">TRANSPARENT METHODOLOGY · 诚实数据边界与实测口径</p>
-        <h2 id="honest-h">不吹嘘“100% 全量”，<em>把每一条数据的来路与上限交代清楚</em></h2>
-        <p class="nr-sec-sub">经对全国 30+ 所高校、医院及各大查询平台的实测审计，本雷达坚持全透明溯源原则。</p>
+        <p class="nr-kicker">03 · 核心功能</p>
+        <h2 id="what-h">打开之后能直接做什么</h2>
       </header>
-
-      <div class="honest-grid">
-        <article class="honest" style="--hc:#b04a1f">
-          <b>8% ~ 15%</b>
-          <span>当年高校公开喜报的真实物理上限</span>
-          <p>基金委近年不再对外公布当年新立项全量明细，绝大多数 985 高校与三甲医院将总表锁在内网。雷达汇聚公网可查的院系与院校真题作为立项句式风向标，原网页对靶点打 <code>***</code> 码处忠实标注脱敏，绝不猜测编造。</p>
+      <div class="nr-grid3">
+        <article class="nr-card nr-card--flat">
+          <h3>搜立项真题</h3>
+          <p>按中英文关键词检索近期与历年获批项目，直接看同行怎么切入问题、怎么拟题。</p>
         </article>
-
-        <article class="honest" style="--hc:#0f7b6c">
-          <b>OpenAlex 实时增量</b>
-          <span>从最新发表 SCI 论文持续捕获隐藏新基金号</span>
-          <p>锁榜名校学者一旦发表新论文并在 Funding 致谢挂出 <code>x26xxxxx</code> 批准号，云端服务即自动抓取并破译其科学部、立项年份与经费档位，随全球论文发表持续自动扩容。</p>
+        <article class="nr-card nr-card--flat">
+          <h3>看官方指南与额度</h3>
+          <p>集中浏览基金委最新专项与联合基金通知，一眼看清资助方向与对应资助强度。</p>
         </article>
-
-        <article class="honest" style="--hc:#2451b3">
-          <b>100% 官方同步</b>
-          <span>nsfc.gov.cn 全年滚动专项与联合指南</span>
-          <p>面上与青年属“自由探索”无官方命题；但基金委全年滚动发布的专项项目、重大研究计划与联合基金指南均<strong>直接点名具体课题且明码标价（60万～1000万/项）</strong>，是明年自由探索最硬的官方风向标。</p>
-        </article>
-
-        <article class="honest" style="--hc:#8a6208">
-          <b>30 / 50 / 40 万</b>
-          <span>2026 实测验证的标准化资助额度体系</span>
-          <p>经 81 条高校公开精确经费核验：2026 青年C类全学部统一 <strong>30 万包干</strong>（青B 200 万 / 青A 400 万），理工农医面上标准 <strong>50 万</strong>（管理学部面上 <strong>40~43 万</strong>），地区项目 <strong>27~32 万</strong>。校准值一律加 <code>≈</code> 明确区分。</p>
+        <article class="nr-card nr-card--flat">
+          <h3>查归口与学部分布</h3>
+          <p>按主题查看各学部与申请代码的立项情况，辅助敲定更匹配的申报口子。</p>
         </article>
       </div>
     </section>
 
-    <!-- ============ §5 FINAL CTA ============ -->
+    <!-- 底部入口 -->
     <section class="nr-wrap nr-final-sec">
       <div class="nr-final">
-        <h2>明年的国自然本子，现在就先看清风口与报口。</h2>
-        <p>内置 5.9 万+ 条四层真实可溯源情报（1,230 条 2026 高校公开真题 + 2.85 万条最新论文 8 位基金号 + 487 份官方专项指南 + 2.96 万条历年精确经费底盘），支持中英双语穿透检索与云端定时自动更新。</p>
-        <a class="nr-btn nr-btn--amber" href="https://liangz77.cn/nsfc-radar/" target="_blank" rel="noopener noreferrer">前往国自然选题风口与情报雷达 ↗</a>
+        <h2>动笔写本子前，先花两分钟看清风口与报口。</h2>
+        <p>打开浏览器即可检索，免费直连、无需注册。</p>
+        <a class="nr-btn nr-btn--amber" href="https://liangz77.cn/nsfc-radar/" target="_blank" rel="noopener noreferrer">前往国自然选题雷达 ↗</a>
         <div class="nr-final-url"><code>https://liangz77.cn/nsfc-radar/</code></div>
       </div>
     </section>
@@ -197,7 +126,6 @@
     <a href="https://liangz77.cn/" target="_blank" rel="noopener">liangz77.cn</a>
   </footer>
 
-  <script src="radar-intro.js?v=20261212-1"></script>
   <script src="../../case-nav.js"></script>
   <script>
     if (typeof navigator.sendBeacon === 'function' && /^https?:/.test(location.protocol)) {

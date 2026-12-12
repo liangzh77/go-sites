@@ -170,7 +170,9 @@ class CasesTest(unittest.TestCase):
             'href="../../case-nav.css"',
             'src="../../case-nav.js"',
             'href="https://liangz77.cn/nsfc-radar/" target="_blank"',
-            '62601001',
+            '什么人需要',
+            '解决什么问题',
+            '核心功能',
         ]:
             self.assertIn(text, page)
         self.assertNotIn('target="_blank"', page.split('</header>')[0])
