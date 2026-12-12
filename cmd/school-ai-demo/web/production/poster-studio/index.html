@@ -1,99 +1,204 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Poster Studio · 学术研究海报 · 制作 · AI Demo</title>
-<meta name="description" content="输入 arXiv 论文链接或上传 PDF / LaTeX 源码，选定版式、画幅、配色与中英文，自动提取论文原图并编译印刷级单页 PDF 与可编辑 LaTeX 源码包，支持多版本微调。">
-<link rel="canonical" href="https://liangz77.cn/ai-demo/production/poster-studio/">
-<link rel="icon" href="../../favicon.svg?v=mark-1">
-<link rel="stylesheet" href="../../app.css">
-<link rel="stylesheet" href="../../case-nav.css">
-<link rel="stylesheet" href="../pop-sticker-studio/studio.css">
-<link rel="stylesheet" href="../guizang-ppt-skill/ppt.css">
-<link rel="stylesheet" href="../motion-studio/motion.css">
-<link rel="stylesheet" href="poster.css?v=1">
-</head><body>
-<header class="nav case-nav"><a class="brand" href="../../#production"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo · 制作</a><a class="case-return" href="../../#production">← 全部案例</a></header>
-<main class="maker">
-<section class="intro">
-  <small>制作工具　/　在线工作台　·　<span lang="en" translate="no" class="notranslate">LaTeX (tikzposter / beamerposter) + Tectonic</span></small>
-  <h1>Poster Studio · 学术海报</h1>
-  <p class="intro-lead">面向<strong>国际顶会参展</strong>与<strong>课题组文献汇报</strong>的在线学术海报工作台。只需给出一篇 <span class="kw-blue">arXiv 论文链接</span>（或上传 <span class="kw-blue">PDF / Overleaf 源码包</span>），本机算力节点会自动提取原论文的<strong>高清架构图、核心公式与实验表格</strong>，一键编译出 <span class="hl-amber">印刷级单页 PDF</span> 与 <span class="hl-amber">可二次编辑的 LaTeX 源码包</span>。</p>
-  <div class="intro-highlights">
-    <span class="hl-pill"><i class="hl-dot green"></i>原图直取 · 严禁捏造实验数据</span>
-    <span class="hl-pill"><i class="hl-dot blue"></i>自动视觉校对 · 各栏齐平无截断</span>
-    <span class="hl-pill"><i class="hl-dot wine"></i>支持 v1 → v2 对话式局部微调</span>
-  </div>
-</section>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Poster Studio · 学术研究海报 · 制作 · AI Demo</title>
+  <meta name="description" content="把 arXiv 论文一键排成印刷级 A0 学术海报：自动提取原图公式，Tectonic 编译 LaTeX（tikzposter / beamerposter），Overleaf 可编辑，视觉自检齐平交付。">
+  <link rel="canonical" href="https://liangz77.cn/ai-demo/production/poster-studio/">
+  <link rel="icon" href="../../favicon.svg?v=mark-1">
+  <link rel="stylesheet" href="../../app.css">
+  <link rel="stylesheet" href="../../case-nav.css">
+  <link rel="stylesheet" href="poster.css?v=2">
+</head>
+<body>
+  <header class="nav case-nav"><a class="brand" href="../../#production"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo · 制作</a><a class="case-return" href="../../#production">← 全部案例</a></header>
 
-<a class="example" href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer"><img src="poster.jpg" alt="Attention Is All You Need 学术研究海报（A0 横版三栏现代学术蓝中文解读样张）" width="700" height="495"><div><small>在线应用　/　liangz77.cn/poster-studio</small><h2>学术研究海报在线工作台</h2><p>浏览器打开即用，无需本地安装数 GB 的 TeX Live。内置 <em>Attention Is All You Need</em> 示范海报，可直接全屏放大查看细节，或点击<strong>「基于此版继续微调」</strong>秒级改版体验。</p><strong>打开 Poster Studio ↗</strong></div></a>
+  <main id="main" class="ps-page">
+    <!-- ============ §1 HERO · 价值速读与流光流水线 ============ -->
+    <section class="ps-hero ps-wrap">
+      <p class="ps-crumb">制作工具　/　在线工作台　·　<span lang="en" translate="no" class="notranslate">LaTeX + Tectonic</span></p>
+      <h1 class="ps-hero-title">把 <span lang="en" translate="no" class="notranslate">arXiv</span> 论文，一键排成<br>能上墙的 <em>A0 学术研究海报</em>。</h1>
+      <p class="ps-hero-sub">
+        面向<strong>国际顶会参展</strong>与<strong>课题组文献汇报</strong>。<br>
+        丢进论文链接或源码包，自动抽原图、排公式、编译自检齐平后交付。
+      </p>
 
-<section class="card" id="facts"><small>01　/　规格与入口</small><h2>工作台核心参数</h2>
-  <div class="spec-grid">
-    <article class="spec-box">
-      <div class="spec-box-head"><h3>论文输入来源</h3><span class="spec-tag">INPUT</span></div>
-      <p>提交 arXiv 链接时优先自动拉取<strong>官方 e-print LaTeX 源码与矢量原图</strong>，无源码自动回退 PDF 页面高清提取：</p>
-      <div class="chip-wrap">
-        <span class="spec-chip primary">✦ arXiv 链接 / 编号</span>
-        <span class="spec-chip">公开 PDF 直链</span>
-        <span class="spec-chip">本地 .pdf (≤50MB)</span>
-        <span class="spec-chip">Overleaf .zip / .tar.gz</span>
+      <ul class="ps-hero-pills" aria-label="核心能力亮点">
+        <li class="ps-pill ps-pill--teal"><code>arXiv</code> 官方源码与原图直取</li>
+        <li class="ps-pill ps-pill--navy">印刷级单页矢量 PDF</li>
+        <li class="ps-pill ps-pill--wine">Overleaf 即开即编 LaTeX 源码包</li>
+      </ul>
+
+      <ol class="ps-pipeline" aria-label="四步自动生成流水线">
+        <li class="ps-pipe-node"><b>01 / INPUT</b><span>arXiv 链接或上传 PDF / TeX</span></li>
+        <li class="ps-pipe-link" aria-hidden="true"><i></i></li>
+        <li class="ps-pipe-node"><b>02 / EXTRACT</b><span>提取高清架构图、公式与表格</span></li>
+        <li class="ps-pipe-link" aria-hidden="true"><i></i></li>
+        <li class="ps-pipe-node"><b>03 / COMPILE</b><span>tikzposter 排版与 Tectonic 编译</span></li>
+        <li class="ps-pipe-link" aria-hidden="true"><i></i></li>
+        <li class="ps-pipe-node"><b>04 / VERIFY</b><span>视觉自检各栏齐平无截断</span></li>
+      </ol>
+
+      <div class="ps-hero-cta">
+        <a class="ps-btn ps-btn--primary" href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer">打开 Poster Studio 工作台 ↗</a>
+        <span class="ps-hero-note">新机免登录即赠 20 积分 · 10 积分/张 · 失败全额退回</span>
       </div>
-    </article>
+    </section>
 
-    <article class="spec-box">
-      <div class="spec-box-head"><h3>版式引擎与画幅</h3><span class="spec-tag">LAYOUT</span></div>
-      <p>覆盖欧洲/国际标准 A0 与北美会议展板尺寸，兼顾顶会英文原版与国内组会中文精读：</p>
-      <div class="chip-wrap">
-        <span class="spec-chip primary">tikzposter 现代圆角卡片</span>
-        <span class="spec-chip primary">beamerposter 经典严谨</span>
-        <span class="spec-chip">A0 / 36×48" 横竖版</span>
-        <span class="spec-chip">2 / 3 / 4 栏</span>
-        <span class="spec-chip">简体中文 / English</span>
+    <!-- ============ §2 ANATOMY · 样张交互式热点解剖镜 ============ -->
+    <section class="ps-sec ps-wrap" aria-labelledby="anatomy-h">
+      <header class="ps-sec-head">
+        <p class="ps-kicker">INTERACTIVE ANATOMY · 样张交互解剖</p>
+        <h2 id="anatomy-h">点一点海报热点，拆解<em>五处顶会排版工艺</em></h2>
+        <p class="ps-sec-sub">实拍生成样张：<i>Attention Is All You Need</i>（<code>arXiv:1706.03762</code>）· A0 横版三栏 · 现代学术蓝 · 中文解读版。</p>
+      </header>
+
+      <div class="ps-anatomy-grid">
+        <figure class="ps-frame" id="posterFrame" tabindex="0" aria-label="学术海报交互热点画框，支持左右方向键切换热点">
+          <img src="poster.jpg" width="1400" height="990" alt="Attention Is All You Need 论文生成的 A0 横版三栏学术研究海报样张">
+          <div class="ps-spotlight" id="spotlight" hidden></div>
+        </figure>
+
+        <article class="ps-anatomy-card" id="anatomyCard" aria-live="polite">
+          <div class="ps-ac-top">
+            <span class="ps-ac-no" id="acNo">01</span>
+            <span class="ps-ac-badge">真实编译产物拆解</span>
+          </div>
+          <h3 id="acTitle">通栏标题与 NeurIPS 会议徽章</h3>
+          <p id="acBody">三栏共享深海蓝通栏头：大字号双语主副标题 + 作者与机构层级；右上角会议徽章框锚定第一视觉入口，3 米外即可一眼识别论文主题。</p>
+          <ul class="ps-ac-tags" id="acTags">
+            <li>通栏视觉锚点</li>
+            <li>4–6 英尺远距可读</li>
+            <li>会议徽章定制</li>
+          </ul>
+          <div class="ps-ac-foot">
+            <span>👆 点击左侧海报上的琥珀脉冲圆点，或用下方胶囊切换区域</span>
+          </div>
+        </article>
       </div>
-    </article>
 
-    <article class="spec-box">
-      <div class="spec-box-head"><h3>4 款学术主题配色</h3><span class="spec-tag">PALETTE</span></div>
-      <p>针对 4–6 英尺展板阅读距离调校高对比度色板，SOTA 关键指标自动高亮标注：</p>
-      <div class="chip-wrap">
-        <span class="spec-chip"><i class="swatch-dot" style="background:#0f3460"></i>学术深蓝（NeurIPS 风）</span>
-        <span class="spec-chip"><i class="swatch-dot" style="background:#0f5257"></i>松石青绿（生医自然风）</span>
-        <span class="spec-chip"><i class="swatch-dot" style="background:#721c24"></i>学院酒红（经典名校风）</span>
-        <span class="spec-chip"><i class="swatch-dot" style="background:#18181b"></i>极简碳灰（高对比黑白）</span>
+      <div class="ps-anatomy-nav" id="anatomyNav" role="tablist" aria-label="海报解剖区块导航">
+        <button type="button" role="tab" aria-selected="true" data-spot="0">① 通栏标题与徽章</button>
+        <button type="button" role="tab" aria-selected="false" data-spot="1">② SOTA 指标卡与核心公式</button>
+        <button type="button" role="tab" aria-selected="false" data-spot="2">③ Transformer 架构原图</button>
+        <button type="button" role="tab" aria-selected="false" data-spot="3">④ 翻译对比表与注意力图</button>
+        <button type="button" role="tab" aria-selected="false" data-spot="4">⑤ 扫码回源与齐平底线</button>
       </div>
-    </article>
+    </section>
 
-    <article class="spec-box">
-      <div class="spec-box-head"><h3>三件套交付与微调</h3><span class="spec-tag">OUTPUT</span></div>
-      <p>每次生成完整交付印刷文件与工程源码，不满意无需重头再来，写句修改意见即可改出新版：</p>
-      <div class="chip-wrap">
-        <span class="spec-chip deliver">📄 印刷级单页矢量 .pdf</span>
-        <span class="spec-chip deliver">📦 Overleaf 源码包 (.zip)</span>
-        <span class="spec-chip">🔍 2400px 高清预览</span>
-        <span class="spec-chip">↻ v1 → v2 局部微调</span>
+    <!-- ============ §3 SANDBOX · 实时可玩版式模拟器 ============ -->
+    <section class="ps-sec ps-wrap" aria-labelledby="sandbox-h">
+      <header class="ps-sec-head">
+        <p class="ps-kicker">LIVE SPEC SANDBOX · 工作台参数实时试玩</p>
+        <h2 id="sandbox-h">亲手配一套参数，<em>右侧画板实时变形给你看</em></h2>
+        <p class="ps-sec-sub">切换引擎、横竖画幅、分栏数与学术色板，感受版式空间重排；配好后可一键把这套参数带进工作台。</p>
+      </header>
+
+      <div class="ps-sandbox-card">
+        <div class="ps-sandbox-grid">
+          <div class="ps-sim-controls">
+            <fieldset class="ps-sim-group" data-key="engine" role="radiogroup" aria-label="LaTeX 排版引擎">
+              <legend>01 / LaTeX 排版引擎</legend>
+              <button type="button" role="radio" aria-checked="true" data-val="tikzposter">tikzposter 圆角卡片</button>
+              <button type="button" role="radio" aria-checked="false" data-val="beamerposter">beamerposter 经典色带</button>
+            </fieldset>
+
+            <fieldset class="ps-sim-group" data-key="format" role="radiogroup" aria-label="画幅尺寸与方向">
+              <legend>02 / 画幅尺寸与方向</legend>
+              <button type="button" role="radio" aria-checked="true" data-val="a0-landscape">A0 横版 (1189×841)</button>
+              <button type="button" role="radio" aria-checked="false" data-val="a0-portrait">A0 竖版 (841×1189)</button>
+              <button type="button" role="radio" aria-checked="false" data-val="36x48-landscape">48×36″ 北美横版</button>
+            </fieldset>
+
+            <fieldset class="ps-sim-group" data-key="cols" role="radiogroup" aria-label="版面分栏数">
+              <legend>03 / 版面分栏结构</legend>
+              <button type="button" role="radio" aria-checked="false" data-val="2">2 栏对比</button>
+              <button type="button" role="radio" aria-checked="true" data-val="3">3 栏黄金比例</button>
+              <button type="button" role="radio" aria-checked="false" data-val="4">4 栏高密度</button>
+            </fieldset>
+
+            <fieldset class="ps-sim-group ps-sim-group--theme" data-key="palette" role="radiogroup" aria-label="学术主题配色">
+              <legend>04 / 学术主题色板</legend>
+              <button type="button" role="radio" aria-checked="true" data-val="academic-blue"><i style="--dot:#0f3460"></i>学术深蓝</button>
+              <button type="button" role="radio" aria-checked="false" data-val="emerald-slate"><i style="--dot:#0f6d6f"></i>松石青绿</button>
+              <button type="button" role="radio" aria-checked="false" data-val="burgundy-warm"><i style="--dot:#8a2444"></i>学院酒红</button>
+              <button type="button" role="radio" aria-checked="false" data-val="minimal-mono"><i style="--dot:#27272a"></i>极简碳灰</button>
+            </fieldset>
+
+            <fieldset class="ps-sim-group" data-key="lang" role="radiogroup" aria-label="海报正文语言">
+              <legend>05 / 正文语言</legend>
+              <button type="button" role="radio" aria-checked="true" data-val="zh">简体中文（组会精读）</button>
+              <button type="button" role="radio" aria-checked="false" data-val="en">English（国际顶会）</button>
+            </fieldset>
+          </div>
+
+          <div class="ps-sim-stage">
+            <div class="ps-board-wrap">
+              <div class="ps-board palette-academic-blue engine-tikzposter" id="simBoard" aria-hidden="true">
+                <div class="ps-board-head">
+                  <div class="ps-board-titles">
+                    <span class="ps-board-title" id="boardTitle">注意力机制即一切：Transformer 架构与实验</span>
+                    <span class="ps-board-authors" id="boardAuthors">Vaswani et al. · Google Brain &amp; Google Research</span>
+                  </div>
+                  <span class="ps-board-badge">NeurIPS</span>
+                </div>
+                <div class="ps-board-cols" id="boardCols"></div>
+                <div class="ps-board-baseline" title="视觉自检底边齐平基准线"></div>
+              </div>
+            </div>
+
+            <p class="ps-sim-summary" id="simSummary">tikzposter · A0 横版 · 3 栏 · 学术深蓝 · 简体中文</p>
+            <a class="ps-btn ps-btn--primary ps-btn--wide" id="simCta" href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer">
+              带着这套配置打开 Poster Studio ↗
+            </a>
+          </div>
+        </div>
       </div>
-    </article>
-  </div>
+    </section>
 
-  <div class="perk-banner" aria-label="积分与使用规则">
-    <div class="perk-item">
-      <span class="perk-num">+20 积分</span>
-      <span class="perk-desc"><strong>新设备免登录即赠</strong>，打开页面就能直接试做 2 张海报</span>
-    </div>
-    <div class="perk-item">
-      <span class="perk-num"><em>+20</em> 积分</span>
-      <span class="perk-desc"><strong>邮箱验证注册再赠</strong>，自动合并本机剩余积分与历史作品（一机一号）</span>
-    </div>
-    <div class="perk-item">
-      <span class="perk-num">10 积分 / 张</span>
-      <span class="perk-desc">新建或微调统一计费，<strong>生成失败或中途取消全额退回</strong>，无付费充值</span>
-    </div>
-  </div>
+    <!-- ============ §4 CREDITS · 积分与交付保障仪表卡 ============ -->
+    <section class="ps-sec ps-wrap" aria-labelledby="credits-h">
+      <header class="ps-sec-head">
+        <p class="ps-kicker">CREDITS &amp; DELIVERABLES · 额度与交付规则</p>
+        <h2 id="credits-h">进来就能免费试做，<em>失败或取消 100% 退分</em></h2>
+      </header>
 
-  <div class="cta-bar">
-    <span class="cta-url">直达地址：<a href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer">https://liangz77.cn/poster-studio/</a></span>
-    <a class="launch-cta-btn" href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer">前往 Poster Studio 在线工作台 ↗</a>
-  </div>
-</section>
-</main>
-<script>
-if(typeof navigator.sendBeacon==='function'&&/^https?:/.test(location.protocol)){try{navigator.sendBeacon('../../api/visit',location.pathname)}catch(_){}}
-</script></body></html>
+      <div class="ps-credit-grid">
+        <div class="ps-credit ps-credit--navy">
+          <b>20<small> 积分</small></b>
+          <span>新设备免登录即赠</span>
+          <p>打开工作台自动发放体验额度，无需先注册即可直接生成 2 张海报或体验 v2 改版。</p>
+        </div>
+        <div class="ps-credit ps-credit--wine">
+          <b>+20<small> 积分</small></b>
+          <span>邮箱验证注册再赠</span>
+          <p>6 位验证码免密绑定，自动合并本机剩余体验分与历史作品（一机一号防刷保护）。</p>
+        </div>
+        <div class="ps-credit ps-credit--teal">
+          <b>10<small> 积分 / 张</small></b>
+          <span>失败或取消全额自动退回 ✓</span>
+          <p>每次交付单页矢量 <code>.pdf</code> + Overleaf 源码包 <code>.zip</code>；不设付费充值套路。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ §5 FINAL CTA ============ -->
+    <section class="ps-final ps-wrap">
+      <div class="ps-final-inner">
+        <h2>下一面学术会议展板，挂上你的研究工作。</h2>
+        <p>支持直接粘贴 arXiv 编号，也可在内置的 <i>Attention Is All You Need</i> 样片上一键微调体验。</p>
+        <a class="ps-btn ps-btn--amber" href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer">前往 Poster Studio 在线工作台 ↗</a>
+        <div class="ps-final-url"><code>https://liangz77.cn/poster-studio/</code></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="poster.js?v=2" defer></script>
+  <script>
+    if (typeof navigator.sendBeacon === 'function' && /^https?:/.test(location.protocol)) {
+      try { navigator.sendBeacon('../../api/visit', location.pathname); } catch (_) {}
+    }
+  </script>
+</body>
+</html>

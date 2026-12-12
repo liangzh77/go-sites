@@ -4,17 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Poster Studio · 学术研究海报在线工作台</title>
-  <meta name="description" content="输入 arXiv 论文链接或上传 PDF / LaTeX 源码，一键编排印刷级学术研究海报（PDF + 可编辑 LaTeX 源码包），支持多版本微调。">
+  <meta name="description" content="面向国际顶会参展与课题组文献汇报的在线学术研究海报工作台。输入 arXiv 论文链接或上传 PDF / Overleaf 源码包，自动提取论文原图、公式与实验表格，编译输出印刷级单页 PDF 与可二次编辑的 LaTeX 源码包。">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <script>
     (function () {
       try {
         var pref = localStorage.getItem('ps_theme_v1') || 'system';
         if (pref !== 'light' && pref !== 'dark' && pref !== 'system') pref = 'system';
-        var sysDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         var resolved = pref === 'system' ? (sysDark ? 'dark' : 'light') : pref;
         document.documentElement.setAttribute('data-theme-pref', pref);
         document.documentElement.setAttribute('data-theme', resolved);
+        document.documentElement.style.colorScheme = resolved;
       } catch (_) {}
     })();
   </script>
@@ -24,54 +25,142 @@
   <!-- ── Topbar ──────────────────────────────────────────────── -->
   <header class="topbar">
     <div class="brand-wrap">
-      <div class="brand-logo">P</div>
-      <div>
-        <div class="brand-title">Poster Studio · 学术海报工作台</div>
-        <div class="brand-sub">LaTeX (tikzposter / beamerposter) + 论文原图精准排版</div>
-      </div>
+      <a class="brand-link" href="./" aria-label="Poster Studio 首页">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3.5" width="18" height="17" rx="2.5"/>
+            <path d="M3 8.5h18"/>
+            <path d="M9 8.5v12"/>
+            <path d="M15 8.5v12"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">Poster Studio</span>
+          <span class="brand-sub">学术研究海报在线工作台</span>
+        </span>
+      </a>
+
       <div id="workerBadge" class="worker-pill" title="本机海报算力节点连接状态">
-        <span class="worker-dot"></span>
+        <span class="worker-dot" aria-hidden="true"></span>
         <span id="workerText">检测节点中...</span>
       </div>
     </div>
 
     <div class="topbar-right">
-      <button type="button" id="btnCredits" class="credits-btn" title="查看积分余额与流水明细">
-        <span>积分</span>
+      <button type="button" id="btnCredits" class="credits-pill" title="查看积分余额与变动流水">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 3h12l4 6-10 12L2 9z"/>
+          <path d="M2 9h20"/>
+        </svg>
+        <span class="credits-label">积分</span>
         <strong id="creditsCount">--</strong>
       </button>
+
       <button type="button" id="btnAuth" class="primary-sm-btn">邮箱注册领 +20 积分</button>
       <button type="button" id="btnLogout" class="ghost-btn" hidden>退出</button>
-      <div id="themeSwitcher" class="theme-seg" role="radiogroup" aria-label="界面主题模式">
-        <button type="button" class="theme-seg-opt" role="radio" data-theme-opt="system" aria-checked="true" title="跟随系统深浅色">◐ 跟随系统</button>
-        <button type="button" class="theme-seg-opt" role="radio" data-theme-opt="light" aria-checked="false" title="亮色主题">☀ 亮色</button>
-        <button type="button" class="theme-seg-opt" role="radio" data-theme-opt="dark" aria-checked="false" title="暗色主题">☾ 暗色</button>
+
+      <div id="themeSwitcher" class="theme-switch" role="radiogroup" aria-label="界面主题模式">
+        <span id="themePill" class="theme-pill" aria-hidden="true"></span>
+        <button type="button" class="theme-opt" role="radio" data-theme-opt="system" aria-checked="true" title="跟随系统深浅色">
+          <span class="theme-ico" aria-hidden="true">◐</span><span class="theme-txt">跟随系统</span>
+        </button>
+        <button type="button" class="theme-opt" role="radio" data-theme-opt="light" aria-checked="false" title="亮色纸稿主题">
+          <span class="theme-ico" aria-hidden="true">☀</span><span class="theme-txt">亮色</span>
+        </button>
+        <button type="button" class="theme-opt" role="radio" data-theme-opt="dark" aria-checked="false" title="暗房审稿主题">
+          <span class="theme-ico" aria-hidden="true">☾</span><span class="theme-txt">暗色</span>
+        </button>
       </div>
     </div>
   </header>
 
+  <!-- ── Editorial Value Banner (Highlighted Key Points) ─────── -->
+  <section class="intro-ribbon" aria-label="工作台简介">
+    <div class="intro-copy">
+      <span class="intro-kicker">LATEX ACADEMIC POSTER STUDIO</span>
+      <p class="intro-lead">
+        面向<strong>国际顶会参展</strong>与<strong>课题组文献汇报</strong>：输入一篇 <mark class="hl-indigo">arXiv 论文链接</mark>（或上传 <mark class="hl-indigo">PDF / Overleaf 源码包</mark>），本机算力节点自动提取原论文<strong>高清架构图、核心公式与实验表格</strong>，编译输出 <mark class="hl-emerald">印刷级单页 PDF</mark> 与 <mark class="hl-amber">可二次编辑的 LaTeX 源码包</mark>，并经<strong>自动视觉校对</strong>确保各栏齐平无截断。
+      </p>
+    </div>
+    <div class="intro-badges">
+      <span class="spec-tag"><i>✓</i> 矢量无损公式</span>
+      <span class="spec-tag"><i>✓</i> 原图直提零重绘</span>
+      <span class="spec-tag"><i>✓</i> v1 → v2 连续微调</span>
+    </div>
+  </section>
+
+  <!-- ── Mobile Tab Switcher (<768px) ────────────────────────── -->
+  <nav class="mobile-tabs" id="mobileTabs" aria-label="移动端视图切换">
+    <button type="button" class="mob-tab active" data-mob-pane="config">① 参数配置</button>
+    <button type="button" class="mob-tab" data-mob-pane="stage">② 海报审阅台</button>
+    <button type="button" class="mob-tab" data-mob-pane="gallery">③ 作品画廊</button>
+  </nav>
+
   <!-- ── Main Workbench ──────────────────────────────────────── -->
-  <main class="workbench">
-    <!-- Left Column: Configuration / Revision Panel -->
-    <aside class="config-panel">
-      <div class="mode-tabs">
-        <button type="button" id="tabModeCreate" class="mode-tab active">新建学术海报</button>
-        <button type="button" id="tabModeRevise" class="mode-tab">基于已有版本微调</button>
+  <main class="workbench" id="workbench" data-mob-active="config">
+    <!-- Left Column: Live Blueprint + Create / Revision Panel -->
+    <aside class="config-panel" id="configPanel" data-mode="create">
+      <!-- Sticky Interactive Mini-Poster Blueprint Sandbox -->
+      <div class="blueprint-dock">
+        <div class="bp-dock-head">
+          <span class="bp-dock-label">
+            <span class="bp-live-dot" aria-hidden="true"></span>
+            LIVE BLUEPRINT · 版式实时沙盘
+          </span>
+          <span id="bpDimChip" class="bp-dim-chip">A0 · 1189 × 841 mm</span>
+        </div>
+
+        <div class="blueprint-stage">
+          <div id="blueprint" class="blueprint" data-orient="landscape" data-engine="tikzposter" data-density="balanced"
+               style="--bp-main:#2451B3; --bp-sub:#5B84D8; --bp-card:#F3F6FC;"
+               title="点击左侧下方参数，实时预览海报版式结构">
+            <div class="bp-header">
+              <div class="bp-title-lines">
+                <span class="bp-t1"></span>
+                <span class="bp-t2"></span>
+              </div>
+              <span id="bpBadge" class="bp-badge">NeurIPS</span>
+              <span id="bpLangTag" class="bp-lang-tag">ZH</span>
+            </div>
+            <div id="bpCols" class="bp-cols"></div>
+          </div>
+        </div>
+
+        <div class="bp-summary-row">
+          <span id="bpMetaText" class="bp-meta-text">tikzposter · A0 横版 · 3 栏 · 学术深蓝 · 中文</span>
+          <span id="bpModeTag" class="bp-mode-tag">新建模式</span>
+        </div>
+      </div>
+
+      <!-- Mode Segmented Control (Sliding Pill) -->
+      <div class="mode-switch-wrap">
+        <div id="modeSwitch" class="mode-switch" role="tablist" aria-label="工作模式">
+          <span id="modePill" class="mode-pill" aria-hidden="true"></span>
+          <button type="button" id="tabModeCreate" role="tab" aria-selected="true" class="mode-tab active">
+            <span>✦ 新建学术海报</span>
+          </button>
+          <button type="button" id="tabModeRevise" role="tab" aria-selected="false" class="mode-tab">
+            <span>✎ 基于此版微调</span>
+          </button>
+        </div>
       </div>
 
       <!-- Create Form -->
-      <form id="createForm">
+      <form id="createForm" novalidate>
         <div class="panel-body">
           <!-- Step 1: Paper Source -->
-          <section class="step-box">
+          <section class="step-box" data-bp-section="source">
             <div class="step-head">
-              <span class="step-title">论文来源</span>
-              <span class="step-num">STEP 01</span>
+              <div class="step-title-group">
+                <span class="step-index">01</span>
+                <span class="step-title">论文来源</span>
+              </div>
+              <span class="step-hint">支持 arXiv 源码直拉</span>
             </div>
 
-            <div class="source-switch">
-              <button type="button" id="srcTabLink" class="active">论文链接 / arXiv</button>
-              <button type="button" id="srcTabUpload">上传 PDF / TeX 包</button>
+            <div class="source-switch" role="tablist" aria-label="论文输入方式">
+              <button type="button" id="srcTabLink" class="active" role="tab" aria-selected="true">论文链接 / arXiv</button>
+              <button type="button" id="srcTabUpload" role="tab" aria-selected="false">上传 PDF / TeX 包</button>
             </div>
 
             <div id="paneSourceLink">
@@ -86,179 +175,284 @@
 
             <div id="paneSourceUpload" hidden>
               <input id="inputFile" type="file" accept=".pdf,.zip,.tar.gz,.tgz" hidden>
-              <div id="uploadDrop" class="upload-drop">
+              <div id="uploadDrop" class="upload-drop" tabindex="0" role="button" aria-label="点击或拖拽上传论文文件">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
                 <strong id="uploadLabel">点击选择或拖拽论文文件到此</strong>
                 <small>支持论文 .pdf（≤50MB）或 Overleaf 源码包 .zip / .tar.gz（≤80MB）</small>
               </div>
             </div>
 
-            <label class="field-label" for="inputTitle">备注标题（选填，便于在历史中区分）</label>
-            <input id="inputTitle" class="text-input" type="text" placeholder="留空则自动按论文编号/文件名命名">
+            <label class="field-label" for="inputTitle">备注标题 <span class="opt-muted">（选填，便于历史区分）</span></label>
+            <input id="inputTitle" class="text-input" type="text" placeholder="留空则自动按论文标题或编号命名">
           </section>
 
           <!-- Step 2: Engine, Paper Size & Columns -->
-          <section class="step-box">
+          <section class="step-box" data-bp-section="layout">
             <div class="step-head">
-              <span class="step-title">模板风格、尺寸与分栏</span>
-              <span class="step-num">STEP 02</span>
+              <div class="step-title-group">
+                <span class="step-index">02</span>
+                <span class="step-title">排版引擎、画幅与分栏</span>
+              </div>
+              <span class="step-hint">联动上方沙盘</span>
             </div>
 
-            <label class="field-label">LaTeX 排版引擎</label>
+            <label class="field-label">LaTeX 排版宏包引擎</label>
             <div class="opt-grid-2" data-opt-group="engine">
-              <button type="button" class="opt-card selected" data-val="tikzposter">
-                <strong>tikzposter（推荐）</strong>
-                <span>现代圆角卡片风，色块清爽</span>
+              <button type="button" class="opt-card engine-card selected" data-val="tikzposter">
+                <div class="card-top-row">
+                  <span class="mini-glyph glyph-tikz" aria-hidden="true">
+                    <i></i><i></i><i></i>
+                  </span>
+                  <span class="rec-pill">推荐</span>
+                </div>
+                <strong>tikzposter</strong>
+                <span>现代圆角悬浮卡片，色块呼吸感强</span>
               </button>
-              <button type="button" class="opt-card" data-val="beamerposter">
+              <button type="button" class="opt-card engine-card" data-val="beamerposter">
+                <div class="card-top-row">
+                  <span class="mini-glyph glyph-beamer" aria-hidden="true">
+                    <i></i><i></i><i></i>
+                  </span>
+                </div>
                 <strong>beamerposter</strong>
-                <span>经典严谨高校/传统顶会风</span>
+                <span>经典平直色带，严谨传统高校/学会风</span>
               </button>
             </div>
 
-            <label class="field-label">画幅尺寸与方向</label>
+            <label class="field-label">物理画幅与展板方向</label>
             <div class="opt-grid-2" data-opt-group="sizeOrient">
-              <button type="button" class="opt-card selected" data-size="a0" data-orient="landscape">
-                <strong>A0 横版（推荐）</strong>
-                <span>1189×841mm · CS/AI 顶会主流</span>
+              <button type="button" class="opt-card orient-card selected" data-size="a0" data-orient="landscape">
+                <div class="orient-row">
+                  <span class="frame-ico landscape" aria-hidden="true"></span>
+                  <div>
+                    <strong>A0 横版 <em class="inline-rec">主流</em></strong>
+                    <span>1189 × 841 mm · AI/CS 顶会</span>
+                  </div>
+                </div>
               </button>
-              <button type="button" class="opt-card" data-size="a0" data-orient="portrait">
-                <strong>A0 竖版</strong>
-                <span>841×1189mm · 欧洲/综合会议</span>
+              <button type="button" class="opt-card orient-card" data-size="a0" data-orient="portrait">
+                <div class="orient-row">
+                  <span class="frame-ico portrait" aria-hidden="true"></span>
+                  <div>
+                    <strong>A0 竖版</strong>
+                    <span>841 × 1189 mm · 欧洲综合会议</span>
+                  </div>
+                </div>
               </button>
-              <button type="button" class="opt-card" data-size="36x48" data-orient="landscape">
-                <strong>48×36" 横版</strong>
-                <span>北美大型学术会议常用</span>
+              <button type="button" class="opt-card orient-card" data-size="36x48" data-orient="landscape">
+                <div class="orient-row">
+                  <span class="frame-ico landscape" aria-hidden="true"></span>
+                  <div>
+                    <strong>48 × 36" 横版</strong>
+                    <span>1219 × 914 mm · 北美大型会议</span>
+                  </div>
+                </div>
               </button>
-              <button type="button" class="opt-card" data-size="36x48" data-orient="portrait">
-                <strong>36×48" 竖版</strong>
-                <span>北美传统竖幅展板</span>
+              <button type="button" class="opt-card orient-card" data-size="36x48" data-orient="portrait">
+                <div class="orient-row">
+                  <span class="frame-ico portrait" aria-hidden="true"></span>
+                  <div>
+                    <strong>36 × 48" 竖版</strong>
+                    <span>914 × 1219 mm · 北美竖幅展架</span>
+                  </div>
+                </div>
               </button>
             </div>
 
-            <label class="field-label">版面分栏数</label>
+            <label class="field-label">版面分栏结构</label>
             <div class="opt-grid-3" data-opt-group="columns">
-              <button type="button" class="opt-card" data-val="2">
+              <button type="button" class="opt-card compact-card" data-val="2">
                 <strong>2 栏</strong>
-                <span>简洁对比</span>
+                <span>大开大合对比</span>
               </button>
-              <button type="button" class="opt-card selected" data-val="3">
-                <strong>3 栏（推荐）</strong>
-                <span>黄金学术比例</span>
+              <button type="button" class="opt-card compact-card selected" data-val="3">
+                <strong>3 栏 · 黄金</strong>
+                <span>引言/方法/实验</span>
               </button>
-              <button type="button" class="opt-card" data-val="4">
+              <button type="button" class="opt-card compact-card" data-val="4">
                 <strong>4 栏</strong>
-                <span>高信息容量</span>
+                <span>高密度多实验</span>
               </button>
             </div>
           </section>
 
           <!-- Step 3: Color Palette & Language -->
-          <section class="step-box">
+          <section class="step-box" data-bp-section="style">
             <div class="step-head">
-              <span class="step-title">主题配色与海报语言</span>
-              <span class="step-num">STEP 03</span>
+              <div class="step-title-group">
+                <span class="step-index">03</span>
+                <span class="step-title">主题配色与正文语言</span>
+              </div>
+              <span class="step-hint">印刷安全对比度</span>
             </div>
 
-            <label class="field-label">主题配色方案</label>
+            <label class="field-label">学术主题色板</label>
             <div class="opt-grid-2" data-opt-group="palette">
-              <button type="button" class="opt-card selected" data-val="academic-blue">
-                <div class="palette-row"><i class="swatch" style="background:#0f3460"></i><i class="swatch" style="background:#1f6fb2"></i><strong>学术深蓝</strong></div>
-                <span>NeurIPS / ICML 科技蓝调</span>
+              <button type="button" class="opt-card palette-card selected" data-val="academic-blue">
+                <div class="swatch-bar" aria-hidden="true">
+                  <span style="background:#2451B3;flex:6"></span>
+                  <span style="background:#7FA3E0;flex:4"></span>
+                </div>
+                <div class="palette-meta">
+                  <strong>学术深蓝</strong>
+                  <span>NeurIPS / ICML 靛蓝</span>
+                </div>
               </button>
-              <button type="button" class="opt-card" data-val="emerald-slate">
-                <div class="palette-row"><i class="swatch" style="background:#0f5257"></i><i class="swatch" style="background:#148287"></i><strong>松石青绿</strong></div>
-                <span>生命科学 / 自然清新风</span>
+              <button type="button" class="opt-card palette-card" data-val="emerald-slate">
+                <div class="swatch-bar" aria-hidden="true">
+                  <span style="background:#1F6E5C;flex:6"></span>
+                  <span style="background:#7DB5A8;flex:4"></span>
+                </div>
+                <div class="palette-meta">
+                  <strong>松石青绿</strong>
+                  <span>生命科学 / 清新石板</span>
+                </div>
               </button>
-              <button type="button" class="opt-card" data-val="burgundy-warm">
-                <div class="palette-row"><i class="swatch" style="background:#721c24"></i><i class="swatch" style="background:#b4690e"></i><strong>学院酒红</strong></div>
-                <span>经典名校庄重暖调</span>
+              <button type="button" class="opt-card palette-card" data-val="burgundy-warm">
+                <div class="swatch-bar" aria-hidden="true">
+                  <span style="background:#8C2F39;flex:6"></span>
+                  <span style="background:#C98A90;flex:4"></span>
+                </div>
+                <div class="palette-meta">
+                  <strong>学院酒红</strong>
+                  <span>常春藤名校庄重暖调</span>
+                </div>
               </button>
-              <button type="button" class="opt-card" data-val="minimal-mono">
-                <div class="palette-row"><i class="swatch" style="background:#18181b"></i><i class="swatch" style="background:#2563eb"></i><strong>极简碳灰</strong></div>
-                <span>黑白灰高对比现代风</span>
+              <button type="button" class="opt-card palette-card" data-val="minimal-mono">
+                <div class="swatch-bar" aria-hidden="true">
+                  <span style="background:#2A2F36;flex:6"></span>
+                  <span style="background:#9AA2AC;flex:4"></span>
+                </div>
+                <div class="palette-meta">
+                  <strong>极简碳灰</strong>
+                  <span>黑白灰高对比现代风</span>
+                </div>
               </button>
             </div>
 
             <label class="field-label">海报正文语言</label>
             <div class="opt-grid-2" data-opt-group="language">
-              <button type="button" class="opt-card selected" data-val="zh">
-                <strong>简体中文</strong>
-                <span>精炼中文解读 · 适合组会汇报</span>
+              <button type="button" class="opt-card compact-card selected" data-val="zh">
+                <strong>简体中文 (ZH)</strong>
+                <span>精炼中文导读 · 适合组会</span>
               </button>
-              <button type="button" class="opt-card" data-val="en">
-                <strong>English</strong>
-                <span>原汁原味国际会议参展版</span>
+              <button type="button" class="opt-card compact-card" data-val="en">
+                <strong>English (EN)</strong>
+                <span>地道国际学术会议参展版</span>
               </button>
             </div>
           </section>
 
           <!-- Step 4: Density & Extra Notes -->
-          <section class="step-box">
+          <section class="step-box" data-bp-section="density">
             <div class="step-head">
-              <span class="step-title">信息密度与定制要求</span>
-              <span class="step-num">STEP 04</span>
+              <div class="step-title-group">
+                <span class="step-index">04</span>
+                <span class="step-title">信息密度与定制徽章</span>
+              </div>
+              <span class="step-hint">精细化排版控制</span>
             </div>
 
-            <label class="field-label">内容详略程度</label>
+            <label class="field-label">内容详略密度</label>
             <div class="opt-grid-3" data-opt-group="density">
-              <button type="button" class="opt-card" data-val="visual">
+              <button type="button" class="opt-card compact-card" data-val="visual">
                 <strong>视觉极简</strong>
-                <span>少字大图</span>
+                <span>大图少字驻足版</span>
               </button>
-              <button type="button" class="opt-card selected" data-val="balanced">
+              <button type="button" class="opt-card compact-card selected" data-val="balanced">
                 <strong>均衡图文</strong>
-                <span>图表+核心公式</span>
+                <span>核心图表+公式</span>
               </button>
-              <button type="button" class="opt-card" data-val="detailed">
+              <button type="button" class="opt-card compact-card" data-val="detailed">
                 <strong>详实技术</strong>
-                <span>完整公式与实验</span>
+                <span>完整推导与消融</span>
               </button>
             </div>
 
-            <label class="field-label" for="inputVenue">右上角会议/场合徽章（选填）</label>
-            <input id="inputVenue" class="text-input" type="text" placeholder="例如：NeurIPS 2026 / 课题组文献精读汇报">
+            <label class="field-label" for="inputVenue">右上角会议 / 场合徽章 <span class="opt-muted">（实时回显至沙盘）</span></label>
+            <input id="inputVenue" class="text-input" type="text" maxlength="42" placeholder="例如：NeurIPS 2026 / 课题组文献精读汇报">
+            <div class="quick-tags">
+              <button type="button" class="quick-tag venue-preset" data-venue="NeurIPS 2026">NeurIPS 2026</button>
+              <button type="button" class="quick-tag venue-preset" data-venue="ICML 2026">ICML 2026</button>
+              <button type="button" class="quick-tag venue-preset" data-venue="CVPR 2026">CVPR 2026</button>
+              <button type="button" class="quick-tag venue-preset" data-venue="课题组精读汇报">课题组精读汇报</button>
+            </div>
 
-            <label class="field-label" for="inputNotes">补充要求（选填）</label>
-            <textarea id="inputNotes" class="text-area" placeholder="例如：重点突出第 4 节消融实验对比表；左下角放核心注意力公式..."></textarea>
+            <div class="label-split">
+              <label class="field-label" for="inputNotes">补充排版指令 <span class="opt-muted">（选填）</span></label>
+              <span id="notesCounter" class="char-counter">0 / 400</span>
+            </div>
+            <textarea id="inputNotes" class="text-area" maxlength="400" placeholder="例如：重点突出第 4 节消融实验对比表；中栏顶部放大核心架构图..."></textarea>
           </section>
         </div>
 
         <div class="submit-bar">
           <div class="cost-row">
-            <span>计费规则：<strong>10 积分 / 张</strong>（失败或取消全额退回）</span>
-            <span id="availHint">可用 -- 积分</span>
+            <span>计费：<strong>10 积分 / 张</strong>（失败或取消全额退回）</span>
+            <span id="availHint" class="avail-pill">可用 -- 积分</span>
           </div>
-          <button type="submit" id="btnSubmitCreate" class="submit-btn">生成学术研究海报（消耗 10 积分）</button>
+          <button type="submit" id="btnSubmitCreate" class="submit-btn">
+            <span>✦ 生成学术研究海报</span>
+            <small>消耗 10 积分</small>
+          </button>
         </div>
       </form>
 
       <!-- Revision Form -->
-      <form id="reviseForm" hidden>
+      <form id="reviseForm" hidden novalidate>
         <div class="panel-body">
-          <section class="step-box">
+          <!-- Reference Base Poster Mini Card -->
+          <div id="baseCard" class="base-card">
+            <img id="baseThumb" class="base-thumb" src="./showcase/attention-preview.png" alt="基准海报缩略图">
+            <div class="base-info">
+              <div class="base-top-line">
+                <span class="edit-kicker">校订基准稿</span>
+                <span id="baseVerBadge" class="ver-badge">v1</span>
+              </div>
+              <strong id="baseTitle">Attention Is All You Need</strong>
+              <span id="baseMeta" class="base-meta">tikzposter · A0 横版 · 3 栏</span>
+            </div>
+            <button type="button" id="btnExitRevise" class="base-close" title="返回新建模式" aria-label="返回新建模式">×</button>
+          </div>
+
+          <section class="step-box edit-step-box">
             <div class="step-head">
-              <span class="step-title">选择要继续微调的海报版本</span>
-              <span class="step-num">REVISION</span>
+              <div class="step-title-group">
+                <span class="step-index edit-idx">✎</span>
+                <span class="step-title">源码级定点微调迭代</span>
+              </div>
+              <span class="step-hint">无需重传论文</span>
             </div>
 
             <div id="reviseEmptyHint" class="notice-box info" hidden>
-              您还没有已生成的海报项目。请先在「新建学术海报」中生成第 1 版（v1），完成后即可在此基于 v1 提出修改意见快速迭代 v2！
+              暂无可微调的版本，请先在「新建学术海报」中生成第 1 版（v1），或选择内置样片进行微调。
             </div>
 
             <div id="reviseControls">
-              <label class="field-label" for="selectRevProject">目标海报项目</label>
-              <select id="selectRevProject" class="select-input"></select>
+              <div class="rev-select-grid">
+                <div>
+                  <label class="field-label" for="selectRevProject">目标海报项目</label>
+                  <select id="selectRevProject" class="select-input"></select>
+                </div>
+                <div>
+                  <label class="field-label" for="selectRevBaseVer">基准版本</label>
+                  <select id="selectRevBaseVer" class="select-input"></select>
+                </div>
+              </div>
 
-              <label class="field-label" for="selectRevBaseVer">基准版本</label>
-              <select id="selectRevBaseVer" class="select-input"></select>
+              <label class="field-label" for="inputRevPrompt">校订批注与修改意见（直接修改基准版 LaTeX 源码并重新编译）</label>
+              <textarea id="inputRevPrompt" class="text-area edit-textarea" placeholder="写出你想调整的版面、配色、字号或内容细节。例如：把主题色换成学院酒红；把右栏实验表格字号放大一档，结论精简为 3 条要点..."></textarea>
 
-              <label class="field-label" for="inputRevPrompt">修改意见（在基准版本 LaTeX 源码上直接微调）</label>
-              <textarea id="inputRevPrompt" class="text-area" style="min-height:105px" placeholder="写出你想调整的细节，无需重新上传论文。例如：把主题色换成学院酒红色；把右栏实验表格字号放大一档，结论精简为 3 条..."></textarea>
-
+              <div class="field-label" style="margin-top:10px">快捷改版灵感胶囊（点击填入）</div>
               <div class="quick-tags">
-                <button type="button" class="quick-tag rev-preset" data-text="把整体配色更换为学院酒红风格，保持三栏底部对齐。">换学院酒红配色</button>
-                <button type="button" class="quick-tag rev-preset" data-text="把海报正文语言全部改为地道的英文国际顶会风格（English），保留全部图表和公式。">切换为英文版</button>
-                <button type="button" class="quick-tag rev-preset" data-text="精简各卡片的文字字数，放大核心架构图和实验对比表的尺寸，留白更舒展。">精简文字放大图表</button>
+                <button type="button" class="quick-tag rev-preset" data-text="把整体配色更换为学院酒红风格（burgundy-warm），保持三栏底部严格齐平。">换学院酒红配色</button>
+                <button type="button" class="quick-tag rev-preset" data-text="把海报正文语言全部改写为地道的英文国际顶会参展风格（English），保留全部原论文图表和核心公式。">切换为英文参展版</button>
+                <button type="button" class="quick-tag rev-preset" data-text="精简各模块的文字描述字数，将核心架构图与实验对比表放大一档，整体留白更舒展。">精简文字放大图表</button>
+                <button type="button" class="quick-tag rev-preset" data-text="在右上角添加 NeurIPS 2026 Spotlight 会议徽章，并将结论部分提炼为 3 条带编号的 Takeaway。">添加顶会徽章+提炼结论</button>
               </div>
             </div>
           </section>
@@ -266,44 +460,110 @@
 
         <div class="submit-bar">
           <div class="cost-row">
-            <span>微调新版本：<strong>10 积分 / 次</strong>（复用已提取原图，速度更快）</span>
+            <span>微调迭代：<strong>10 积分 / 次</strong>（复用已提取高清原图，编译更快）</span>
           </div>
-          <button type="submit" id="btnSubmitRevise" class="submit-btn">提交修改并生成新版本（消耗 10 积分）</button>
+          <button type="submit" id="btnSubmitRevise" class="submit-btn edit-submit-btn">
+            <span id="revSubmitLabel">✎ 提交校订并编译新版本</span>
+            <small>消耗 10 积分</small>
+          </button>
         </div>
       </form>
     </aside>
 
-    <!-- Right Column: Live Progress, Poster Canvas & Gallery -->
-    <section class="stage-column">
-      <!-- Running / Queued Jobs -->
+    <!-- Right Column: 5-Stage Live Pipeline, Pan & Zoom Canvas Stage, Gallery -->
+    <section class="stage-column" id="stageColumn">
+      <!-- Real Running Jobs + Interactive Pipeline Demo Preview -->
       <div id="activeJobsWrap" class="active-jobs-wrap" hidden></div>
 
-      <!-- Main Poster Viewer -->
-      <article class="viewer-card">
-        <div class="viewer-toolbar">
+      <!-- Main Editorial Poster Stage -->
+      <article class="viewer-card" id="viewerCard">
+        <div class="viewer-header">
           <div class="viewer-meta">
-            <h2 id="viewerTitle">Attention Is All You Need（示范样片）</h2>
-            <p id="viewerSub">tikzposter · A0 横版 · 3 栏 · 现代学术蓝 · 中文解读版</p>
+            <div class="viewer-title-row">
+              <h2 id="viewerTitle">Attention Is All You Need（内置示范样片）</h2>
+              <span id="viewerRevStamp" class="rev-stamp" hidden>✎ 校订基准稿</span>
+            </div>
+            <p id="viewerSub">NeurIPS · tikzposter · A0 横版 · 3 栏 · 学术深蓝 · 中文解读版</p>
           </div>
+
           <div class="viewer-actions">
             <div id="viewerVerPills" class="ver-pills" hidden></div>
-            <button type="button" id="btnReviseThis" class="ghost-btn" hidden>基于此版继续微调</button>
-            <a id="linkDownloadZip" class="ghost-btn" href="#" download>下载 LaTeX 源码 (.zip)</a>
-            <a id="linkDownloadPdf" class="primary-sm-btn" href="#" target="_blank" rel="noopener">下载印刷级 PDF</a>
+            <button type="button" id="btnReviseThis" class="revise-action-btn">
+              <span>✎ 基于此版继续微调</span>
+            </button>
+            <a id="linkDownloadZip" class="ghost-btn" href="./showcase/attention-source.zip" download>
+              源码包 (.zip)
+            </a>
+            <a id="linkDownloadPdf" class="primary-sm-btn" href="./showcase/attention-poster.pdf" target="_blank" rel="noopener">
+              下载印刷级 PDF
+            </a>
           </div>
         </div>
 
-        <div class="canvas-frame">
-          <img id="viewerImg" src="./showcase/attention-preview.png" alt="学术海报高清预览">
-          <span class="zoom-hint">点击海报可全屏放大检视公式与细节</span>
+        <!-- Drafting & Pan/Zoom Toolbar -->
+        <div class="stage-toolbar">
+          <div class="stage-tools-left">
+            <div class="zoom-seg" role="group" aria-label="缩放预设">
+              <button type="button" class="zoom-preset active" data-zoom-preset="fit">适应</button>
+              <button type="button" class="zoom-preset" data-zoom-preset="1">100%</button>
+              <button type="button" class="zoom-preset" data-zoom-preset="1.5">150%</button>
+              <button type="button" class="zoom-preset" data-zoom-preset="2.2">220%</button>
+            </div>
+
+            <div class="zoom-slider-wrap">
+              <input type="range" id="zoomSlider" class="zoom-slider" min="40" max="280" value="100" aria-label="无级缩放滑块">
+              <span id="zoomReadout" class="zoom-readout">100%</span>
+            </div>
+          </div>
+
+          <div class="stage-tools-right">
+            <button type="button" id="btnToggleGrid" class="tool-chip" aria-pressed="false" title="切换制图对齐参考网格">
+              ▦ 网格
+            </button>
+            <button type="button" id="btnToggleRuler" class="tool-chip active" aria-pressed="true" title="切换物理毫米标尺">
+              📏 标尺
+            </button>
+            <button type="button" id="btnDemoPipeline" class="tool-chip demo-chip" title="演示 5 阶段实时编译流水线动效（不消耗积分）">
+              ▶ 编译动效演示
+            </button>
+            <button type="button" id="btnOpenLightbox" class="tool-chip" title="全屏灯箱检视海报细节">
+              ⛶ 全屏
+            </button>
+            <span id="stageSizeChip" class="stage-size-chip">A0 · 1189 × 841 mm</span>
+          </div>
+        </div>
+
+        <!-- Interactive Pan & Zoom Viewport -->
+        <div id="stageViewport" class="stage-viewport has-rulers" tabindex="0" aria-label="海报高清画布：滚轮无级缩放，拖拽平移，双击放大检视公式细节">
+          <div id="rulerCorner" class="ruler-corner" aria-hidden="true">mm</div>
+          <div id="rulerX" class="ruler ruler-x" aria-hidden="true"></div>
+          <div id="rulerY" class="ruler ruler-y" aria-hidden="true"></div>
+          <div id="stageGrid" class="stage-grid-overlay" hidden aria-hidden="true"></div>
+
+          <div id="stageCanvas" class="stage-canvas">
+            <div class="poster-sheet">
+              <img id="viewerImg" class="poster-img" src="./showcase/attention-preview.png" alt="学术海报高清预览" draggable="false">
+            </div>
+          </div>
+
+          <div class="stage-hud-hint" id="stageHudHint">
+            滚轮缩放 · 拖拽平移 · 双击切换局部放大
+          </div>
         </div>
       </article>
 
       <!-- User Projects & Built-in Showcase Gallery -->
-      <section class="gallery-section">
+      <section class="gallery-section" id="gallerySection">
         <div class="gallery-header">
-          <h3>我的海报与示范画廊</h3>
-          <small id="galleryCount" style="color:var(--fg-2)">点击任意卡片切换上方高清预览</small>
+          <div>
+            <h3>我的海报与示范画廊</h3>
+            <small id="galleryCount">点击卡片切换审阅台预览，或直接进入源码微调</small>
+          </div>
+          <div class="gallery-filters" role="group" aria-label="画廊筛选">
+            <button type="button" class="gal-filter active" data-gal-filter="all">全部</button>
+            <button type="button" class="gal-filter" data-gal-filter="project">我的生成</button>
+            <button type="button" class="gal-filter" data-gal-filter="showcase">示范样片</button>
+          </div>
         </div>
         <div id="posterGrid" class="poster-grid"></div>
       </section>
@@ -312,40 +572,42 @@
 
   <!-- ── Email OTP Registration / Login Modal ────────────────── -->
   <div id="authModal" class="modal-backdrop" hidden>
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
       <div class="modal-head">
-        <h3>邮箱验证注册 / 登录</h3>
-        <button type="button" class="close-btn" data-close="authModal">×</button>
+        <h3 id="authModalTitle">邮箱验证注册 / 登录</h3>
+        <button type="button" class="close-btn" data-close="authModal" aria-label="关闭">×</button>
       </div>
-      <p style="margin:0 0 10px;font-size:13px;color:var(--fg-1)">
-        免密验证码登录：首次验证注册额外赠送 <strong>+20 积分</strong>（自动合并本机剩余体验积分与作品）。每台设备仅限绑定一个邮箱账号。
+      <p class="modal-desc">
+        免密验证码登录：首次验证注册额外赠送 <strong>+20 积分</strong>（自动合并本机剩余体验积分与历史作品）。每台设备仅限绑定一个邮箱账号。
       </p>
       <div id="deviceBoundHint" class="notice-box info" hidden></div>
       <div id="authNotice" class="notice-box err" hidden></div>
 
-      <label class="field-label" for="authEmail">邮箱地址</label>
+      <label class="field-label" for="authEmail">学术或个人邮箱地址</label>
       <div class="code-row">
         <input id="authEmail" class="text-input" type="email" placeholder="your.name@university.edu">
         <button type="button" id="btnSendCode" class="ghost-btn" style="white-space:nowrap">获取验证码</button>
       </div>
 
       <label class="field-label" for="authCode">6 位数字验证码</label>
-      <input id="authCode" class="text-input" type="text" maxlength="6" placeholder="输入邮件中的 6 位验证码">
+      <input id="authCode" class="text-input mono-input" type="text" inputmode="numeric" maxlength="6" placeholder="输入邮件中的 6 位数字验证码">
 
-      <button type="button" id="btnVerifyCode" class="submit-btn" style="margin-top:14px">验证并登录</button>
+      <button type="button" id="btnVerifyCode" class="submit-btn" style="margin-top:16px">
+        <span>验证并登录账号</span>
+      </button>
     </div>
   </div>
 
   <!-- ── Credits & Ledger Modal ──────────────────────────────── -->
   <div id="creditsModal" class="modal-backdrop" hidden>
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="creditsModalTitle">
       <div class="modal-head">
-        <h3>积分账户与变动明细</h3>
-        <button type="button" class="close-btn" data-close="creditsModal">×</button>
+        <h3 id="creditsModalTitle">积分账户与变动明细</h3>
+        <button type="button" class="close-btn" data-close="creditsModal" aria-label="关闭">×</button>
       </div>
       <div class="notice-box info" id="creditsSummaryBox"></div>
-      <p style="margin:6px 0 8px;font-size:12.5px;color:var(--fg-2)">
-        规则说明：新设备首次访问赠送 20 积分；邮箱注册再赠 20 积分；每次生成或微调海报消耗 10 积分（失败或中途取消自动全额退回）。
+      <p class="modal-sub-note">
+        计费说明：新设备首次访问赠送 20 体验积分；邮箱验证绑定再赠 20 积分；每次生成或微调海报消耗 10 积分（编译失败或中途取消自动全额退回）。
       </p>
       <div id="ledgerList" class="ledger-list"></div>
     </div>
@@ -353,10 +615,10 @@
 
   <!-- ── Admin Modal ─────────────────────────────────────────── -->
   <div id="adminModal" class="modal-backdrop" hidden>
-    <div class="modal-card wide">
+    <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
       <div class="modal-head">
-        <h3>Poster Studio 管理后台</h3>
-        <button type="button" class="close-btn" data-close="adminModal">×</button>
+        <h3 id="adminModalTitle">Poster Studio 管理后台</h3>
+        <button type="button" class="close-btn" data-close="adminModal" aria-label="关闭">×</button>
       </div>
 
       <form id="adminLoginPane">
@@ -368,43 +630,43 @@
       </form>
 
       <div id="adminDashPane" hidden>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:flex-end">
+        <div class="admin-toolbar">
           <div style="flex:1;min-width:180px">
-            <label class="field-label">邮箱 / 用户ID 或 设备ID</label>
+            <label class="field-label" for="adminTarget">邮箱 / 用户ID 或 设备ID</label>
             <input id="adminTarget" class="text-input" type="text" placeholder="user@example.com 或 dev_xxx">
           </div>
           <div style="width:110px">
-            <label class="field-label">增减积分</label>
+            <label class="field-label" for="adminDelta">增减积分</label>
             <input id="adminDelta" class="text-input" type="number" value="20">
           </div>
           <button type="button" id="btnAdminAdjust" class="primary-sm-btn">调整积分</button>
           <button type="button" id="btnAdminLogout" class="ghost-btn">退出管理</button>
         </div>
-        <div id="adminOverviewBox" class="job-logs" style="max-height:340px"></div>
+        <pre id="adminOverviewBox" class="job-logs" style="max-height:340px"></pre>
       </div>
     </div>
   </div>
 
   <!-- ── Fullscreen Zoom Lightbox ────────────────────────────── -->
-  <div id="lightbox" class="lightbox" hidden>
+  <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="海报全屏细节检视">
     <div class="lightbox-bar">
       <strong id="lightboxTitle">海报全屏细节检视</strong>
-      <div style="display:flex;gap:8px;align-items:center">
-        <button type="button" id="btnZoomOut" class="ghost-btn">缩小 -</button>
+      <div class="lightbox-controls">
+        <button type="button" id="btnZoomOut" class="ghost-btn">缩小 −</button>
         <button type="button" id="btnZoomReset" class="ghost-btn">100%</button>
         <button type="button" id="btnZoomIn" class="ghost-btn">放大 +</button>
         <button type="button" id="btnCloseLightbox" class="primary-sm-btn">关闭 ×</button>
       </div>
     </div>
     <div class="lightbox-body">
-      <img id="lightboxImg" src="" alt="全屏海报预览">
+      <img id="lightboxImg" src="" alt="全屏海报高清预览">
     </div>
   </div>
 
   <!-- 右下角低调管理后台入口（对齐 Motion Studio） -->
   <button type="button" id="btnAdmin" class="corner-admin-btn">管理后台</button>
 
-  <div id="toast" class="toast" hidden></div>
+  <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
   <script src="./js/app.js"></script>
 </body>
 </html>

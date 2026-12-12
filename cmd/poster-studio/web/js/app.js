@@ -5,8 +5,31 @@
   const LS_DEVICE_FP = 'ps_device_fp_v1';
   const LS_THEME = 'ps_theme_v1';
 
+  const PALETTE_TOKENS = {
+    'academic-blue': { main: '#2451B3', sub: '#6E96E8', card: '#F3F6FC', label: '学术深蓝' },
+    'emerald-slate': { main: '#1F6E5C', sub: '#6EB2A2', card: '#F1F8F6', label: '松石青绿' },
+    'burgundy-warm': { main: '#8C2F39', sub: '#C9828A', card: '#FBF3F4', label: '学院酒红' },
+    'minimal-mono':  { main: '#272C35', sub: '#8A94A3', card: '#F5F6F7', label: '极简碳灰' },
+  };
+
+  const PAPER_SPECS = {
+    'a0:landscape':    { label: 'A0 横版', dim: 'A0 · 1189 × 841 mm', wMm: 1189, hMm: 841 },
+    'a0:portrait':     { label: 'A0 竖版', dim: 'A0 · 841 × 1189 mm', wMm: 841,  hMm: 1189 },
+    '36x48:landscape': { label: '48×36" 横版', dim: '48×36" · 1219 × 914 mm', wMm: 1219, hMm: 914 },
+    '36x48:portrait':  { label: '36×48" 竖版', dim: '36×48" · 914 × 1219 mm', wMm: 914,  hMm: 1219 },
+  };
+
+  const PIPELINE_STAGES = [
+    '拉取论文原图',
+    '提炼图表公式',
+    '编排 LaTeX',
+    'Tectonic 编译',
+    '视觉自检定稿',
+  ];
+
   const state = {
     me: null,
+    lastCredits: null,
     deviceToken: localStorage.getItem(LS_DEVICE_TOKEN) || '',
     fpHash: '',
     worker: { online: false },
@@ -14,7 +37,12 @@
     projects: [],
     activeJobs: [],
     jobLogs: {},
+    logOpenMap: {},
+    demoJob: null,
+    demoTimers: [],
     selectedItem: null, // { type: 'showcase'|'project', id: string, verNum?: number }
+    galleryFilter: 'all',
+    mode: 'create',     // 'create' | 'revision'
     sourceMode: 'link', // 'link' | 'upload'
     selectedFile: null,
     options: {
@@ -26,14 +54,45 @@
       language: 'zh',
       density: 'balanced',
     },
-    zoomPct: 100,
+    bpRenderedCols: 0,
+    lightboxZoomPct: 100,
     sse: null,
+  };
+
+  // Pan & Zoom Stage State
+  const stage = {
+    x: 0,
+    y: 0,
+    k: 1,
+    fitK: 1,
+    sheetW: 932,
+    sheetH: 662,
+    showGrid: false,
+    showRuler: true,
+    preset: 'fit',
+    animId: 0,
+    dragging: false,
+    lastPt: { x: 0, y: 0 },
+    vel: { x: 0, y: 0 },
   };
 
   const $ = (id) => document.getElementById(id);
 
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
   function showToast(msg, ms = 3400) {
     const el = $('toast');
+    if (!el) return;
     el.textContent = msg;
     el.hidden = false;
     clearTimeout(showToast._t);
@@ -97,27 +156,13 @@
     return data;
   }
 
-  // ── 3-Segment Theme Switcher (System / Light / Dark) ────────
-  function initTheme() {
-    let saved = localStorage.getItem(LS_THEME) || 'system';
-    if (saved !== 'light' && saved !== 'dark' && saved !== 'system') {
-      saved = 'system';
-    }
-    applyThemePref(saved);
-
-    document.querySelectorAll('[data-theme-opt]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        applyThemePref(btn.getAttribute('data-theme-opt') || 'system');
-      });
-    });
-
-    const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-    if (mq && typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', () => {
-        const curPref = localStorage.getItem(LS_THEME) || 'system';
-        if (curPref === 'system') applyThemePref('system');
-      });
-    }
+  // ── 3-Segment Sliding-Pill Theme Switcher ───────────────────
+  function moveThemePill() {
+    const activeBtn = document.querySelector('.theme-opt[aria-checked="true"]');
+    const pill = $('themePill');
+    if (!activeBtn || !pill) return;
+    pill.style.width = `${activeBtn.offsetWidth}px`;
+    pill.style.transform = `translateX(${activeBtn.offsetLeft - 3}px)`;
   }
 
   function applyThemePref(pref) {
@@ -125,11 +170,187 @@
     const resolved = pref === 'system' ? (sysDark ? 'dark' : 'light') : pref;
     document.documentElement.setAttribute('data-theme-pref', pref);
     document.documentElement.setAttribute('data-theme', resolved);
-    localStorage.setItem(LS_THEME, pref);
+    document.documentElement.style.colorScheme = resolved;
+    try { localStorage.setItem(LS_THEME, pref); } catch (_) {}
+
     document.querySelectorAll('[data-theme-opt]').forEach((btn) => {
       const active = btn.getAttribute('data-theme-opt') === pref;
       btn.setAttribute('aria-checked', String(active));
     });
+    moveThemePill();
+  }
+
+  function initTheme() {
+    let saved = 'system';
+    try { saved = localStorage.getItem(LS_THEME) || 'system'; } catch (_) {}
+    if (saved !== 'light' && saved !== 'dark' && saved !== 'system') {
+      saved = 'system';
+    }
+    applyThemePref(saved);
+
+    const opts = Array.from(document.querySelectorAll('[data-theme-opt]'));
+    opts.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        applyThemePref(btn.getAttribute('data-theme-opt') || 'system');
+      });
+      btn.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        const nextIdx = e.key === 'ArrowRight'
+          ? (idx + 1) % opts.length
+          : (idx - 1 + opts.length) % opts.length;
+        opts[nextIdx].focus();
+        applyThemePref(opts[nextIdx].getAttribute('data-theme-opt') || 'system');
+      });
+    });
+
+    const sw = $('themeSwitcher');
+    if (sw && typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => moveThemePill()).observe(sw);
+    }
+
+    const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    if (mq && typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', () => {
+        let curPref = 'system';
+        try { curPref = localStorage.getItem(LS_THEME) || 'system'; } catch (_) {}
+        if (curPref === 'system') applyThemePref('system');
+      });
+    }
+  }
+
+  // ── URL Query Parameter Hydration (from AI Demo Sandbox) ────
+  function hydrateOptionsFromURL() {
+    const qs = new URLSearchParams(window.location.search);
+    let applied = false;
+
+    const eng = qs.get('engine');
+    if (eng === 'tikzposter' || eng === 'beamerposter') {
+      state.options.engine = eng;
+      applied = true;
+    }
+    const size = qs.get('paperSize');
+    if (size === 'a0' || size === '36x48') {
+      state.options.paperSize = size;
+      applied = true;
+    }
+    const orient = qs.get('orientation');
+    if (orient === 'landscape' || orient === 'portrait') {
+      state.options.orientation = orient;
+      applied = true;
+    }
+    const cols = Number(qs.get('columns'));
+    if (cols === 2 || cols === 3 || cols === 4) {
+      state.options.columns = cols;
+      applied = true;
+    }
+    const pal = qs.get('palette');
+    if (pal && PALETTE_TOKENS[pal]) {
+      state.options.palette = pal;
+      applied = true;
+    }
+    const lang = qs.get('language');
+    if (lang === 'zh' || lang === 'en') {
+      state.options.language = lang;
+      applied = true;
+    }
+    const dens = qs.get('density');
+    if (dens === 'visual' || dens === 'balanced' || dens === 'detailed') {
+      state.options.density = dens;
+      applied = true;
+    }
+    const venue = qs.get('venue');
+    if (venue) {
+      $('inputVenue').value = venue.slice(0, 42);
+      applied = true;
+    }
+
+    if (applied) {
+      syncOptionCardsFromState();
+    }
+    return applied;
+  }
+
+  function syncOptionCardsFromState() {
+    const o = state.options;
+    document.querySelectorAll('[data-opt-group]').forEach((group) => {
+      const name = group.getAttribute('data-opt-group');
+      group.querySelectorAll('.opt-card').forEach((card) => {
+        let match = false;
+        if (name === 'sizeOrient') {
+          match = card.getAttribute('data-size') === o.paperSize &&
+                  card.getAttribute('data-orient') === o.orientation;
+        } else if (name === 'columns') {
+          match = Number(card.getAttribute('data-val')) === o.columns;
+        } else {
+          match = card.getAttribute('data-val') === String(o[name]);
+        }
+        card.classList.toggle('selected', match);
+      });
+    });
+  }
+
+  // ── Interactive Highlight A: Live Poster Blueprint Sandbox ──
+  function getCurrentPaperSpec() {
+    const key = `${state.options.paperSize}:${state.options.orientation}`;
+    return PAPER_SPECS[key] || PAPER_SPECS['a0:landscape'];
+  }
+
+  function renderBlueprint(pulse = false) {
+    const bp = $('blueprint');
+    if (!bp) return;
+    const o = state.options;
+    const pal = PALETTE_TOKENS[o.palette] || PALETTE_TOKENS['academic-blue'];
+    const spec = getCurrentPaperSpec();
+
+    bp.setAttribute('data-orient', o.orientation);
+    bp.setAttribute('data-engine', o.engine);
+    bp.setAttribute('data-density', o.density);
+    bp.style.setProperty('--bp-main', pal.main);
+    bp.style.setProperty('--bp-sub', pal.sub);
+    bp.style.setProperty('--bp-card', pal.card);
+
+    $('bpLangTag').textContent = o.language === 'en' ? 'EN' : 'ZH';
+    const customVenue = ($('inputVenue')?.value || '').trim();
+    $('bpBadge').textContent = customVenue || 'NeurIPS';
+
+    if (state.bpRenderedCols !== o.columns) {
+      state.bpRenderedCols = o.columns;
+      const colsHtml = [];
+      for (let i = 0; i < o.columns; i++) {
+        const figFirst = i % 2 === 1;
+        const b1 = figFirst
+          ? `<div class="bp-block is-fig"><span class="bp-block-bar"></span><div class="bp-block-fig"></div></div>`
+          : `<div class="bp-block is-txt"><span class="bp-block-bar"></span><div class="bp-block-lines"><i></i><i></i><i></i></div></div>`;
+        const b2 = figFirst
+          ? `<div class="bp-block is-txt"><span class="bp-block-bar"></span><div class="bp-block-lines"><i></i><i></i><i></i></div></div>`
+          : `<div class="bp-block is-fig"><span class="bp-block-bar"></span><div class="bp-block-fig"></div></div>`;
+        colsHtml.push(`<div class="bp-col">${b1}${b2}</div>`);
+      }
+      $('bpCols').innerHTML = colsHtml.join('');
+    }
+
+    $('bpDimChip').textContent = spec.dim;
+    const langName = o.language === 'en' ? 'English' : '中文';
+    $('bpMetaText').textContent = `${o.engine} · ${spec.label} · ${o.columns} 栏 · ${pal.label} · ${langName}`;
+
+    // Also update stage dimension chip if viewing a poster or previewing config
+    const stageChip = $('stageSizeChip');
+    if (stageChip && stageChip.textContent !== spec.dim) {
+      stageChip.textContent = spec.dim;
+      stageChip.classList.remove('chip-flip');
+      void stageChip.offsetWidth;
+      stageChip.classList.add('chip-flip');
+      syncStageRulers();
+    }
+
+    if (pulse) {
+      bp.classList.remove('bp-pulse');
+      void bp.offsetWidth;
+      bp.classList.add('bp-pulse');
+      clearTimeout(renderBlueprint._pt);
+      renderBlueprint._pt = setTimeout(() => bp.classList.remove('bp-pulse'), 220);
+    }
   }
 
   // ── Render Topbar, Credits & Worker Status ──────────────────
@@ -139,6 +360,14 @@
     const frozenSuffix = me.frozenCredits > 0 ? ` (冻结 ${me.frozenCredits})` : '';
     $('creditsCount').textContent = `${me.credits}${frozenSuffix}`;
     $('availHint').textContent = `可用 ${me.credits} 积分`;
+
+    if (state.lastCredits !== null && state.lastCredits !== me.credits) {
+      const pill = $('btnCredits');
+      pill.classList.remove('flash-bump');
+      void pill.offsetWidth;
+      pill.classList.add('flash-bump');
+    }
+    state.lastCredits = me.credits;
 
     if (me.loggedIn && me.user) {
       $('btnAuth').textContent = me.user.maskedEmail || me.user.email;
@@ -168,7 +397,7 @@
     if (w.online) {
       badge.classList.add('online');
       txt.textContent = w.runningSlots > 0
-        ? `算力节点在线 · 生成中 (${w.runningSlots}/${w.maxConcurrent || 3})`
+        ? `算力节点在线 · 编译中 (${w.runningSlots}/${w.maxConcurrent || 3})`
         : '算力节点在线 · 空闲就绪';
     } else {
       badge.classList.remove('online');
@@ -176,7 +405,383 @@
     }
   }
 
-  // ── Active Jobs & SSE Real-Time Progress ────────────────────
+  // ── Interactive Highlight B: Pan & Zoom Canvas Stage ────────
+  function getActiveRulerSpec() {
+    const sel = state.selectedItem;
+    if (sel?.type === 'project') {
+      const proj = state.projects.find((p) => p.id === sel.id);
+      const ver = proj?.versions?.find((v) => v.versionNum === sel.verNum);
+      if (ver?.options) {
+        const k = `${ver.options.paperSize || 'a0'}:${ver.options.orientation || 'landscape'}`;
+        if (PAPER_SPECS[k]) return PAPER_SPECS[k];
+      }
+    }
+    return getCurrentPaperSpec();
+  }
+
+  function measurePosterSheet() {
+    const sheet = document.querySelector('.poster-sheet');
+    if (!sheet) return;
+    const w = sheet.offsetWidth;
+    const h = sheet.offsetHeight;
+    if (w > 40 && h > 40) {
+      stage.sheetW = w;
+      stage.sheetH = h;
+    }
+  }
+
+  function computeFitTransform() {
+    const vp = $('stageViewport');
+    if (!vp) return { x: 0, y: 0, k: 1 };
+    measurePosterSheet();
+    const rulerOff = stage.showRuler ? 22 : 0;
+    const pad = 28;
+    const availW = Math.max(120, vp.clientWidth - rulerOff - pad * 2);
+    const availH = Math.max(120, vp.clientHeight - rulerOff - pad * 2);
+    const k = Math.min(availW / stage.sheetW, availH / stage.sheetH);
+    const x = rulerOff + (vp.clientWidth - rulerOff - stage.sheetW * k) / 2;
+    const y = rulerOff + (vp.clientHeight - rulerOff - stage.sheetH * k) / 2;
+    return { x, y, k };
+  }
+
+  function applyStageTransform() {
+    const canvas = $('stageCanvas');
+    if (!canvas) return;
+    canvas.style.transform = `translate3d(${stage.x.toFixed(2)}px, ${stage.y.toFixed(2)}px, 0) scale(${stage.k.toFixed(4)})`;
+
+    const relPct = Math.round((stage.k / (stage.fitK || 1)) * 100);
+    const slider = $('zoomSlider');
+    const readout = $('zoomReadout');
+    if (slider) slider.value = String(clamp(relPct, 40, 280));
+    if (readout) readout.textContent = `${relPct}%`;
+
+    document.querySelectorAll('[data-zoom-preset]').forEach((btn) => {
+      const p = btn.getAttribute('data-zoom-preset');
+      let on = false;
+      if (p === 'fit') on = stage.preset === 'fit' && Math.abs(relPct - 100) <= 3;
+      else on = stage.preset !== 'fit' && Math.abs(relPct - Math.round(Number(p) * 100)) <= 4;
+      btn.classList.toggle('active', on);
+    });
+
+    if (stage.showGrid) {
+      const grid = $('stageGrid');
+      if (grid) {
+        const step = clamp(28 * (stage.k / (stage.fitK || 1)), 14, 72);
+        grid.style.backgroundSize = `${step.toFixed(1)}px ${step.toFixed(1)}px`;
+        grid.style.backgroundPosition = `${stage.x.toFixed(1)}px ${stage.y.toFixed(1)}px`;
+      }
+    }
+    syncStageRulers();
+  }
+
+  function syncStageRulers() {
+    if (!stage.showRuler) return;
+    const rx = $('rulerX');
+    const ry = $('rulerY');
+    if (!rx || !ry) return;
+
+    const spec = getActiveRulerSpec();
+    const pxPerMmX = (stage.sheetW * stage.k) / spec.wMm;
+    const pxPerMmY = (stage.sheetH * stage.k) / spec.hMm;
+    const stepMm = pxPerMmX * 100 < 36 ? 250 : 200;
+
+    const xLabels = [];
+    for (let mm = 0; mm <= spec.wMm; mm += stepMm) {
+      const leftPx = (stage.x - 22) + mm * pxPerMmX;
+      if (leftPx >= -24 && leftPx <= rx.clientWidth + 24) {
+        xLabels.push(`<span class="ruler-tick-label" style="left:${leftPx.toFixed(1)}px">${mm}</span>`);
+      }
+    }
+    rx.innerHTML = xLabels.join('');
+
+    const yLabels = [];
+    for (let mm = 0; mm <= spec.hMm; mm += stepMm) {
+      const topPx = (stage.y - 22) + mm * pxPerMmY;
+      if (topPx >= -24 && topPx <= ry.clientHeight + 24) {
+        yLabels.push(`<span class="ruler-tick-label" style="top:${topPx.toFixed(1)}px">${mm}</span>`);
+      }
+    }
+    ry.innerHTML = yLabels.join('');
+  }
+
+  function animateStageTo(target, dur = 240) {
+    cancelAnimationFrame(stage.animId);
+    const from = { x: stage.x, y: stage.y, k: stage.k };
+    const t0 = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - t0) / dur);
+      const e = 1 - Math.pow(1 - p, 3);
+      stage.x = from.x + (target.x - from.x) * e;
+      stage.y = from.y + (target.y - from.y) * e;
+      stage.k = from.k + (target.k - from.k) * e;
+      applyStageTransform();
+      if (p < 1) stage.animId = requestAnimationFrame(tick);
+    };
+    stage.animId = requestAnimationFrame(tick);
+  }
+
+  function fitPosterToViewport(animate = false) {
+    const fit = computeFitTransform();
+    stage.fitK = fit.k;
+    stage.preset = 'fit';
+    if (animate) {
+      animateStageTo(fit, 240);
+    } else {
+      stage.x = fit.x;
+      stage.y = fit.y;
+      stage.k = fit.k;
+      applyStageTransform();
+    }
+  }
+
+  function zoomAroundPoint(targetK, anchorX, anchorY, animate = false) {
+    const minK = stage.fitK * 0.4;
+    const maxK = stage.fitK * 2.85;
+    const k2 = clamp(targetK, minK, maxK);
+    const x2 = anchorX - (anchorX - stage.x) * (k2 / stage.k);
+    const y2 = anchorY - (anchorY - stage.y) * (k2 / stage.k);
+    stage.preset = 'manual';
+    if (animate) {
+      animateStageTo({ x: x2, y: y2, k: k2 }, 220);
+    } else {
+      stage.x = x2;
+      stage.y = y2;
+      stage.k = k2;
+      applyStageTransform();
+    }
+  }
+
+  function initStageInteractions() {
+    const vp = $('stageViewport');
+    const img = $('viewerImg');
+    if (!vp || !img) return;
+
+    img.addEventListener('load', () => {
+      fitPosterToViewport(false);
+    });
+    if (img.complete) {
+      setTimeout(() => fitPosterToViewport(false), 30);
+    }
+
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => {
+        if (stage.preset === 'fit') fitPosterToViewport(false);
+        else syncStageRulers();
+      }).observe(vp);
+    }
+
+    // Wheel Zoom anchored at pointer
+    vp.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      cancelAnimationFrame(stage.animId);
+      const rect = vp.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const factor = Math.pow(1.12, -e.deltaY / 90);
+      zoomAroundPoint(stage.k * factor, px, py, false);
+    }, { passive: false });
+
+    // Double-click Fit <-> 165%
+    vp.addEventListener('dblclick', (e) => {
+      const rect = vp.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const rel = stage.k / (stage.fitK || 1);
+      if (rel > 1.12) {
+        fitPosterToViewport(true);
+      } else {
+        zoomAroundPoint(stage.fitK * 1.65, px, py, true);
+      }
+    });
+
+    // Pointer Drag-to-Pan with Momentum
+    vp.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      cancelAnimationFrame(stage.animId);
+      stage.dragging = true;
+      stage.lastPt = { x: e.clientX, y: e.clientY };
+      stage.vel = { x: 0, y: 0 };
+      vp.classList.add('is-dragging');
+      try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    vp.addEventListener('pointermove', (e) => {
+      if (!stage.dragging) return;
+      const dx = e.clientX - stage.lastPt.x;
+      const dy = e.clientY - stage.lastPt.y;
+      stage.lastPt = { x: e.clientX, y: e.clientY };
+      stage.vel = { x: dx, y: dy };
+      stage.x += dx;
+      stage.y += dy;
+      stage.preset = 'manual';
+      applyStageTransform();
+    });
+
+    const endDrag = (e) => {
+      if (!stage.dragging) return;
+      stage.dragging = false;
+      vp.classList.remove('is-dragging');
+      try { vp.releasePointerCapture(e.pointerId); } catch (_) {}
+
+      // Gentle inertia decay
+      let vx = stage.vel.x;
+      let vy = stage.vel.y;
+      if (Math.hypot(vx, vy) > 2.2) {
+        const glide = () => {
+          vx *= 0.84;
+          vy *= 0.84;
+          stage.x += vx;
+          stage.y += vy;
+          applyStageTransform();
+          if (Math.hypot(vx, vy) > 0.6) {
+            stage.animId = requestAnimationFrame(glide);
+          }
+        };
+        stage.animId = requestAnimationFrame(glide);
+      }
+    };
+    vp.addEventListener('pointerup', endDrag);
+    vp.addEventListener('pointercancel', endDrag);
+
+    // Keyboard Pan & Zoom when viewport focused
+    vp.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 90 : 36;
+      const cx = vp.clientWidth / 2;
+      const cy = vp.clientHeight / 2;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stage.x += step; stage.preset = 'manual'; applyStageTransform(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); stage.x -= step; stage.preset = 'manual'; applyStageTransform(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); stage.y += step; stage.preset = 'manual'; applyStageTransform(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); stage.y -= step; stage.preset = 'manual'; applyStageTransform(); }
+      else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomAroundPoint(stage.k * 1.18, cx, cy, true); }
+      else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomAroundPoint(stage.k / 1.18, cx, cy, true); }
+      else if (e.key === '0') { e.preventDefault(); fitPosterToViewport(true); }
+    });
+
+    // Preset Zoom Buttons & Slider
+    document.querySelectorAll('[data-zoom-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-zoom-preset');
+        if (val === 'fit') {
+          fitPosterToViewport(true);
+        } else {
+          const mult = Number(val) || 1;
+          zoomAroundPoint(stage.fitK * mult, vp.clientWidth / 2, vp.clientHeight / 2, true);
+        }
+      });
+    });
+
+    $('zoomSlider').addEventListener('input', (e) => {
+      const pct = Number(e.target.value) || 100;
+      zoomAroundPoint(stage.fitK * (pct / 100), vp.clientWidth / 2, vp.clientHeight / 2, false);
+    });
+
+    $('btnToggleGrid').addEventListener('click', () => {
+      stage.showGrid = !stage.showGrid;
+      $('stageGrid').hidden = !stage.showGrid;
+      $('btnToggleGrid').classList.toggle('active', stage.showGrid);
+      $('btnToggleGrid').setAttribute('aria-pressed', String(stage.showGrid));
+      applyStageTransform();
+    });
+
+    $('btnToggleRuler').addEventListener('click', () => {
+      stage.showRuler = !stage.showRuler;
+      vp.classList.toggle('has-rulers', stage.showRuler);
+      $('btnToggleRuler').classList.toggle('active', stage.showRuler);
+      $('btnToggleRuler').setAttribute('aria-pressed', String(stage.showRuler));
+      if (stage.preset === 'fit') fitPosterToViewport(true);
+      else syncStageRulers();
+    });
+
+    $('btnDemoPipeline').addEventListener('click', startDemoPipeline);
+  }
+
+  // ── Interactive Highlight C: 5-Stage Live Pipeline & Demo ───
+  function inferStageIndex(job) {
+    const s = String(job.stage || '');
+    if (s.includes('5/5') || s.includes('校对') || s.includes('预览') || (job.pct || 0) >= 86) return 4;
+    if (s.includes('4/5') || s.includes('Tectonic') || s.includes('编译') || (job.pct || 0) >= 68) return 3;
+    if (s.includes('3/5') || s.includes('LaTeX') || s.includes('编排') || s.includes('编写') || (job.pct || 0) >= 44) return 2;
+    if (s.includes('2/5') || s.includes('提取') || s.includes('解析') || (job.pct || 0) >= 24) return 1;
+    return 0;
+  }
+
+  function clearDemoTimers() {
+    state.demoTimers.forEach((t) => clearTimeout(t));
+    state.demoTimers = [];
+  }
+
+  function startDemoPipeline() {
+    clearDemoTimers();
+    const spec = getCurrentPaperSpec();
+    state.demoJob = {
+      jobId: 'demo_preview',
+      isDemo: true,
+      projectTitle: 'Attention Is All You Need（流水线动效预览）',
+      versionNum: 1,
+      pct: 12,
+      stage: '1/5 拉取 arXiv TeX 源码包与矢量原图...',
+      logs: [
+        '[fetch] GET https://arxiv.org/e-print/1706.03762 -> 200 OK (source tar.gz)',
+        '[fetch] 解压发现 ModalNet-21.png, ModalNet-19.png, ms.tex',
+      ],
+    };
+    state.logOpenMap.demo_preview = true;
+    renderActiveJobs();
+
+    // Switch mobile view to stage if on mobile
+    if (window.innerWidth <= 900) {
+      setMobilePane('stage');
+    }
+
+    const steps = [
+      {
+        at: 1350,
+        pct: 32,
+        stage: '2/5 解析核心 Scaled Dot-Product 公式与 BLEU 实验表...',
+        log: '[extract] 提取核心注意力公式 Eq.(1) 与 WMT14 EN-DE 对比表 (28.4 BLEU)',
+      },
+      {
+        at: 2800,
+        pct: 56,
+        stage: `3/5 生成 ${state.options.engine} (${spec.label} · ${state.options.columns}栏) LaTeX 源码...`,
+        log: `[compose] 写入 poster.tex · 主题色=${state.options.palette} · 栏数=${state.options.columns}`,
+      },
+      {
+        at: 4300,
+        pct: 78,
+        stage: '4/5 本机 Tectonic (XeTeX) 引擎编译单页矢量 PDF...',
+        log: '[tectonic] Running XeTeX -> poster.pdf (1 page, 0 overfull vbox)',
+      },
+      {
+        at: 5750,
+        pct: 95,
+        stage: '5/5 渲染 300DPI PNG 视觉自检各栏底部齐平...',
+        log: '[review] 视觉版面自检通过：三栏齐平无截断，导出 source.zip 完成！',
+      },
+      {
+        at: 7100,
+        done: true,
+      },
+    ];
+
+    steps.forEach((st) => {
+      const tid = setTimeout(() => {
+        if (!state.demoJob) return;
+        if (st.done) {
+          state.demoJob = null;
+          renderActiveJobs();
+          showToast('5 阶段编译流水线动效演示完成（未消耗积分）');
+          return;
+        }
+        state.demoJob.pct = st.pct;
+        state.demoJob.stage = st.stage;
+        state.demoJob.logs.push(st.log);
+        renderActiveJobs();
+      }, st.at);
+      state.demoTimers.push(tid);
+    });
+  }
+
   function connectSSE() {
     if (state.sse) {
       try { state.sse.close(); } catch (_) {}
@@ -216,10 +821,10 @@
       if (!d.jobId || !d.line) return;
       const arr = state.jobLogs[d.jobId] || (state.jobLogs[d.jobId] = []);
       arr.push(d.line);
-      if (arr.length > 80) arr.shift();
+      if (arr.length > 90) arr.shift();
       const box = document.querySelector(`[data-log-box="${d.jobId}"]`);
       if (box) {
-        box.textContent = arr.slice(-8).join('\n');
+        box.textContent = arr.slice(-14).join('\n');
         box.scrollTop = box.scrollHeight;
       }
     });
@@ -233,7 +838,7 @@
       if (d.status === 'succeeded' && d.projectId) {
         const verNum = d.version?.versionNum || 1;
         selectItem({ type: 'project', id: d.projectId, verNum });
-        showToast(`海报 v${verNum} 生成完成！`);
+        showToast(`海报 v${verNum} 编译完成，已载入高清审阅台！`);
       } else if (d.status === 'failed') {
         showToast(`生成失败（10 积分已自动退回）：${d.errorMsg || ''}`, 5000);
       } else if (d.status === 'canceled') {
@@ -244,29 +849,85 @@
 
   function renderActiveJobs() {
     const wrap = $('activeJobsWrap');
-    if (!state.activeJobs.length) {
+    const jobs = [...state.activeJobs];
+    if (state.demoJob) jobs.unshift(state.demoJob);
+
+    if (!jobs.length) {
       wrap.hidden = true;
       wrap.innerHTML = '';
       return;
     }
     wrap.hidden = false;
-    wrap.innerHTML = state.activeJobs.map((j) => {
-      const logs = (state.jobLogs[j.jobId] || []).slice(-8).join('\n');
-      const pct = Math.max(5, Math.min(99, j.pct || 8));
+
+    wrap.innerHTML = jobs.map((j) => {
+      const activeIdx = inferStageIndex(j);
+      const pct = clamp(j.pct || 10, 6, 99);
+      const logsArr = j.isDemo ? (j.logs || []) : (state.jobLogs[j.jobId] || []);
+      const logsText = logsArr.slice(-14).join('\n') || '等待本机渲染节点响应...';
+      const isOpen = state.logOpenMap[j.jobId] !== false;
+
+      const nodesHtml = PIPELINE_STAGES.map((label, idx) => {
+        const cls = idx < activeIdx ? 'done' : (idx === activeIdx ? 'active' : '');
+        const mark = idx < activeIdx ? '✓' : String(idx + 1);
+        return `
+          <li class="pipe-node ${cls}" ${idx === activeIdx ? 'aria-current="step"' : ''}>
+            <span class="pipe-dot">${mark}</span>
+            <span class="pipe-label">${esc(label)}</span>
+          </li>
+        `;
+      }).join('');
+
+      const actionBtn = j.isDemo
+        ? `<button type="button" class="ghost-btn" data-close-demo="1">关闭演示</button>`
+        : `<button type="button" class="ghost-btn" data-cancel-job="${esc(j.jobId)}">取消并退分</button>`;
+
+      const badgeHtml = j.isDemo
+        ? `<span class="pipe-badge demo-badge">动效预览 · 不扣积分</span>`
+        : `<span class="pipe-badge">实时编译 · ${pct}%</span>`;
+
       return `
-        <div class="job-card">
-          <div class="job-top">
+        <div class="pipeline-card ${j.isDemo ? 'is-demo' : ''}">
+          <div class="pipe-head">
             <div>
-              <div class="job-title">${esc(j.projectTitle)} · v${j.versionNum}</div>
-              <div class="job-stage">${esc(j.stage || '正在排队...')} (${pct}%)</div>
+              <div class="pipe-title-wrap">
+                <span class="pipe-title">${esc(j.projectTitle)} · v${j.versionNum}</span>
+                ${badgeHtml}
+              </div>
+              <div class="pipe-sub">${esc(j.stage || '正在排队调度本机算力节点...')}</div>
             </div>
-            <button type="button" class="ghost-btn" data-cancel-job="${esc(j.jobId)}">取消并退分</button>
+            ${actionBtn}
           </div>
-          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-          <pre class="job-logs" data-log-box="${esc(j.jobId)}">${esc(logs || '等待本机渲染节点响应...')}</pre>
+
+          <ol class="pipe-track">${nodesHtml}</ol>
+          <div class="pipe-rail"><div class="pipe-fill" style="width:${pct}%"></div></div>
+
+          <div class="pipe-foot">
+            <button type="button" class="pipe-log-toggle" data-toggle-log="${esc(j.jobId)}" aria-expanded="${isOpen}">
+              <span>终端编译日志</span>
+              <span>${isOpen ? '▴' : '▾'}</span>
+            </button>
+            <span style="font-size:11.5px;color:var(--ink-3);font-family:var(--font-mono)">${pct}%</span>
+          </div>
+          <pre class="job-logs" data-log-box="${esc(j.jobId)}" ${isOpen ? '' : 'hidden'}>${esc(logsText)}</pre>
         </div>
       `;
     }).join('');
+
+    wrap.querySelectorAll('[data-close-demo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        clearDemoTimers();
+        state.demoJob = null;
+        renderActiveJobs();
+      });
+    });
+
+    wrap.querySelectorAll('[data-toggle-log]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const jid = btn.getAttribute('data-toggle-log');
+        state.logOpenMap[jid] = state.logOpenMap[jid] === false;
+        renderActiveJobs();
+      });
+    });
 
     wrap.querySelectorAll('[data-cancel-job]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -283,7 +944,7 @@
     });
   }
 
-  // ── Viewer & Gallery ────────────────────────────────────────
+  // ── Viewer, Revision Base Card & Gallery ────────────────────
   function withAuthQuery(url) {
     if (!url || !url.startsWith('./media/output/')) return url;
     const sep = url.includes('?') ? '&' : '?';
@@ -294,6 +955,10 @@
     state.selectedItem = sel;
     renderViewer();
     renderGallery();
+    if (state.mode === 'revision') {
+      const targetId = sel.type === 'showcase' ? `showcase:${sel.id}` : sel.id;
+      populateRevisionSelects(targetId, sel.verNum || 1);
+    }
   }
 
   function renderViewer() {
@@ -305,13 +970,17 @@
       if (!item) return;
       $('viewerTitle').textContent = `${item.title}（内置示范样片）`;
       $('viewerSub').textContent = `${item.venue} · ${item.specLabel}`;
-      $('viewerImg').src = item.previewUrl;
+      if ($('viewerImg').getAttribute('src') !== item.previewUrl) {
+        $('viewerImg').src = item.previewUrl;
+      }
       $('linkDownloadPdf').href = item.pdfUrl;
       $('linkDownloadZip').href = item.sourceZipUrl;
       $('linkDownloadZip').hidden = !item.sourceZipUrl;
       $('viewerVerPills').hidden = true;
       $('btnReviseThis').hidden = false;
       $('btnReviseThis').onclick = () => switchToRevise(`showcase:${item.id}`, 1);
+      $('stageSizeChip').textContent = 'A0 · 1189 × 841 mm';
+      syncStageRulers();
       return;
     }
 
@@ -326,9 +995,16 @@
     const o = ver.options || {};
     const orientTxt = o.orientation === 'portrait' ? '竖版' : '横版';
     const langTxt = o.language === 'en' ? 'English' : '中文';
+    const palTxt = PALETTE_TOKENS[o.palette]?.label || o.palette || '学术深蓝';
+    const specKey = `${o.paperSize || 'a0'}:${o.orientation || 'landscape'}`;
+    const spec = PAPER_SPECS[specKey] || PAPER_SPECS['a0:landscape'];
+
     $('viewerTitle').textContent = `${proj.title} · v${ver.versionNum}`;
-    $('viewerSub').textContent = `${o.engine || 'tikzposter'} · ${(o.paperSize || 'a0').toUpperCase()} ${orientTxt} · ${o.columns || 3} 栏 · ${langTxt}`;
-    $('viewerImg').src = withAuthQuery(ver.previewUrl);
+    $('viewerSub').textContent = `${o.engine || 'tikzposter'} · ${(o.paperSize || 'a0').toUpperCase()} ${orientTxt} · ${o.columns || 3} 栏 · ${palTxt} · ${langTxt}`;
+    const nextSrc = withAuthQuery(ver.previewUrl);
+    if ($('viewerImg').getAttribute('src') !== nextSrc) {
+      $('viewerImg').src = nextSrc;
+    }
     $('linkDownloadPdf').href = withAuthQuery(ver.pdfUrl) + (ver.pdfUrl.includes('?') ? '&dl=1' : '?dl=1');
     if (ver.sourceZipUrl) {
       $('linkDownloadZip').href = withAuthQuery(ver.sourceZipUrl) + '&dl=1';
@@ -336,6 +1012,9 @@
     } else {
       $('linkDownloadZip').hidden = true;
     }
+
+    $('stageSizeChip').textContent = spec.dim;
+    syncStageRulers();
 
     const pills = $('viewerVerPills');
     if (succeededVers.length > 1) {
@@ -358,74 +1037,154 @@
 
   function renderGallery() {
     const cards = [];
-    for (const p of state.projects) {
-      const okVers = (p.versions || []).filter((v) => v.status === 'succeeded');
-      if (!okVers.length) continue;
-      const latest = okVers[okVers.length - 1];
-      const isAct = state.selectedItem?.type === 'project' && state.selectedItem?.id === p.id;
-      cards.push(`
-        <div class="poster-thumb ${isAct ? 'active' : ''}" data-kind="project" data-id="${esc(p.id)}" data-ver="${latest.versionNum}">
-          <div class="thumb-img-box">
-            <img src="${esc(withAuthQuery(latest.previewUrl))}" alt="${esc(p.title)}" loading="lazy">
-            <span class="thumb-badge">我的海报 · v${latest.versionNum}</span>
+    const filter = state.galleryFilter;
+
+    if (filter === 'all' || filter === 'project') {
+      for (const p of state.projects) {
+        const okVers = (p.versions || []).filter((v) => v.status === 'succeeded');
+        if (!okVers.length) continue;
+        const latest = okVers[okVers.length - 1];
+        const isAct = state.selectedItem?.type === 'project' && state.selectedItem?.id === p.id;
+        const o = latest.options || {};
+        const orientTxt = o.orientation === 'portrait' ? '竖版' : '横版';
+        cards.push(`
+          <div class="poster-thumb ${isAct ? 'active' : ''}" data-kind="project" data-id="${esc(p.id)}" data-ver="${latest.versionNum}">
+            <div class="thumb-img-box">
+              <img src="${esc(withAuthQuery(latest.previewUrl))}" alt="${esc(p.title)}" loading="lazy">
+              <span class="thumb-badge mine">我的海报 · v${latest.versionNum}</span>
+            </div>
+            <div class="thumb-info">
+              <h4>${esc(p.title)}</h4>
+              <p>${esc(`${o.engine || 'tikzposter'} · ${(o.paperSize || 'A0').toUpperCase()} ${orientTxt} · ${o.columns || 3}栏`)}</p>
+              <div class="thumb-foot">
+                <span style="font-size:11px;color:var(--ink-3)">共 ${okVers.length} 个版本</span>
+                <button type="button" class="thumb-mini-btn edit-mini" data-quick-revise="${esc(p.id)}" data-ver="${latest.versionNum}">✎ 微调</button>
+              </div>
+            </div>
           </div>
-          <div class="thumb-info">
-            <h4>${esc(p.title)}</h4>
-            <p>${esc((latest.options?.engine || 'tikzposter') + ' · ' + (latest.options?.paperSize || 'A0').toUpperCase())}</p>
-          </div>
-        </div>
-      `);
+        `);
+      }
     }
 
-    for (const s of state.showcase) {
-      const isAct = state.selectedItem?.type === 'showcase' && state.selectedItem?.id === s.id;
-      cards.push(`
-        <div class="poster-thumb ${isAct ? 'active' : ''}" data-kind="showcase" data-id="${esc(s.id)}">
-          <div class="thumb-img-box">
-            <img src="${esc(s.previewUrl)}" alt="${esc(s.title)}" loading="lazy">
-            <span class="thumb-badge">内置示范样片</span>
+    if (filter === 'all' || filter === 'showcase') {
+      for (const s of state.showcase) {
+        const isAct = state.selectedItem?.type === 'showcase' && state.selectedItem?.id === s.id;
+        cards.push(`
+          <div class="poster-thumb ${isAct ? 'active' : ''}" data-kind="showcase" data-id="${esc(s.id)}">
+            <div class="thumb-img-box">
+              <img src="${esc(s.previewUrl)}" alt="${esc(s.title)}" loading="lazy">
+              <span class="thumb-badge">内置示范样片</span>
+            </div>
+            <div class="thumb-info">
+              <h4>${esc(s.title)}</h4>
+              <p>${esc(s.specLabel)}</p>
+              <div class="thumb-foot">
+                <span style="font-size:11px;color:var(--ink-3)">${esc(s.venue)}</span>
+                <button type="button" class="thumb-mini-btn edit-mini" data-quick-revise="showcase:${esc(s.id)}" data-ver="1">✎ 基于样片微调</button>
+              </div>
+            </div>
           </div>
-          <div class="thumb-info">
-            <h4>${esc(s.title)}</h4>
-            <p>${esc(s.specLabel)}</p>
-          </div>
-        </div>
-      `);
+        `);
+      }
     }
 
     const grid = $('posterGrid');
-    grid.innerHTML = cards.join('');
+    grid.innerHTML = cards.length
+      ? cards.join('')
+      : `<div class="notice-box info" style="grid-column:1/-1;margin:0">当前筛选下暂无海报作品，可在左侧工作台提交生成。</div>`;
+
     grid.querySelectorAll('.poster-thumb').forEach((el) => {
-      el.addEventListener('click', () => {
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-quick-revise]')) return;
         const kind = el.getAttribute('data-kind');
         const id = el.getAttribute('data-id');
         const ver = Number(el.getAttribute('data-ver') || 1);
         selectItem({ type: kind, id, verNum: ver });
+        if (window.innerWidth <= 900) setMobilePane('stage');
+      });
+    });
+
+    grid.querySelectorAll('[data-quick-revise]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const targetId = btn.getAttribute('data-quick-revise');
+        const ver = Number(btn.getAttribute('data-ver') || 1);
+        if (targetId.startsWith('showcase:')) {
+          selectItem({ type: 'showcase', id: targetId.slice('showcase:'.length) });
+        } else {
+          selectItem({ type: 'project', id: targetId, verNum: ver });
+        }
+        switchToRevise(targetId, ver);
       });
     });
   }
 
-  function populateRevisionSelects(targetProjId, targetVerNum) {
-    const okProjects = state.projects.filter((p) => (p.versions || []).some((v) => v.status === 'succeeded'));
+  // ── Interactive Highlight D: Create vs Revision Mode ────────
+  function getAllRevisionTargets() {
+    const okProjects = state.projects
+      .filter((p) => (p.versions || []).some((v) => v.status === 'succeeded'))
+      .map((p) => {
+        const okVers = p.versions.filter((v) => v.status === 'succeeded');
+        return {
+          id: p.id,
+          title: p.title,
+          isShowcase: false,
+          versions: okVers,
+        };
+      });
+
     const showcaseItems = (state.showcase || []).map((s) => ({
       id: `showcase:${s.id}`,
+      rawId: s.id,
       title: `[内置样片] ${s.title}`,
+      displayTitle: s.title,
+      specLabel: s.specLabel,
+      previewUrl: s.previewUrl,
       isShowcase: true,
       versions: [{ versionNum: 1, status: 'succeeded' }],
     }));
-    const allTargets = [...okProjects, ...showcaseItems];
 
+    return [...okProjects, ...showcaseItems];
+  }
+
+  function updateBaseCardDisplay(target, verNum) {
+    if (!target) return;
+    if (target.isShowcase) {
+      $('baseThumb').src = target.previewUrl;
+      $('baseVerBadge').textContent = '样片 v1';
+      $('baseTitle').textContent = target.displayTitle;
+      $('baseMeta').textContent = target.specLabel || 'tikzposter · A0 横版 · 3 栏';
+      $('revSubmitLabel').textContent = '✎ 基于样片微调生成新海报';
+      return;
+    }
+
+    const ver = target.versions.find((v) => v.versionNum === verNum) || target.versions[target.versions.length - 1];
+    const nextVerNum = (target.versions[target.versions.length - 1]?.versionNum || 1) + 1;
+    const o = ver?.options || {};
+    $('baseThumb').src = withAuthQuery(ver?.previewUrl || '');
+    $('baseVerBadge').textContent = `v${ver?.versionNum || 1}`;
+    $('baseTitle').textContent = target.title;
+    $('baseMeta').textContent = `${o.engine || 'tikzposter'} · ${(o.paperSize || 'A0').toUpperCase()} · ${o.columns || 3} 栏`;
+    $('revSubmitLabel').textContent = `✎ 提交校订并编译 v${nextVerNum}`;
+  }
+
+  function populateRevisionSelects(targetProjId, targetVerNum) {
+    const allTargets = getAllRevisionTargets();
     const emptyHint = $('reviseEmptyHint');
     const ctrls = $('reviseControls');
+    const baseCard = $('baseCard');
     const btn = $('btnSubmitRevise');
+
     if (!allTargets.length) {
       emptyHint.hidden = false;
       ctrls.hidden = true;
+      baseCard.hidden = true;
       btn.disabled = true;
       return;
     }
     emptyHint.hidden = true;
     ctrls.hidden = false;
+    baseCard.hidden = false;
     btn.disabled = false;
 
     const pSel = $('selectRevProject');
@@ -436,44 +1195,101 @@
 
     const updateVers = (preferVer) => {
       const p = allTargets.find((x) => x.id === pSel.value) || allTargets[0];
-      const okVers = (p.versions || []).filter((v) => v.status === 'succeeded');
       const vSel = $('selectRevBaseVer');
-      vSel.innerHTML = okVers.map((v) =>
-        `<option value="${v.versionNum}">${p.isShowcase ? '内置样片基准版 (v1)' : `版本 v${v.versionNum}`}</option>`
+      vSel.innerHTML = p.versions.map((v) =>
+        `<option value="${v.versionNum}">${p.isShowcase ? '内置样片基准 (v1)' : `版本 v${v.versionNum}`}</option>`
       ).join('');
-      if (preferVer && okVers.some((v) => v.versionNum === preferVer)) {
+      if (preferVer && p.versions.some((v) => v.versionNum === preferVer)) {
         vSel.value = String(preferVer);
-      } else if (okVers.length) {
-        vSel.value = String(okVers[okVers.length - 1].versionNum);
+      } else if (p.versions.length) {
+        vSel.value = String(p.versions[p.versions.length - 1].versionNum);
+      }
+      updateBaseCardDisplay(p, Number(vSel.value || 1));
+    };
+
+    pSel.onchange = () => {
+      updateVers();
+      const chosen = allTargets.find((x) => x.id === pSel.value);
+      if (chosen) {
+        if (chosen.isShowcase) selectItem({ type: 'showcase', id: chosen.rawId });
+        else selectItem({ type: 'project', id: chosen.id, verNum: Number($('selectRevBaseVer').value || 1) });
       }
     };
-    pSel.onchange = () => updateVers();
+    $('selectRevBaseVer').onchange = () => {
+      const p = allTargets.find((x) => x.id === pSel.value) || allTargets[0];
+      const vn = Number($('selectRevBaseVer').value || 1);
+      updateBaseCardDisplay(p, vn);
+      if (!p.isShowcase) selectItem({ type: 'project', id: p.id, verNum: vn });
+    };
+
     updateVers(targetVerNum);
   }
 
+  function setMode(mode) {
+    state.mode = mode;
+    const panel = $('configPanel');
+    const isRev = mode === 'revision';
+    panel.setAttribute('data-mode', mode);
+
+    $('tabModeCreate').classList.toggle('active', !isRev);
+    $('tabModeCreate').setAttribute('aria-selected', String(!isRev));
+    $('tabModeRevise').classList.toggle('active', isRev);
+    $('tabModeRevise').setAttribute('aria-selected', String(isRev));
+
+    $('createForm').hidden = isRev;
+    $('reviseForm').hidden = !isRev;
+
+    $('bpModeTag').textContent = isRev ? '校订微调' : '新建模式';
+    $('viewerRevStamp').hidden = !isRev;
+    $('viewerCard').classList.toggle('is-revising', isRev);
+  }
+
   function switchToRevise(projId, verNum) {
-    $('tabModeCreate').classList.remove('active');
-    $('tabModeRevise').classList.add('active');
-    $('createForm').hidden = true;
-    $('reviseForm').hidden = false;
+    setMode('revision');
     populateRevisionSelects(projId, verNum);
+    if (window.innerWidth <= 900) {
+      setMobilePane('config');
+    }
     const input = $('inputRevPrompt');
     input.scrollIntoView({ behavior: 'smooth', block: 'center' });
     input.focus();
     input.classList.remove('flash-focus');
     void input.offsetWidth;
     input.classList.add('flash-focus');
-    showToast('已切换至微调模式，请在左侧输入修改意见后提交');
+    showToast('已切换至校订微调模式，输入修改意见即可直接编译新版本');
+  }
+
+  function setMobilePane(pane) {
+    $('workbench').setAttribute('data-mob-active', pane);
+    document.querySelectorAll('.mob-tab').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-mob-pane') === pane);
+    });
+    if (pane === 'stage') {
+      setTimeout(() => fitPosterToViewport(false), 40);
+    }
   }
 
   // ── Forms & Option Interactions ─────────────────────────────
   function bindOptionControls() {
-    $('tabModeCreate').addEventListener('click', () => {
-      $('tabModeCreate').classList.add('active');
-      $('tabModeRevise').classList.remove('active');
-      $('createForm').hidden = false;
-      $('reviseForm').hidden = true;
+    // Mobile tabs
+    document.querySelectorAll('.mob-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setMobilePane(btn.getAttribute('data-mob-pane') || 'config');
+      });
     });
+
+    // Gallery filter tabs
+    document.querySelectorAll('[data-gal-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.galleryFilter = btn.getAttribute('data-gal-filter') || 'all';
+        document.querySelectorAll('[data-gal-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderGallery();
+      });
+    });
+
+    // Create vs Revision mode
+    $('tabModeCreate').addEventListener('click', () => setMode('create'));
+    $('btnExitRevise').addEventListener('click', () => setMode('create'));
     $('tabModeRevise').addEventListener('click', () => {
       const targetId = state.selectedItem?.type === 'project'
         ? state.selectedItem.id
@@ -481,17 +1297,22 @@
       switchToRevise(targetId, state.selectedItem?.verNum || 1);
     });
 
+    // Source tabs
     $('srcTabLink').addEventListener('click', () => {
       state.sourceMode = 'link';
       $('srcTabLink').classList.add('active');
+      $('srcTabLink').setAttribute('aria-selected', 'true');
       $('srcTabUpload').classList.remove('active');
+      $('srcTabUpload').setAttribute('aria-selected', 'false');
       $('paneSourceLink').hidden = false;
       $('paneSourceUpload').hidden = true;
     });
     $('srcTabUpload').addEventListener('click', () => {
       state.sourceMode = 'upload';
       $('srcTabUpload').classList.add('active');
+      $('srcTabUpload').setAttribute('aria-selected', 'true');
       $('srcTabLink').classList.remove('active');
+      $('srcTabLink').setAttribute('aria-selected', 'false');
       $('paneSourceUpload').hidden = false;
       $('paneSourceLink').hidden = true;
     });
@@ -500,12 +1321,26 @@
       btn.addEventListener('click', () => {
         $('inputPaperUrl').value = btn.getAttribute('data-arxiv');
         $('inputTitle').value = btn.getAttribute('data-title') || '';
+        showToast(`已填入 ${btn.getAttribute('data-title')} 论文链接`);
       });
+    });
+
+    document.querySelectorAll('.venue-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('inputVenue').value = btn.getAttribute('data-venue') || '';
+        renderBlueprint(true);
+      });
+    });
+
+    $('inputVenue').addEventListener('input', () => renderBlueprint(false));
+    $('inputNotes').addEventListener('input', () => {
+      $('notesCounter').textContent = `${$('inputNotes').value.length} / 400`;
     });
 
     document.querySelectorAll('.rev-preset').forEach((btn) => {
       btn.addEventListener('click', () => {
         $('inputRevPrompt').value = btn.getAttribute('data-text') || '';
+        $('inputRevPrompt').focus();
       });
     });
 
@@ -516,9 +1351,12 @@
       if (!f) return;
       state.selectedFile = f;
       const mb = (f.size / (1024 * 1024)).toFixed(2);
-      $('uploadLabel').textContent = `已选择：${f.name} (${mb} MB)`;
+      $('uploadLabel').textContent = `已就绪：${f.name} (${mb} MB)`;
     };
     drop.addEventListener('click', () => fileIn.click());
+    drop.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); }
+    });
     fileIn.addEventListener('change', () => setFile(fileIn.files[0]));
     drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('dragover'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
@@ -528,7 +1366,7 @@
       if (e.dataTransfer.files && e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
     });
 
-    // Option card groups
+    // Option card groups -> Live Blueprint update
     document.querySelectorAll('[data-opt-group]').forEach((group) => {
       const name = group.getAttribute('data-opt-group');
       group.querySelectorAll('.opt-card').forEach((card) => {
@@ -543,6 +1381,7 @@
           } else {
             state.options[name] = card.getAttribute('data-val');
           }
+          renderBlueprint(true);
         });
       });
     });
@@ -582,7 +1421,8 @@
         } else {
           const paperUrl = $('inputPaperUrl').value.trim();
           if (!paperUrl) {
-            throw new Error('请输入论文 arXiv 链接/编号或 PDF 链接');
+            $('inputPaperUrl').focus();
+            throw new Error('请输入论文 arXiv 链接/编号或公开 PDF 直链');
           }
           res = await apiFetch('./api/projects', {
             method: 'POST',
@@ -591,7 +1431,8 @@
         }
         if (res.me) { state.me = res.me; renderMe(); }
         await refreshProjects();
-        showToast('海报任务已入队（预冻结 10 积分），正在调配本机渲染节点...');
+        if (window.innerWidth <= 900) setMobilePane('stage');
+        showToast('海报任务已入队（预冻结 10 积分），本机渲染节点开始编译...');
       } catch (err) {
         if (err.data?.code === 'INSUFFICIENT_CREDITS' && state.me && !state.me.loggedIn) {
           $('authModal').hidden = false;
@@ -618,7 +1459,7 @@
       const baseVersionNum = Number($('selectRevBaseVer').value || 1);
       const userPrompt = $('inputRevPrompt').value.trim();
       if (!projId || !userPrompt) {
-        showToast('请填写具体的修改意见');
+        showToast('请填写具体的校订修改意见');
         $('inputRevPrompt').focus();
         return;
       }
@@ -641,6 +1482,7 @@
         if (res.me) { state.me = res.me; renderMe(); }
         $('inputRevPrompt').value = '';
         await refreshProjects();
+        if (window.innerWidth <= 900) setMobilePane('stage');
         showToast('微调任务已提交（预冻结 10 积分），正在编译新版本...');
       } catch (err) {
         if (err.data?.code === 'INSUFFICIENT_CREDITS' && state.me && !state.me.loggedIn) {
@@ -658,6 +1500,21 @@
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => {
         $(btn.getAttribute('data-close')).hidden = true;
+      });
+    });
+
+    // Backdrop click & ESC key to close open modal/lightbox
+    ['authModal', 'creditsModal', 'adminModal'].forEach((mid) => {
+      $(mid).addEventListener('click', (e) => {
+        if (e.target === $(mid)) $(mid).hidden = true;
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!$('lightbox').hidden) { $('lightbox').hidden = true; return; }
+      ['authModal', 'creditsModal', 'adminModal'].forEach((mid) => {
+        if (!$(mid).hidden) $(mid).hidden = true;
       });
     });
 
@@ -768,6 +1625,7 @@
       } else {
         $('adminLoginPane').hidden = false;
         $('adminDashPane').hidden = true;
+        $('adminPwd').focus();
       }
     });
 
@@ -812,21 +1670,22 @@
       }
     });
 
-    // Lightbox Zoom
-    const applyZoom = (pct) => {
-      state.zoomPct = Math.max(40, Math.min(260, pct));
-      $('lightboxImg').style.width = `${state.zoomPct}%`;
-      $('btnZoomReset').textContent = `${state.zoomPct}%`;
+    // Fullscreen Lightbox Zoom
+    const applyLightboxZoom = (pct) => {
+      state.lightboxZoomPct = clamp(pct, 40, 260);
+      $('lightboxImg').style.width = `${state.lightboxZoomPct}%`;
+      $('btnZoomReset').textContent = `${state.lightboxZoomPct}%`;
     };
-    $('viewerImg').addEventListener('click', () => {
+    const openLightbox = () => {
       $('lightboxImg').src = $('viewerImg').src;
       $('lightboxTitle').textContent = $('viewerTitle').textContent;
-      applyZoom(100);
+      applyLightboxZoom(100);
       $('lightbox').hidden = false;
-    });
-    $('btnZoomIn').addEventListener('click', () => applyZoom(state.zoomPct + 25));
-    $('btnZoomOut').addEventListener('click', () => applyZoom(state.zoomPct - 25));
-    $('btnZoomReset').addEventListener('click', () => applyZoom(100));
+    };
+    $('btnOpenLightbox').addEventListener('click', openLightbox);
+    $('btnZoomIn').addEventListener('click', () => applyLightboxZoom(state.lightboxZoomPct + 25));
+    $('btnZoomOut').addEventListener('click', () => applyLightboxZoom(state.lightboxZoomPct - 25));
+    $('btnZoomReset').addEventListener('click', () => applyLightboxZoom(100));
     $('btnCloseLightbox').addEventListener('click', () => { $('lightbox').hidden = true; });
   }
 
@@ -846,13 +1705,13 @@
             <div class="ledger-item">
               <div>
                 <div><strong>${esc(e.note || e.kind)}</strong></div>
-                <small style="color:var(--fg-2)">${esc(dt)} · 余额 ${e.balanceAfter}</small>
+                <small style="color:var(--ink-3)">${esc(dt)} · 余额 ${e.balanceAfter}</small>
               </div>
               <span class="ledger-delta ${cls}">${sign}</span>
             </div>
           `;
         }).join('')
-      : '<div style="color:var(--fg-2);font-size:12.5px">暂无积分流水记录</div>';
+      : '<div style="color:var(--ink-3);font-size:12.5px">暂无积分流水记录</div>';
     $('creditsModal').hidden = false;
   }
 
@@ -874,14 +1733,6 @@
     }
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
   // ── Bootstrap ───────────────────────────────────────────────
   async function refreshMe() {
     const res = await apiFetch('./api/me');
@@ -898,7 +1749,9 @@
   async function refreshProjects() {
     const res = await apiFetch('./api/projects');
     state.projects = res.projects || [];
-    populateRevisionSelects();
+    if (state.mode === 'revision') {
+      populateRevisionSelects();
+    }
     renderGallery();
     if (state.selectedItem?.type === 'project') {
       renderViewer();
@@ -907,8 +1760,11 @@
 
   async function init() {
     initTheme();
+    const fromSandbox = hydrateOptionsFromURL();
+    renderBlueprint(false);
     bindOptionControls();
     bindModals();
+    initStageInteractions();
 
     state.fpHash = await computeDeviceFP();
     await refreshMe();
@@ -917,7 +1773,6 @@
     state.showcase = sc.showcase || [];
     await refreshProjects();
 
-    // Default to user's newest completed poster if any, otherwise showcase
     const firstDone = state.projects.find((p) => (p.versions || []).some((v) => v.status === 'succeeded'));
     if (firstDone) {
       const okVers = firstDone.versions.filter((v) => v.status === 'succeeded');
@@ -927,6 +1782,9 @@
     }
 
     connectSSE();
+    if (fromSandbox) {
+      showToast('已同步版式沙盘参数，可直接输入论文链接编译海报');
+    }
   }
 
   init().catch((err) => {
