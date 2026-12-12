@@ -72,8 +72,8 @@ def page(slug, title, intro, sections, data):
 <p class="context">宁波澄禾礼品贸易（虚构，12 人） · 德国客户 Harbor Sample Trading / Alex Demo · 2027 年 8 月</p>
 <div class="case-workspace"><div class="case-steps" role="tablist" aria-label="演示步骤"><button type="button" role="tab" id="step-materials" aria-controls="materials" aria-selected="true">① 看原始材料</button><button type="button" role="tab" id="step-result" aria-controls="result" aria-selected="false" tabindex="-1">② 看整理结果</button><button type="button" role="tab" id="step-handoff" aria-controls="handoff" aria-selected="false" tabindex="-1">③ 看如何接手</button></div>
 {sections}</div>{compare}{section('boundaries','落地时，哪些事不能自动做？',checks(data)+note('AI 理解材料、生成草稿；程序负责确定性计算和校验；人批准价格、账期、交期、外发与生产放行。当前页面只演示流程，不执行这些操作。','neutral'))}
-<p class="case-end"><a href="#materials">回到原始材料 ↑</a></p></main><footer>AI Demo · 学校 / 外贸 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script></body></html>'''
-    path = WEB / 'trade' / slug / 'index.html'
+<p class="case-end"><a href="#materials">回到原始材料 ↑</a></p></main><footer>AI Demo · 学校 / 外贸 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script><script src="../../case-nav.js"></script></body></html>'''
+    path = WEB / 'cases' / slug / 'index.html'
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
 
@@ -210,8 +210,8 @@ def vat():
 {basics}
 {days}
 {div_step}</div>
-<p class="case-end"><a href="#basics">回到第一步 ↑</a></p></main><footer>AI Demo · 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script></body></html>'''
-    path = WEB / 'accounting' / 'vat-reconciliation' / 'index.html'
+<p class="case-end"><a href="#basics">回到第一步 ↑</a></p></main><footer>AI Demo · 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script><script src="../../case-nav.js"></script></body></html>'''
+    path = WEB / 'cases' / 'vat-reconciliation' / 'index.html'
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
 
@@ -241,8 +241,8 @@ def fde_page(slug, title, headline, intro, meta_desc, tabs, panels):
 <main class="case-wrap"><header class="case-intro"><span class="case-label">FDE · {esc(title)}</span><h1>{esc(headline)}</h1><p>{esc(intro)}</p></header>
 <div class="case-workspace"><div class="{steps_cls}" role="tablist" aria-label="案例模块">{tab_html}</div>
 {''.join(panels)}</div>
-<p class="case-end"><a href="#{first_id}">回到第一个标签 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script></body></html>'''
-    path = WEB / 'fde' / short_slug / 'index.html'
+<p class="case-end"><a href="#{first_id}">回到第一个标签 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script><script src="../../case-nav.js"></script></body></html>'''
+    path = WEB / 'cases' / short_slug / 'index.html'
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
 

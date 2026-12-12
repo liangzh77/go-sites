@@ -66,32 +66,32 @@ type adminView struct {
 }
 
 var pageTitles = map[string]string{
-	"/ai-demo/fde/auto-video-editing/":                     "FDE/智能自动视频剪辑与自建云渲染",
-	"/ai-demo/fde/ai-team-transformation/":                 "FDE/AI 时代研发团队流程与协作改造",
-	"/ai-demo/fde/manufacturing-training/":                 "FDE/制造业新人培训与经验沉淀",
-	"/ai-demo/fde/dmv-automation/":                         "FDE/车管所网办材料自动化审核",
-	"/ai-demo/fde/litigation-workflow/":                    "FDE/诉讼办案工作流与长期案件记忆",
-	"/ai-demo/fde/influencer-pipeline/":                    "FDE/跨境电商达人营销链路管理",
-	"/ai-demo/fde/logistics-loading/":                      "FDE/跨境物流智能装车与指导图",
-	"/ai-demo/fde/spec-coding/":                            "FDE/基金公司研发团队 Spec Coding 协作转型",
-	"/ai-demo/fde/ecommerce-inventory-ads/":                "FDE/跨境电商库存—补货—广告联动",
-	"/ai-demo/fde/trade-local-agent/":                      "FDE/外贸企业本地资产整理与能力交付",
-	"/ai-demo/fde/industrial-procurement/":                 "FDE/工业企业采购浪费治理与语义检索",
-	"/ai-demo/trade/customer-email/":                       "外贸/客户邮件与跟进",
-	"/ai-demo/trade/quotation/":                            "外贸/报价准备与审批",
-	"/ai-demo/trade/order-validation/":                     "外贸/订单核对与录入",
-	"/ai-demo/accounting/vat-reconciliation/":              "会计/AI 辅助增值税（VAT）对账",
-	"/ai-demo/school/lesson-plan.html":                     "学校/生成教案",
-	"/ai-demo/school/essay-review.html":                    "学校/批改作文",
-	"/ai-demo/school/math-review.html":                     "学校/数学判卷",
-	"/ai-demo/college/citation-check/":                     "高校/论文引用假文献核查",
-	"/ai-demo/production/figure-studio/":                   "制作/Figure Studio 科研插画",
-	"/ai-demo/production/poster-studio/":                   "制作/Poster Studio 学术海报",
-	"/ai-demo/production/motion-studio/":                   "制作/Motion Studio 动态视频",
-	"/ai-demo/production/pop-sticker-studio/":              "制作/波普贴纸工作室",
-	"/ai-demo/production/ink-story-film/":                  "制作/水墨视频",
-	"/ai-demo/production/ink-story-film/snow-night-visit/": "制作/水墨视频（雪夜访戴）",
-	"/ai-demo/production/guizang-ppt-skill/":               "制作/网页 PPT",
+	"/ai-demo/cases/auto-video-editing/":                 "FDE/智能自动视频剪辑与自建云渲染",
+	"/ai-demo/cases/ai-team-transformation/":             "FDE/AI 时代研发团队流程与协作改造",
+	"/ai-demo/cases/manufacturing-training/":             "FDE/制造业新人培训与经验沉淀",
+	"/ai-demo/cases/dmv-automation/":                     "FDE/车管所网办材料自动化审核",
+	"/ai-demo/cases/litigation-workflow/":                "FDE/诉讼办案工作流与长期案件记忆",
+	"/ai-demo/cases/influencer-pipeline/":                "FDE/跨境电商达人营销链路管理",
+	"/ai-demo/cases/logistics-loading/":                  "FDE/跨境物流智能装车与指导图",
+	"/ai-demo/cases/spec-coding/":                        "FDE/基金公司研发团队 Spec Coding 协作转型",
+	"/ai-demo/cases/ecommerce-inventory-ads/":            "FDE/跨境电商库存—补货—广告联动",
+	"/ai-demo/cases/trade-local-agent/":                  "FDE/外贸企业本地资产整理与能力交付",
+	"/ai-demo/cases/industrial-procurement/":             "FDE/工业企业采购浪费治理与语义检索",
+	"/ai-demo/cases/customer-email/":                     "外贸/客户邮件与跟进",
+	"/ai-demo/cases/quotation/":                          "外贸/报价准备与审批",
+	"/ai-demo/cases/order-validation/":                   "外贸/订单核对与录入",
+	"/ai-demo/cases/vat-reconciliation/":                 "会计/AI 辅助增值税（VAT）对账",
+	"/ai-demo/cases/lesson-plan/":                        "学校/生成教案",
+	"/ai-demo/cases/essay-review/":                       "学校/批改作文",
+	"/ai-demo/cases/math-review/":                        "学校/数学判卷",
+	"/ai-demo/cases/citation-check/":                     "高校/论文引用假文献核查",
+	"/ai-demo/cases/figure-studio/":                      "制作/Figure Studio 科研插画",
+	"/ai-demo/cases/poster-studio/":                      "制作/Poster Studio 学术海报",
+	"/ai-demo/cases/motion-studio/":                      "制作/Motion Studio 动态视频",
+	"/ai-demo/cases/pop-sticker-studio/":                 "制作/波普贴纸工作室",
+	"/ai-demo/cases/ink-story-film/":                     "制作/水墨视频",
+	"/ai-demo/cases/ink-story-film/snow-night-visit/":    "制作/水墨视频（雪夜访戴）",
+	"/ai-demo/cases/guizang-ppt-skill/":                  "制作/网页 PPT",
 }
 
 func resolvePage(rawPath string) (href, title string) {
@@ -99,41 +99,35 @@ func resolvePage(rawPath string) (href, title string) {
 	if t, ok := pageTitles[p]; ok {
 		return p, t
 	}
-	// Strip query string and normalize legacy flat paths to hierarchical ones.
+	// Strip query string and hash fragment.
 	if q := strings.IndexByte(p, '?'); q >= 0 {
 		p = p[:q]
+	}
+	if h := strings.IndexByte(p, '#'); h >= 0 {
+		p = p[:h]
 	}
 	if t, ok := pageTitles[p]; ok {
 		return p, t
 	}
-	// Legacy flat paths
-	if strings.HasPrefix(p, "/ai-demo/fde-") {
-		alt := "/ai-demo/fde/" + strings.TrimPrefix(p, "/ai-demo/fde-")
-		if !strings.HasSuffix(alt, "/") {
-			alt += "/"
-		}
-		if t, ok := pageTitles[alt]; ok {
-			return alt, t
-		}
-	}
-	for _, prefix := range []string{"/ai-demo/trade/", "/ai-demo/accounting/", "/ai-demo/production/", "/ai-demo/school/", "/ai-demo/college/"} {
-		rest := strings.TrimPrefix(p, "/ai-demo/")
-		if rest != p {
-			if t, ok := pageTitles[prefix+rest]; ok {
-				return prefix + rest, t
+	// Normalize legacy paths (/ai-demo/fde-*, /ai-demo/<cat>/<slug>/, /ai-demo/school/*.html, /ai-demo/<slug>/) to /ai-demo/cases/<slug>/.
+	rest := strings.TrimPrefix(p, "/ai-demo/")
+	if rest != p {
+		rest = strings.TrimPrefix(rest, "fde-")
+		for _, oldPrefix := range []string{"fde/", "trade/", "accounting/", "production/", "school/", "college/", "cases/"} {
+			if strings.HasPrefix(rest, oldPrefix) {
+				rest = strings.TrimPrefix(rest, oldPrefix)
+				break
 			}
+		}
+		rest = strings.TrimSuffix(rest, ".html")
+		if rest != "" {
 			if !strings.HasSuffix(rest, "/") {
-				if t, ok := pageTitles[prefix+rest+"/"]; ok {
-					return prefix + rest + "/", t
-				}
+				rest += "/"
 			}
-		}
-	}
-	// Fallback: strip hash if subpage has a tab hash like #workflow
-	if h := strings.IndexByte(p, '#'); h >= 0 {
-		base := p[:h]
-		if t, ok := pageTitles[base]; ok {
-			return base, t
+			alt := "/ai-demo/cases/" + rest
+			if t, ok := pageTitles[alt]; ok {
+				return alt, t
+			}
 		}
 	}
 	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") {

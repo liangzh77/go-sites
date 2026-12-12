@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>智能自动视频剪辑与自建云渲染 · AI Demo</title><meta name="description" content="智能自动视频剪辑 APP 如何批量识别高光点与钩子点生成数百条广告视频，并通过自建按需云渲染将单条成本从 1 毛 3 降至 2 分钱以内。"><link rel="icon" href="../../favicon.svg?v=mark-1"><link rel="stylesheet" href="../../app.css"><link rel="stylesheet" href="../../cases.css"><link rel="stylesheet" href="../../case-nav.css"></head>
+<body class="case-page"><header class="nav case-nav"><a class="brand" href="../../#fde"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../../#fde">← 全部案例</a></header>
+<main class="case-wrap"><header class="case-intro"><span class="case-label">FDE · 智能自动视频剪辑与自建云渲染</span><h1>批量自动剪辑数百条广告视频，自建云渲染压至 2 分钱以内</h1><p>自动识别素材高光点与钩子点，批量生成带配乐、贴纸、动画与字幕的投放视频；在深入业务发现第三方剪辑 API 成本高达 1 毛 3/条后，自研按需租用、用完释放的云渲染服务器，将单条成本压到 2 分钱以内。</p></header>
+<div class="case-workspace"><div class="case-steps fde-6tabs" role="tablist" aria-label="案例模块"><button type="button" role="tab" id="step-profile" aria-controls="profile" aria-selected="true">客户简介</button><button type="button" role="tab" id="step-needs" aria-controls="needs" aria-selected="false" tabindex="-1">客户诉求</button><button type="button" role="tab" id="step-deliverables" aria-controls="deliverables" aria-selected="false" tabindex="-1">交付物</button><button type="button" role="tab" id="step-results" aria-controls="results" aria-selected="false" tabindex="-1">产出成果</button><button type="button" role="tab" id="step-workflow" aria-controls="workflow" aria-selected="false" tabindex="-1">工作流程</button><button type="button" role="tab" id="step-lessons" aria-controls="lessons" aria-selected="false" tabindex="-1">经验教训</button></div>
+<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>客户简介：高频消耗短视频素材的广告投放团队</h2>
+<p class="step-desc">短剧、游戏、APP 与电商广告投放高度依赖短视频素材的批量测跑量，人工逐条剪辑根本跟不上投放消耗速度。</p>
+<div class="fde-kv">
+  <div class="fde-kv-item"><div class="fde-kv-k">适用行业</div><div class="fde-kv-v">短剧、游戏、APP、电商等效果广告投放领域</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">素材产能需求</div><div class="fde-kv-v">需要高频、大批量产出不同开头钩子与高光组合的广告短视频（单次需生成<strong>数百条</strong>）。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">成片包装要素</div><div class="fde-kv-v">除画面剪辑外，每条成片均需搭配音乐素材、文字贴纸、动画效果与字幕。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">传统做法瓶颈</div><div class="fde-kv-v">人工逐条筛选素材高光、剪辑并逐项加包装，高度重复耗时；而直接调用市面第三方智能剪辑 API，单条成本高达约 <strong>1 毛 3</strong>。</div></div>
+</div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section><section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>客户诉求：从「解放人工剪辑」到打穿批量生成的单条成本</h2>
+<div class="fde-quote">
+  <span class="fde-quote-label">核心诉求</span>
+  <p>「让机器自动识别素材里的高光点和钩子点，一次批量剪出几百条可直接投放的广告视频，同时把单条生成成本降到最低。」</p>
+  <small>最初只聚焦智能自动剪辑；深入业务按真实批量投放量算账后，才发现「第三方 API 1 毛 3 一条」是必须攻克的成本生死线。</small>
+</div>
+<h3>两层待解决的现实痛点</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">痛点 1</span><h3>人工剪辑耗时且重复</h3><p>从大量素材中反复挑高光、切钩子、配乐、贴文字贴纸与字幕，人力成本高、产能上限低。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">痛点 2</span><h3>第三方剪辑 API 太贵</h3><p>开发过程中实测调用市面智能剪辑 API 单条成本约 1 毛 3，按一次数百条的投放量计算成本难以承受。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">痛点 3</span><h3>固定算力闲置浪费</h3><p>视频渲染呈明显波峰波谷特征，常驻高配渲染服务器会造成大量闲置费用，必须按需弹性伸缩。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section><section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>交付物：智能自动剪辑 APP + 自建按需云渲染集群</h2>
+<p class="step-desc">不仅交付面向投放人员的自动剪辑应用，更在底层自研弹性云渲染方案，从工程侧彻底打穿生成成本：</p>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 01</span><h3>素材高光点与钩子点自动识别引擎</h3><p>快速批量扫描原始视频素材，精准定位最吸睛的高光片段与黄金前几秒钩子点。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 02</span><h3>智能自动视频剪辑 APP</h3><p>一键批量混剪生成数百条广告视频，自动叠加音乐素材、文字贴纸、动画效果与字幕，直接可用于广告投放。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 03</span><h3>自建按需云渲染服务器</h3><p>自主研发的视频云渲染服务，完全替代高价第三方剪辑 API，支撑大规模并发出片。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 04</span><h3>用完即释放的弹性调度机制</h3><p>渲染任务到来时按需租用服务器集群，批量出片完成后自动释放，零空转浪费。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section><section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果：单条成本压至 2 分钱以内，一次批量产出数百条</h2>
+<div class="fde-metrics">
+  <div class="fde-metric"><div class="fde-metric-val">&lt; 2 分钱</div><div class="fde-metric-label">单条视频生成成本</div><div class="fde-metric-sub">由第三方剪辑 API 约 1 毛 3 骤降至 2 分钱以内（降本超 84%）</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">数百条 / 次</div><div class="fde-metric-label">单次批量生成产能</div><div class="fde-metric-sub">自动完成高光钩子剪辑与配乐、贴纸、动画、字幕包装</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">按需释放</div><div class="fde-metric-label">云渲染服务器计费模式</div><div class="fde-metric-sub">用时租用、跑完释放，无常驻闲置算力开销</div></div>
+</div>
+<h3>业务价值</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">效率</span><h3>释放大量人工剪辑时间</h3><p>投放与剪辑人员不再深陷重复机械操作，把精力转向创意策略与投放数据分析。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">成本</span><h3>真正跑通批量投放经济账</h3><p>单条不到 2 分钱让大规模素材 A/B 测试成为常态，不再被 API 调用账单卡脖子。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">通用性</span><h3>多行业投放直接复用</h3><p>同一套高光识别 + 批量包装 + 按需渲染能力可直接服务短剧、游戏、APP、电商等多类广告主。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section><section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>工作流程：跑通智能剪辑 → 算清 API 成本 → 自建弹性云渲染</h2>
+<div class="fde-flow">
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 1<br>剪辑闭环</span>
+    <div class="fde-stage-body">
+      <h3>打通素材高光/钩子识别与批量包装出片</h3>
+      <p>围绕广告投放核心诉求，先实现素材高光点与钩子点批量识别，自动组合配乐、文字贴纸、动画与字幕，验证一次生成数百条广告视频的产品闭环。</p>
+      <div class="fde-stage-out">本阶段产出：可批量出片的智能剪辑 APP 原型</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 2<br>成本发现</span>
+    <div class="fde-stage-body">
+      <h3>按真实批量规模核算，发现第三方 API 成本瓶颈</h3>
+      <p>在开发深入业务的过程中测算单位成本，发现调用第三方智能剪辑 API 单条高达约 1 毛 3，一旦放量到每天成百上千条，成本结构难以成立。</p>
+      <div class="fde-stage-out">本阶段产出：明确「自建渲染替代第三方 API」的降本方向</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 3<br>自研渲染</span>
+    <div class="fde-stage-body">
+      <h3>调研并实施自建按需云渲染服务器方案</h3>
+      <p>调研视频渲染架构并付诸工程实施，打造支持「按需租用、批量并发渲染、用完自动释放」的自建云渲染服务，取代昂贵的外部 API。</p>
+      <div class="fde-stage-out">本阶段产出：稳定低成本的弹性云渲染集群</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 4<br>规模交付</span>
+    <div class="fde-stage-body">
+      <h3>全链路打通，单条成本稳控在 2 分钱以内</h3>
+      <p>将前端批量剪辑 APP 与自建按需云渲染无缝衔接，实现一次批量生成数百条成片、单条成本压至 2 分钱以内。</p>
+      <div class="fde-stage-out">本阶段产出：兼具高产能与极低单位成本的生产级产品</div>
+    </div>
+  </article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section><section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>经验教训：真正的降本突破口，往往在深入业务的过程中浮现</h2>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">洞察 1</span><h3>自建云渲染不是原需求，而是深入业务算出来的</h3><p>最初客户只提了「做智能剪辑」，但站在真实批量投放规模下算账，立刻暴露出 1 毛 3/条的 API 成本黑洞。主动往下多走一步做工程替代，直接把单条成本压到 2 分钱以内。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">洞察 2</span><h3>AI 应用的竞争力 = 智能效果 × 单位经济账</h3><p>演示阶段不觉得贵的 API 账单，放进「一次几百条」的真实生产环境就会变成卡点；用「按需租用、用完释放」的工程架构托底，才能让 AI 产品真正大规模用起来。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="workflow">← 工作流程</button><span></span></div></section></div>
+<p class="case-end"><a href="#profile">回到第一个标签 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script><script src="../../case-nav.js"></script></body></html>

@@ -352,10 +352,10 @@ async function waitHTTP(url, timeoutMs = 15000) {
       assert.equal(await ev('document.documentElement.scrollWidth <= window.innerWidth'), true, `home overflow at ${w}`);
     }
 
-    // 2. Click into /ai-demo/college/citation-check/
+    // 2. Click into /ai-demo/cases/citation-check/
     await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
     await ev("document.querySelector('[data-demo=\"citation-check\"] button').click()");
-    await wait("location.pathname.endsWith('/college/citation-check/') && document.querySelectorAll('#cardList .card').length === 6");
+    await wait("location.pathname.endsWith('/cases/citation-check/') && document.querySelectorAll('#cardList .card').length === 6");
     await wait("document.querySelector('#modelStatus').textContent.includes('核查引擎：')");
 
     // 3. Responsive & Header contract across 375 / 768 / 1440

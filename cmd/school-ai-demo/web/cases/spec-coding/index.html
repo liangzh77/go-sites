@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>基金公司研发团队 Spec Coding 协作转型 · AI Demo</title><meta name="description" content="基金公司研发团队如何从个人零散使用 AI 升级为团队 Spec Coding 协作，以及调研失真升降级、无标准答案小步共创、由轻到重反大投入三条实战经验。"><link rel="icon" href="../../favicon.svg?v=mark-1"><link rel="stylesheet" href="../../app.css"><link rel="stylesheet" href="../../cases.css"><link rel="stylesheet" href="../../case-nav.css"></head>
+<body class="case-page"><header class="nav case-nav"><a class="brand" href="../../#fde"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../../#fde">← 全部案例</a></header>
+<main class="case-wrap"><header class="case-intro"><span class="case-label">FDE · 基金公司研发团队 Spec Coding 协作转型</span><h1>把 Spec Coding 带进基金公司研发团队</h1><p>企业里「人人都会用 AI」不等于「团队能用 AI」。通过 5.5 天三期共创，把散落的个人 AI 编程工具改造为团队共用的 Spec 协作方式，并沉淀调研升降级、暴露不确定性、由轻到重三条实战经验。</p></header>
+<div class="case-workspace"><div class="case-steps fde-6tabs" role="tablist" aria-label="案例模块"><button type="button" role="tab" id="step-profile" aria-controls="profile" aria-selected="true">客户简介</button><button type="button" role="tab" id="step-needs" aria-controls="needs" aria-selected="false" tabindex="-1">客户诉求</button><button type="button" role="tab" id="step-deliverables" aria-controls="deliverables" aria-selected="false" tabindex="-1">交付物</button><button type="button" role="tab" id="step-results" aria-controls="results" aria-selected="false" tabindex="-1">产出成果</button><button type="button" role="tab" id="step-workflow" aria-controls="workflow" aria-selected="false" tabindex="-1">工作流程</button><button type="button" role="tab" id="step-lessons" aria-controls="lessons" aria-selected="false" tabindex="-1">经验教训</button></div>
+<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>客户简介：高频零碎需求下的基金公司内部研发团队</h2>
+<p class="step-desc">团队不是没用 AI，而是个人已经用得很深、但极其分散——企业真正缺的是把个人技巧升级为团队共用的研发协作方式。</p>
+<div class="fde-kv">
+  <div class="fde-kv-item"><div class="fde-kv-k">所属行业</div><div class="fde-kv-v">金融基金行业（偏投研类业务，内部研发团队）</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">需求节奏</div><div class="fde-kv-v">业务与产品每天都会提多个零碎需求，期待的是<strong>日颗粒度吞吐量提升</strong>（如每天完成功能点从 3 个提到 10 个），而非大项目周期压缩。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">AI 使用现状</div><div class="fde-kv-v">研发各自使用 Codex、Claude Code 等不同工具，个人习惯越成熟，统一工具的阻力反而越大。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">四层利益相关方</div><div class="fde-kv-v"><strong>老板</strong>看组织转型；<strong>研发</strong>看工具是否真提效；<strong>产品经理</strong>看旧流程怎么变；<strong>HR</strong> 看五天半每天有什么产出。</div></div>
+</div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section><section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>客户诉求：从「人人各自用 AI」升级为「团队统一用 AI 协作」</h2>
+<div class="fde-quote">
+  <span class="fde-quote-label">一线真实阻力</span>
+  <p>「我用这个工具效率高，你让我换另一个，我反而不会干活。」</p>
+  <small>客户预算已批、技术方向已定，但「买了之后团队具体怎么协作」没有现成答案。</small>
+</div>
+<h3>工作介质变化引发的三层问题</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">问题 1</span><h3>认知没统一</h3><p>人人都在用 AI，但对 AI Coding 能做到什么程度、自己处于什么水平缺乏共同标尺。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">问题 2</span><h3>工具与文档协作炸开</h3><p>工作介质从单份飞书 PRD 变成十几份 Markdown/TXT 文件：谁写哪份、多人同时改怎么避免冲突？</p></article>
+  <article class="fde-card"><span class="fde-card-tag">问题 3</span><h3>角色边界需重构</h3><p>产品、前端、后端、测试与运维的原分工在新研发模式下失效，但行业还没有现成标准答案。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section><section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>交付物：从 0 到 1 共创的 Spec Coding 团队协作体系</h2>
+<p class="step-desc">不把旧方法贬低为错误，而是顺着 AI 改变介质的现实，交付一套不依赖外部专家在场就能内部复用的协作规范：</p>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 01</span><h3>一套 Spec 规范文档</h3><p>从 0 到 1 与客户共创，明确多份 Markdown 规范文档如何拆分、各角色归属及冲突处理规则。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 02</span><h3>研发角色分工与协作方法</h3><p>重新划定产品、前后端、测试与运维在 AI Coding 流程里的职责边界与协作节奏。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 03</span><h3>五天半转型故事线与实战素材</h3><p>按「为何转型 → 研发为何用 → 工具进原流程 → 角色怎么变 → 如何沉淀方法」串联的线下工作坊体系。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 04</span><h3>团队自我复用能力</h3><p>工具统一、协作方式统一、Spec 模板沉淀在企业内部，不再依赖某个人现场演示。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section><section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果：组织协作统一 + 同套方法可迁移量化参考</h2>
+<div class="fde-metrics">
+  <div class="fde-metric"><div class="fde-metric-val">三期共创</div><div class="fde-metric-label">从研发培训扩至组织转型</div><div class="fde-metric-sub">五天半线下持续迭代，后期产品与业务人员同步进入</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">写码 −1/3</div><div class="fde-metric-label">同套方法可迁移参考</div><div class="fde-metric-sub">另一制造业客户三小组短期内部统计</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">文档省半+</div><div class="fde-metric-label">同套方法可迁移参考</div><div class="fde-metric-sub">写文档时间省一半多，测试时间基本持平</div></div>
+</div>
+<p class="case-note neutral">口径说明：本案基金公司未开放可对外披露的 ROI 数据；上述「写码 −1/3、文档省半+」为同套 Spec Coding 方法与模板在另一制造业客户几天内的内部统计，属真实短期反馈，不作为长期完整 ROI 结论。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section><section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>工作流程：分角色拆诉求 → 三期递进 → 小步抛出共创</h2>
+<div class="fde-flow">
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 1<br>拆解诉求</span>
+    <div class="fde-stage-body">
+      <h3>把老板、研发、产品、HR 四层诉求拆开对齐</h3>
+      <p>进场先问清目标是个人提效、团队提效还是流程重构，为不同角色准备不同话语体系与大量备用素材，准备现场按真实水平灵活升降级。</p>
+      <div class="fde-stage-out">本阶段产出：分角色诉求清单 + 弹性工作坊方案</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 2<br>第一期校准</span>
+    <div class="fde-stage-body">
+      <h3>通过真实操作与快速原型摸清现场真实水平</h3>
+      <p>不轻信前期调研或问卷，第一期直接上真机操作与快速原型校准团队能力——基础没通当场降级从头讲，团队熟练则立刻拿出高阶实战。</p>
+      <div class="fde-stage-out">本阶段产出：校准后的团队能力基线</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 3<br>小步共创</span>
+    <div class="fde-stage-body">
+      <h3>暴露不确定性，分块抛出 Spec 文档逐块确认</h3>
+      <p>行业没有现成标准答案时，不假装拿出 100 分方案，而是先出 70–80 分分块确认、不对就改，最终产出的 Spec 贴合度高到让客户以为是成熟大厂内部提炼版。</p>
+      <div class="fde-stage-out">本阶段产出：贴合现场的团队 Spec 规范文档</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 4<br>扩围沉淀</span>
+    <div class="fde-stage-body">
+      <h3>第二、三期引入产品与业务，完成组织级协作落地</h3>
+      <p>按上一期反馈持续调整节奏，从纯研发扩展到产品与业务协同参与，最终把协作规范留在企业内部自行运转。</p>
+      <div class="fde-stage-out">本阶段产出：跨角色统一工具与可自运转的研发协作流</div>
+    </div>
+  </article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section><section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>经验教训：调研会失真、无标准就共创、坚持由轻到重</h2>
+<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">踩过的真坑</th><th scope="col">为什么会出问题</th><th scope="col">现场改法</th></tr></thead><tbody><tr><td>调研失真（高估或低估团队水平）</td><td>企业自述能力往往不等于现场真实操作水平</td><td>保持现场升降级灵活度，用真实操作和快速原型当场校准</td></tr><tr><td>没有行业标准答案时的心理压力</td><td>闭门憋出所谓「完美标准」，一拿到现场就被否定</td><td>坦诚暴露不确定性，先出七八十分小步抛出、逐块共创迭代</td></tr><tr><td>企业一上来就想大投入</td><td>盲目买一体机、做模型微调、推翻全部旧工作流，风险极高</td><td>坚持由轻到重：先用轻量方案验证业务价值，除非有明确合规硬要求</td></tr></tbody></table></div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="workflow">← 工作流程</button><span></span></div></section></div>
+<p class="case-end"><a href="#profile">回到第一个标签 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script><script src="../../case-nav.js"></script></body></html>

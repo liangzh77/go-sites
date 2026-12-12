@@ -54,13 +54,16 @@ mv -Tf "$app/current.next" "$app/current"
 install -m 644 "$stage/site.caddy" "$site"
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl reload caddy
-for path in '' fde/auto-video-editing/ fde/ai-team-transformation/ fde/manufacturing-training/ fde/dmv-automation/ fde/litigation-workflow/ fde/influencer-pipeline/ fde/logistics-loading/ fde/spec-coding/ fde/ecommerce-inventory-ads/ fde/trade-local-agent/ fde/industrial-procurement/ trade/customer-email/ trade/quotation/ trade/order-validation/ accounting/vat-reconciliation/ school/lesson-plan.html school/essay-review.html school/math-review.html college/citation-check/ production/figure-studio/ production/poster-studio/ production/motion-studio/ production/pop-sticker-studio/ production/ink-story-film/ production/guizang-ppt-skill/ app.css app.js cases.css cases.js favicon.svg logo.svg api/state api/templates/enrollment api/essay-review/status api/math-review/status api/citation-check/status; do
+for path in '' cases/auto-video-editing/ cases/ai-team-transformation/ cases/manufacturing-training/ cases/dmv-automation/ cases/litigation-workflow/ cases/influencer-pipeline/ cases/logistics-loading/ cases/spec-coding/ cases/ecommerce-inventory-ads/ cases/trade-local-agent/ cases/industrial-procurement/ cases/customer-email/ cases/quotation/ cases/order-validation/ cases/vat-reconciliation/ cases/lesson-plan/ cases/essay-review/ cases/math-review/ cases/citation-check/ cases/figure-studio/ cases/poster-studio/ cases/motion-studio/ cases/pop-sticker-studio/ cases/ink-story-film/ cases/guizang-ppt-skill/ app.css app.js case-nav.js cases.css cases.js favicon.svg logo.svg api/state api/templates/enrollment api/essay-review/status api/math-review/status api/citation-check/status; do
   echo "Checking /ai-demo/$path"
   curl --retry 2 -fsS -o /dev/null "https://liangz77.cn/ai-demo/$path"
 done
 [ "$(curl -fsS https://liangz77.cn/ai-demo/REVISION)" = "$commit" ]
 [ "$(curl -s -o /dev/null -w '%{http_code}' https://liangz77.cn/ai-demo/missing-case/)" = 404 ]
 [ "$(curl -s -o /dev/null -w '%{http_code}' https://liangz77.cn/school-ai-demo/)" = 308 ]
+[ "$(curl -s -o /dev/null -w '%{http_code}' https://liangz77.cn/ai-demo/production/figure-studio/)" = 308 ]
+[ "$(curl -s -o /dev/null -w '%{http_code}' https://liangz77.cn/ai-demo/college/citation-check/)" = 308 ]
+[ "$(curl -s -o /dev/null -w '%{http_code}' https://liangz77.cn/ai-demo/school/lesson-plan.html)" = 308 ]
 # Publish navigation only after the app and APIs work.
 install -m 644 "$stage/data.js" "$nav"
 systemctl is-active school-ai-demo school-essay-demo caddy

@@ -79,7 +79,7 @@ class CasesTest(unittest.TestCase):
             self.assertIn(phrase,joined)
 
     def test_vat_page_content_and_links(self):
-        page=(WEB/'accounting'/'vat-reconciliation'/'index.html').read_text()
+        page=(WEB/'cases'/'vat-reconciliation'/'index.html').read_text()
         for text in ['£200','£100','£120','£20','46 人','17 类','DAY 4','AI 备稿，会计签字','vat-diff']:
             self.assertIn(text,page)
         # Removed by client request: four notices and the note/tag that carried them.
@@ -90,8 +90,8 @@ class CasesTest(unittest.TestCase):
         self.assertNotIn('/school-ai-demo/',page)
 
     def test_citation_check_page_structure_and_copy(self):
-        page = (WEB / 'college' / 'citation-check' / 'index.html').read_text()
-        js = (WEB / 'college' / 'citation-check' / 'citation.js').read_text()
+        page = (WEB / 'cases' / 'citation-check' / 'index.html').read_text()
+        js = (WEB / 'cases' / 'citation-check' / 'citation.js').read_text()
         for text in [
             'href="../../#college"',
             'src="../../logo.svg"',
@@ -119,10 +119,10 @@ class CasesTest(unittest.TestCase):
 
     def test_motion_studio_production_card_and_detail_page(self):
         app_js = (WEB / 'app.js').read_text()
-        page = (WEB / 'production' / 'motion-studio' / 'index.html').read_text()
+        page = (WEB / 'cases' / 'motion-studio' / 'index.html').read_text()
         self.assertIn("key: 'motion-studio'", app_js)
-        self.assertIn("BASE + '/production/motion-studio/'", app_js)
-        self.assertIn('production/motion-studio/poster.jpg', app_js)
+        self.assertIn("BASE + '/cases/motion-studio/'", app_js)
+        self.assertIn('cases/motion-studio/poster.jpg', app_js)
         for text in [
             'href="../../#production"',
             'src="../../logo.svg"',
@@ -143,11 +143,11 @@ class CasesTest(unittest.TestCase):
 
     def test_poster_studio_production_card_and_detail_page(self):
         app_js = (WEB / 'app.js').read_text()
-        page = (WEB / 'production' / 'poster-studio' / 'index.html').read_text()
-        self.assertTrue((WEB / 'production' / 'poster-studio' / 'poster.jpg').is_file())
+        page = (WEB / 'cases' / 'poster-studio' / 'index.html').read_text()
+        self.assertTrue((WEB / 'cases' / 'poster-studio' / 'poster.jpg').is_file())
         self.assertIn("key: 'poster-studio'", app_js)
-        self.assertIn("BASE + '/production/poster-studio/'", app_js)
-        self.assertIn('production/poster-studio/poster.jpg', app_js)
+        self.assertIn("BASE + '/cases/poster-studio/'", app_js)
+        self.assertIn('cases/poster-studio/poster.jpg', app_js)
         for text in [
             'href="../../#production"',
             'src="../../logo.svg"',
@@ -160,17 +160,17 @@ class CasesTest(unittest.TestCase):
         self.assertNotIn('target="_blank"', page.split('</header>')[0])
 
     def test_fde_pages_content_and_anonymization(self):
-        p0a = (WEB / 'fde' / 'auto-video-editing' / 'index.html').read_text()
-        p0b = (WEB / 'fde' / 'ai-team-transformation' / 'index.html').read_text()
-        p1 = (WEB / 'fde' / 'manufacturing-training' / 'index.html').read_text()
-        p2 = (WEB / 'fde' / 'dmv-automation' / 'index.html').read_text()
-        p3 = (WEB / 'fde' / 'litigation-workflow' / 'index.html').read_text()
-        p4 = (WEB / 'fde' / 'influencer-pipeline' / 'index.html').read_text()
-        p5 = (WEB / 'fde' / 'logistics-loading' / 'index.html').read_text()
-        p6 = (WEB / 'fde' / 'spec-coding' / 'index.html').read_text()
-        p7 = (WEB / 'fde' / 'ecommerce-inventory-ads' / 'index.html').read_text()
-        p8 = (WEB / 'fde' / 'trade-local-agent' / 'index.html').read_text()
-        p9 = (WEB / 'fde' / 'industrial-procurement' / 'index.html').read_text()
+        p0a = (WEB / 'cases' / 'auto-video-editing' / 'index.html').read_text()
+        p0b = (WEB / 'cases' / 'ai-team-transformation' / 'index.html').read_text()
+        p1 = (WEB / 'cases' / 'manufacturing-training' / 'index.html').read_text()
+        p2 = (WEB / 'cases' / 'dmv-automation' / 'index.html').read_text()
+        p3 = (WEB / 'cases' / 'litigation-workflow' / 'index.html').read_text()
+        p4 = (WEB / 'cases' / 'influencer-pipeline' / 'index.html').read_text()
+        p5 = (WEB / 'cases' / 'logistics-loading' / 'index.html').read_text()
+        p6 = (WEB / 'cases' / 'spec-coding' / 'index.html').read_text()
+        p7 = (WEB / 'cases' / 'ecommerce-inventory-ads' / 'index.html').read_text()
+        p8 = (WEB / 'cases' / 'trade-local-agent' / 'index.html').read_text()
+        p9 = (WEB / 'cases' / 'industrial-procurement' / 'index.html').read_text()
         for text in ['停下来的点', '去问别人的点', '重复出现的点', '老师傅才做得对的点', '95%', '80%', 'href="../../#fde"']:
             self.assertIn(text, p1)
         for text in ['车管所', '网办', 'OCR', 'RPA', '看、读、判、填、搬', '15 分钟', '3–5 分钟', '1100 件', '98%', 'href="../../#fde"']:
@@ -211,21 +211,21 @@ class CasesTest(unittest.TestCase):
 
     def test_generated_pages_current(self):
         pages = [
-            WEB / 'trade' / 'customer-email' / 'index.html',
-            WEB / 'trade' / 'quotation' / 'index.html',
-            WEB / 'trade' / 'order-validation' / 'index.html',
-            WEB / 'accounting' / 'vat-reconciliation' / 'index.html',
-            WEB / 'fde' / 'auto-video-editing' / 'index.html',
-            WEB / 'fde' / 'ai-team-transformation' / 'index.html',
-            WEB / 'fde' / 'manufacturing-training' / 'index.html',
-            WEB / 'fde' / 'dmv-automation' / 'index.html',
-            WEB / 'fde' / 'litigation-workflow' / 'index.html',
-            WEB / 'fde' / 'influencer-pipeline' / 'index.html',
-            WEB / 'fde' / 'logistics-loading' / 'index.html',
-            WEB / 'fde' / 'spec-coding' / 'index.html',
-            WEB / 'fde' / 'ecommerce-inventory-ads' / 'index.html',
-            WEB / 'fde' / 'trade-local-agent' / 'index.html',
-            WEB / 'fde' / 'industrial-procurement' / 'index.html',
+            WEB / 'cases' / 'customer-email' / 'index.html',
+            WEB / 'cases' / 'quotation' / 'index.html',
+            WEB / 'cases' / 'order-validation' / 'index.html',
+            WEB / 'cases' / 'vat-reconciliation' / 'index.html',
+            WEB / 'cases' / 'auto-video-editing' / 'index.html',
+            WEB / 'cases' / 'ai-team-transformation' / 'index.html',
+            WEB / 'cases' / 'manufacturing-training' / 'index.html',
+            WEB / 'cases' / 'dmv-automation' / 'index.html',
+            WEB / 'cases' / 'litigation-workflow' / 'index.html',
+            WEB / 'cases' / 'influencer-pipeline' / 'index.html',
+            WEB / 'cases' / 'logistics-loading' / 'index.html',
+            WEB / 'cases' / 'spec-coding' / 'index.html',
+            WEB / 'cases' / 'ecommerce-inventory-ads' / 'index.html',
+            WEB / 'cases' / 'trade-local-agent' / 'index.html',
+            WEB / 'cases' / 'industrial-procurement' / 'index.html',
         ]
         before=[p.read_bytes() for p in pages]
         subprocess.run(['python3','-B',str(ROOT/'build_cases.py')],check=True,capture_output=True)

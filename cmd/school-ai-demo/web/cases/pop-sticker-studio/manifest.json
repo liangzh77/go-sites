@@ -1,0 +1,24 @@
+{
+  "name": "pop-sticker-studio",
+  "version": "1.0.2",
+  "page": "https://liangz77.cn/ai-demo/cases/pop-sticker-studio/",
+  "instructions": "https://liangz77.cn/ai-demo/cases/pop-sticker-studio/install.md",
+  "archive": "https://liangz77.cn/ai-demo/cases/pop-sticker-studio/pop-sticker-studio-1.0.2.zip",
+  "sha256": "037ae550d50d300cc3e8d84c69011025f33706726a87f05dc11d4ad8c463f087",
+  "archive_root": "pop-sticker-studio",
+  "entrypoint": "SKILL.md",
+  "files": [
+    "SKILL.md",
+    "agents/openai.yaml",
+    "examples/art/pan.webp",
+    "examples/art/raw.webp",
+    "examples/art/seared.webp",
+    "examples/scene.json",
+    "references/motion.md",
+    "references/style-board.jpg",
+    "scripts/export_web.py",
+    "scripts/outline.py",
+    "scripts/render.py",
+    "scripts/stage.html"
+  ]
+}

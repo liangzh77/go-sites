@@ -3,7 +3,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlparse
 
-ROOT=Path(__file__).parent/'web/pop-sticker-studio'
+ROOT=Path(__file__).parent/'web/cases/pop-sticker-studio'
 class ProductionTest(unittest.TestCase):
     def test_install_bundle(self):
         m=json.loads((ROOT/'manifest.json').read_text());p=ROOT/Path(urlparse(m['archive']).path).name

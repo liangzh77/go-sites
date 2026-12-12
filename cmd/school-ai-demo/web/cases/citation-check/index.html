@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fcfbf8">
+<title>论文引用假文献核查 · AI Demo</title>
+<meta name="description" content="高校课程论文与毕业论文参考文献核查演示：只贴参考文献就能查，实时联查 Crossref / OpenAlex / DOI / PubMed 与中文题录，输出差异证据与追问清单，结论由教师复核。">
+<link rel="icon" href="../../favicon.svg?v=mark-1" type="image/svg+xml">
+<link rel="stylesheet" href="../../case-nav.css">
+<link rel="stylesheet" href="citation.css?v=3">
+</head>
+<body id="top">
+
+<header class="nav case-nav">
+  <a class="brand" href="../../#college"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a>
+  <a class="case-return" href="../../#college">← 全部案例</a>
+</header>
+
+<main>
+  <!-- A. Hero -->
+  <section class="hero wrap" id="hero">
+    <span class="eyebrow">高校教学 · 论文引用核查</span>
+    <h1>格式看着全对，<br><em>这篇文献真的存在吗？</em></h1>
+    <p class="sub">专注核查参考文献本身是否真实、准确：AI 拆解引文条目，程序逐条比对 Crossref / OpenAlex / DOI / PubMed 与中文题录，把「无中生有的条目、张冠李戴的 DOI、年份期刊错位」变成可核对的证据清单——结论由你下。</p>
+
+    <ol class="mech" aria-label="核查机制">
+      <li><span class="num">1</span>AI 拆解参考文献条目</li>
+      <li class="arr" aria-hidden="true">→</li>
+      <li><span class="num">2</span>Crossref / OpenAlex / DOI 实时查库</li>
+      <li class="arr" aria-hidden="true">→</li>
+      <li><span class="num">3</span>输出差异证据与追问清单（教师复核）</li>
+    </ol>
+
+    <div class="hero-cta">
+      <a class="btn btn-ink" href="#workbench">核查参考文献 ↓</a>
+      <a class="btn btn-ghost" href="#sample">先看一份典型样本 ↓</a>
+    </div>
+  </section>
+
+  <!-- B. Teaching Sample -->
+  <section class="section wrap" id="sample" aria-labelledby="sampleH">
+    <div class="section-head">
+      <span class="eyebrow">教学模拟样本 · 预置查证结果</span>
+      <h2 id="sampleH">6 条参考文献，4 类结局</h2>
+      <p>只贴参考文献就能查：点击左侧任一条文献，右侧自动定位对应的查库证据卡；点击卡片序号可反向高亮该条文献，也可按状态筛选。真实文献均经 Crossref / OpenAlex 核实。</p>
+    </div>
+
+    <div class="sample-grid">
+      <!-- Left: Paper sheet -->
+      <article class="paper" aria-label="学生提交的参考文献列表">
+        <span class="ptag">参考文献列表（教学模拟）</span>
+        <h3>生成式 AI 辅助高校课程学习的教学反思</h3>
+        <div class="pmeta">示例只含参考文献列表，不含论文正文 · 6 条（涉及真实文献均经 Crossref 核实）</div>
+
+        <div class="refs">
+          <h4>参考文献</h4>
+          <ol>
+            <li class="refli" data-refli="1" data-ref="1" data-st="ok" tabindex="0" role="button" aria-label="文献1，已核实，查看核查证据"><span class="refdot" aria-hidden="true"></span>[1] Zawacki-Richter O, Marín V I, Bond M, et al. Systematic review of research on artificial intelligence applications in higher education – where are the educators?. <i>Int J Educ Technol High Educ</i>, 2019, 16: 39. DOI:10.1186/s41239-019-0171-0</li>
+            <li class="refli" data-refli="2" data-ref="2" data-st="risk" tabindex="-1" role="button" aria-label="文献2，高度可疑，查看核查证据"><span class="refdot" aria-hidden="true"></span>[2] Li M, Wang Y. Generative AI and college writing: a multi-campus study. <i>Nat Hum Behav</i>, 2023. DOI:10.1038/nature14539</li>
+            <li class="refli" data-refli="3" data-ref="3" data-st="risk" tabindex="-1" role="button" aria-label="文献3，高度可疑，查看核查证据"><span class="refdot" aria-hidden="true"></span>[3] Chen X, Thompson R. Longitudinal effects of generative AI feedback on undergraduate academic writing self-efficacy. <i>Assess Eval High Educ</i>, 2024, 49(3): 412–428. DOI:10.1080/02602938.2024.9984127</li>
+            <li class="refli" data-refli="4" data-ref="4" data-st="warn" tabindex="-1" role="button" aria-label="文献4，信息有误，查看核查证据"><span class="refdot" aria-hidden="true"></span>[4] Bender E M, McMillan-Major A. On the dangers of stochastic parrots: can language models be too big?. <i>Journal of Artificial Intelligence Research</i>, 2024, 79: 112–128.</li>
+            <li class="refli" data-refli="5" data-ref="5" data-st="ok" tabindex="-1" role="button" aria-label="文献5，已核实，查看核查证据"><span class="refdot" aria-hidden="true"></span>[5] Vaswani A, Shazeer N, Parmar N, et al. Attention is all you need. <i>Advances in Neural Information Processing Systems</i>, 2017, 30: 5998–6008.</li>
+            <li class="refli" data-refli="6" data-ref="6" data-st="rev" tabindex="-1" role="button" aria-label="文献6，待人工复核，查看核查证据"><span class="refdot" aria-hidden="true"></span>[6] 王雪梅, 陈丽. 生成式人工智能融入高校教学的实践路径[J]. <i>现代教育技术</i>, 2022, 32(5): 88–95.</li>
+          </ol>
+        </div>
+      </article>
+
+      <!-- Right: Evidence cards -->
+      <div class="sample-cards">
+        <div class="filters" id="sampleFilters" role="group" aria-label="按核查状态筛选样本">
+          <button class="fchip" type="button" data-f="all" aria-pressed="true">全部 <span class="n">6</span></button>
+          <button class="fchip" type="button" data-f="risk" aria-pressed="false">高度可疑 <span class="n">2</span></button>
+          <button class="fchip" type="button" data-f="warn" aria-pressed="false">信息有误 <span class="n">1</span></button>
+            <button class="fchip" type="button" data-f="rev" aria-pressed="false">待人工复核 <span class="n">1</span></button>
+          <button class="fchip" type="button" data-f="ok" aria-pressed="false">已核实 <span class="n">2</span></button>
+        </div>
+        <p class="sr-only" aria-live="polite" id="filterStat"></p>
+        <div id="cardList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- C. Live Workbench -->
+  <section class="section wrap" id="workbench" aria-labelledby="wbH">
+    <div class="section-head wb-head">
+      <div class="wb-head-main">
+        <span class="eyebrow">Live Workbench · 实时查证</span>
+        <h2 id="wbH">实时核查参考文献真伪</h2>
+        <p>直接粘贴文末参考文献列表（或 BibTeX），或上传整篇论文文档（自动定位参考文献区，忽略正文内容，不核对正文引述文字）。单次最多核查前 <span id="capItems">15</span> 条文献，文本上限 <span id="capChars">12,000</span> 字。</p>
+      </div>
+      <span class="modelstat" id="modelStatus" role="status">
+        <span class="pulse" aria-hidden="true"></span>
+        正在读取核查引擎状态…
+      </span>
+    </div>
+
+    <div class="wb">
+      <div class="wb-tabs" role="tablist" aria-label="输入方式">
+        <button class="wb-tab" type="button" role="tab" id="tab-paste" aria-selected="true" aria-controls="panel-paste" tabindex="0">粘贴参考文献列表</button>
+        <button class="wb-tab" type="button" role="tab" id="tab-file" aria-selected="false" aria-controls="panel-file" tabindex="-1">上传论文或文献文档</button>
+      </div>
+
+      <div class="wb-body">
+        <div id="panel-paste" role="tabpanel" aria-labelledby="tab-paste">
+          <div class="samples-bar">
+            <button class="btn btn-ghost btn-s" type="button" id="fillA">填入测试样例 A（3 条：真文献 / 张冠李戴 DOI / 年份与载体被改）</button>
+            <button class="btn btn-ghost btn-s" type="button" id="fillB">填入测试样例 B（3 条：真文献 / 假 DOI / 中文期刊文献）</button>
+            <button class="btn btn-ghost btn-s" type="button" id="fillC">填入测试样例 C（13 条中英文混合参考文献）</button>
+          </div>
+          <textarea class="ta" id="srcText" maxlength="12000" placeholder="直接粘贴参考文献列表即可，例如：&#10;[1] Singhal K, et al. Large language models encode clinical knowledge. Nature, 2023, 620: 172-180. DOI:10.1038/s41586-023-06291-2&#10;[2] 刘洋, 周敏. 面向临床辅助决策的医疗大模型知识核验机制研究[J]. 中国数字医学, 2024, 19(4): 31-37.&#10;……支持参考文献列表、整份 BibTeX，或带正文的文档（自动忽略正文，只核查文献本身）。"></textarea>
+          <div class="ta-count"><span id="charN">0</span> / <span id="charMax">12000</span> 字</div>
+        </div>
+
+        <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
+          <div class="drop" id="drop">
+            拖拽文件到此处，或 <label for="file" class="file-pick">点击选择文件</label>
+            <input type="file" id="file" accept=".docx,.txt,.md,.bib" hidden>
+            <div class="drop-sub">支持 .docx / .txt / .md / .bib，单个文件最大 4MB（内存解析，零落盘）</div>
+          </div>
+          <div class="filechip" id="filechip" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+            <span class="fname" id="fname">论文.docx</span>
+            <span class="sz" id="fsize">0 KB</span>
+            <button class="mini" type="button" id="fremove">移除</button>
+          </div>
+        </div>
+
+        <div class="submit-row">
+          <button class="btn btn-ink" type="button" id="run" disabled>开始核查文献</button>
+          <button class="btn btn-ghost" type="button" id="clear">清空</button>
+          <span class="runstat" id="runStat" aria-live="polite"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="result" id="liveResult" aria-live="polite">
+      <div class="empty" id="resultEmpty">核查结果将在这里逐条呈现——每条文献一张证据卡，只陈述检索到的记录与差异，结论由你判断。</div>
+    </div>
+  </section>
+
+  <!-- D. Method & Boundaries -->
+  <section class="section wrap" id="boundary" aria-labelledby="bdH">
+    <div class="section-head">
+      <span class="eyebrow">方法与边界</span>
+      <h2 id="bdH">查证讲证据，定性留给人</h2>
+    </div>
+    <div class="bounds">
+      <div class="bound">
+        <h3><span class="bn">1</span>收录范围边界</h3>
+        核对基于 Crossref / OpenAlex / DOI.org / PubMed 等公开学术数据库。无国际 DOI 的中文期刊、图书与学位论文未检出属正常范围，系统一律标记「待人工复核」并提供知网/万方检索词，不据此判定问题。
+      </div>
+      <div class="bound">
+        <h3><span class="bn">2</span>年份浮动边界</h3>
+        Online First 网络首发与正式刊出跨年 1 年是常见出版现象，年份差异在 ±1 年以内仅作备注提示，不计入「信息有误」；外部学术库偶发超时也会安全降级为「待人工复核」。
+      </div>
+      <div class="bound">
+        <h3><span class="bn">3</span>复核与沟通边界</h3>
+        本工具只展示数据库检索事实与字段差异。发现疑点后，建议通过「请学生提供原文 PDF 首页或检索截图 + 课堂/答辩口头追问核心方法与数据出处」进一步确认，不单凭工具结果下定论。
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap">AI Demo · 高校论文引用核查 — 证据来自公开学术数据库，结论由教师复核作出。</div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="citation.js?v=4"></script>
+<script src="../../case-nav.js"></script>
+</body>
+</html>

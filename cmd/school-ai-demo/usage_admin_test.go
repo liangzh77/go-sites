@@ -150,7 +150,7 @@ func TestUsageAdminVisitsTab(t *testing.T) {
 		t.Fatalf("visits tab status: %d", w.Code)
 	}
 	body := w.Body.String()
-	for _, needle := range []string{"页面访问统计", "203.0.113.10", "198.51.100.7", `href="/ai-demo/fde/auto-video-editing/"`, "FDE/智能自动视频剪辑与自建云渲染", "FDE/AI 时代研发团队流程与协作改造", "外贸/报价准备与审批", "page-pop", "今日访问<strong>2</strong>", "近 30 天访问<strong>3</strong>", "近 30 天独立 IP<strong>2</strong>"} {
+	for _, needle := range []string{"页面访问统计", "203.0.113.10", "198.51.100.7", `href="/ai-demo/cases/auto-video-editing/"`, "FDE/智能自动视频剪辑与自建云渲染", "FDE/AI 时代研发团队流程与协作改造", "外贸/报价准备与审批", "page-pop", "今日访问<strong>2</strong>", "近 30 天访问<strong>3</strong>", "近 30 天独立 IP<strong>2</strong>"} {
 		if !strings.Contains(body, needle) {
 			t.Errorf("missing %q in visits tab", needle)
 		}

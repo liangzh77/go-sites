@@ -580,12 +580,12 @@ func TestCitationEndToEndAPIQuotaUsageOriginAndSubpage(t *testing.T) {
 	svc.academic = verifier
 
 	// 1. Subdirectory static page 200 OK & trailing slash redirect
-	pageRec := do(t, svc, httptest.NewRequest(http.MethodGet, defaultBasePath+"/college/citation-check/", nil))
+	pageRec := do(t, svc, httptest.NewRequest(http.MethodGet, defaultBasePath+"/cases/citation-check/", nil))
 	if pageRec.Code != http.StatusOK || !strings.Contains(pageRec.Body.String(), "论文引用假文献核查") {
 		t.Fatalf("subpage status = %d", pageRec.Code)
 	}
-	redirRec := do(t, svc, httptest.NewRequest(http.MethodGet, defaultBasePath+"/college/citation-check", nil))
-	if redirRec.Code != http.StatusMovedPermanently || redirRec.Header().Get("Location") != defaultBasePath+"/college/citation-check/" {
+	redirRec := do(t, svc, httptest.NewRequest(http.MethodGet, defaultBasePath+"/cases/citation-check", nil))
+	if redirRec.Code != http.StatusMovedPermanently || redirRec.Header().Get("Location") != defaultBasePath+"/cases/citation-check/" {
 		t.Fatalf("subpage redirect = %d loc=%q", redirRec.Code, redirRec.Header().Get("Location"))
 	}
 
@@ -659,9 +659,12 @@ func TestCitationEndToEndAPIQuotaUsageOriginAndSubpage(t *testing.T) {
 		t.Fatalf("unexpected usage sources: %+v", days)
 	}
 
-	// Verify usage_admin resolvePage mapping
-	if href, title := resolvePage("/ai-demo/college/citation-check/"); href != "/ai-demo/college/citation-check/" || title != citationUsageSource {
-		t.Fatalf("resolvePage = (%q, %q)", href, title)
+	// Verify usage_admin resolvePage mapping (both canonical /cases/ and legacy /college/)
+	if href, title := resolvePage("/ai-demo/cases/citation-check/"); href != "/ai-demo/cases/citation-check/" || title != citationUsageSource {
+		t.Fatalf("resolvePage canonical = (%q, %q)", href, title)
+	}
+	if href, title := resolvePage("/ai-demo/college/citation-check/"); href != "/ai-demo/cases/citation-check/" || title != citationUsageSource {
+		t.Fatalf("resolvePage legacy = (%q, %q)", href, title)
 	}
 
 	// 5. Multipart .docx upload test (consumes 2nd quota slot)

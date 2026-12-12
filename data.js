@@ -1310,7 +1310,7 @@ window.WEBPAGES_DATA = {
             },
             {
               "名称": "论文引用核查",
-              "地址": "https://liangz77.cn/ai-demo/college/citation-check/",
+              "地址": "https://liangz77.cn/ai-demo/cases/citation-check/",
               "备注": "中国 | 直连 | 免费",
               "功能": "参考文献真伪在线核查：粘贴参考文献或上传论文文档，自动联查 Crossref / OpenAlex / DOI / arXiv / PubMed 与中文学术题录，标出未检出条目、张冠李戴 DOI 及作者年份期刊出入"
             },
