@@ -442,16 +442,13 @@
   max-height: 80px; overflow-y: auto; line-height: 1.7;
 }
 
-/* ── 画廊卡片网格 ────────────────────────────────────────────────────────── */
+/* ── 画廊卡片网格（统一 3 列等宽） ────────────────────────────────────────── */
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
   margin-bottom: 34px;
 }
-
-/* 范例画廊：统一 2 列等宽排布（2 + 2 + 1） */
-#showcase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .fig-card {
   background: var(--bg-1);
@@ -833,14 +830,19 @@
 .fig-card:hover .fig-cta { transform: translateX(4px); }
 
 /* ── 响应式 ──────────────────────────────────────────────────────────────── */
+@media (max-width: 1240px) {
+  .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 980px) {
   .workspace-shell { grid-template-columns: 1fr; }
   .workbench-aside { height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--border); }
-  #showcase-grid { grid-template-columns: 1fr; }
   .lightbox-grid { grid-template-columns: 1fr; }
   .topbar { flex-wrap: wrap; height: auto; padding: 10px 16px; row-gap: 8px; }
   .topbar::after { display: none; }
   .admin-stats { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 680px) {
+  .cards-grid { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
