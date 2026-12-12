@@ -416,6 +416,13 @@
     note: () => '邮箱注册立赠 50 积分（10 分/张）', cta: '介绍与体验',
     open: () => { window.location.href = BASE + '/production/figure-studio/'; },
   }, {
+    key: 'poster-studio', cat: 'production', cover: 'poster', title: 'Poster Studio · 学术海报',
+    glyph: '海报', typeLabel: '在线工作台',
+    desc: '输入 arXiv 论文链接或上传 PDF / LaTeX 源码，选定版式、画幅、配色与中英文，自动提取论文原图并编译印刷级单页 PDF 与可编辑 LaTeX 源码包，支持多版本微调。',
+    tags: () => ['arXiv / PDF 直出', { text: '印刷级 PDF + LaTeX 源码', outline: true }],
+    note: () => '新机赠 20 分 · 注册再赠 20 分（10 分/张）', cta: '介绍与体验',
+    open: () => { window.location.href = BASE + '/production/poster-studio/'; },
+  }, {
     key: 'motion-studio', cat: 'production', cover: 'motion', title: 'Motion Studio · 动态视频',
     glyph: '动效', typeLabel: '在线工作台',
     desc: '从 24 款参考动效里挑一种风格，定好主题、时长与横竖画幅，在线渲染 1080p 动态视频；还能对着成品按版本继续改细节，直接下载 MP4。',
@@ -488,6 +495,8 @@
     }).join('');
     const cover = d.cover === 'figure'
       ? '<img class="shot" src="production/figure-studio/poster.jpg" alt="" width="190" height="107" loading="lazy">'
+      : d.cover === 'poster'
+      ? '<img class="shot" src="production/poster-studio/poster.jpg" alt="" width="190" height="107" loading="lazy">'
       : d.cover === 'motion'
       ? '<img class="shot" src="production/motion-studio/poster.jpg" alt="" width="190" height="107" loading="lazy">'
       : d.cover === 'ink'

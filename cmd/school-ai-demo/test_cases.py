@@ -141,6 +141,24 @@ class CasesTest(unittest.TestCase):
             self.assertNotIn(removed, page)
         self.assertNotIn('target="_blank"', page.split('</header>')[0])
 
+    def test_poster_studio_production_card_and_detail_page(self):
+        app_js = (WEB / 'app.js').read_text()
+        page = (WEB / 'production' / 'poster-studio' / 'index.html').read_text()
+        self.assertTrue((WEB / 'production' / 'poster-studio' / 'poster.jpg').is_file())
+        self.assertIn("key: 'poster-studio'", app_js)
+        self.assertIn("BASE + '/production/poster-studio/'", app_js)
+        self.assertIn('production/poster-studio/poster.jpg', app_js)
+        for text in [
+            'href="../../#production"',
+            'src="../../logo.svg"',
+            'href="../../case-nav.css"',
+            'href="https://liangz77.cn/poster-studio/" target="_blank"',
+            'src="poster.jpg"',
+            'tikzposter',
+        ]:
+            self.assertIn(text, page)
+        self.assertNotIn('target="_blank"', page.split('</header>')[0])
+
     def test_fde_pages_content_and_anonymization(self):
         p0a = (WEB / 'fde' / 'auto-video-editing' / 'index.html').read_text()
         p0b = (WEB / 'fde' / 'ai-team-transformation' / 'index.html').read_text()

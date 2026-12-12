@@ -85,6 +85,8 @@ var pageTitles = map[string]string{
 	"/ai-demo/school/essay-review.html":                    "学校/批改作文",
 	"/ai-demo/school/math-review.html":                     "学校/数学判卷",
 	"/ai-demo/college/citation-check/":                     "高校/论文引用假文献核查",
+	"/ai-demo/production/figure-studio/":                   "制作/Figure Studio 科研插画",
+	"/ai-demo/production/poster-studio/":                   "制作/Poster Studio 学术海报",
 	"/ai-demo/production/motion-studio/":                   "制作/Motion Studio 动态视频",
 	"/ai-demo/production/pop-sticker-studio/":              "制作/波普贴纸工作室",
 	"/ai-demo/production/ink-story-film/":                  "制作/水墨视频",
