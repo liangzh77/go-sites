@@ -265,13 +265,13 @@
       verdict: 'manual_check',
       verdictLabel: '待人工复核',
       reasonTag: '知网/万方闭源库 · 一键跳转核对',
-      evidenceSummary: '已检索国际开放库（Crossref / OpenAlex / EuropePMC）未命中。因知网（CNKI）、万方、维普未开放免登录公共查询接口，无国际 DOI 的中文期刊未检出属正常边界；可直接点击下方「百度学术核对」或「万方检索」一键查验真伪。',
+      evidenceSummary: '已检索国际开放库（Crossref / OpenAlex / EuropePMC）未命中，且本次未启用联网题录检索（百度搜索额度或配置不可用），因此还不能判断该标题是否存在。可用下方按钮到百度学术或万方自查一次。',
       sourcesChecked: ['Crossref', 'OpenAlex', 'EuropePMC'],
       sourceHits: { Crossref: 'miss', OpenAlex: 'miss', EuropePMC: 'miss' },
       matchedWork: null,
       diffs: [],
       claimAnalysis: '',
-      teacherQuestion: '第 [6] 条为无国际 DOI 的中文期刊文献，请点击右侧按钮复制检索词，前往知网（CNKI）或万方核对刊期与页码。',
+      teacherQuestion: '第 [6] 条为无国际 DOI 的中文期刊文献，本次联网题录检索不可用，请点击右侧按钮到百度学术或万方核对刊期与页码。',
       searchQuery: '王雪梅 生成式人工智能融入高校教学的实践路径 现代教育技术 2022',
     },
   ];
@@ -386,9 +386,13 @@
         const label = escapeHTML(e.title || u || '');
         return `<li>${u ? `<a href="${escapeHTML(u)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>` : label}</li>`;
       }).join('');
+      const total = Number(item.webSearchCount) || item.webEvidence.length;
+      const head = total > item.webEvidence.length
+        ? `百度题录检索（共返回 ${total} 条，以下是与你这条题目相关的 ${item.webEvidence.length} 条）`
+        : `百度题录检索（共 ${item.webEvidence.length} 条相关网页）`;
       evidenceHTML += `
         <div class="webhits">
-          <h5>百度全网题录检索（命中 ${item.webEvidence.length} 条相关网页）</h5>
+          <h5>${escapeHTML(head)}</h5>
           <ul>${rows}</ul>
         </div>`;
     }
@@ -417,7 +421,7 @@
     const actionBtns = [];
     const lookupTerm = String(item.parsed?.title || item.searchQuery || '').trim();
     if (item.parsed?.lang === 'zh' && item.searchQuery) {
-      if (item.verdict !== 'verified' && lookupTerm) {
+      if (item.verdict === 'manual_check' && lookupTerm) {
         const zhQ = encodeURIComponent([item.parsed?.title, (item.parsed?.authors || [])[0] || ''].filter(Boolean).join(' ') || lookupTerm);
         actionBtns.push(`<a class="mini" href="https://xueshu.baidu.com/s?wd=${zhQ}" target="_blank" rel="noopener noreferrer">百度学术核对 ↗</a>`);
         actionBtns.push(`<a class="mini" href="https://s.wanfangdata.com.cn/paper?q=${zhQ}" target="_blank" rel="noopener noreferrer">万方检索 ↗</a>`);

@@ -189,6 +189,7 @@ type citationDiff struct {
 type citationItemResult struct {
 	ID              string             `json:"id"`
 	WebEvidence     []webEvidence      `json:"webEvidence,omitempty"`
+	WebSearchCount  int                `json:"webSearchCount,omitempty"`
 	Marker          string             `json:"marker"`
 	RawCitation     string             `json:"rawCitation"`
 	Parsed          citationParsedView `json:"parsed"`
@@ -2062,6 +2063,23 @@ func isScholarlyDomain(rawURL string) bool {
 	return false
 }
 
+// filterRelevantWebEvidence drops search noise: a hit is kept only when it
+// actually contains the citation title, or scores a decent fuzzy title match.
+func filterRelevantWebEvidence(title string, evidence []webEvidence) []webEvidence {
+	target := normalizeForTitleMatch(title)
+	if target == "" {
+		return nil
+	}
+	out := make([]webEvidence, 0, len(evidence))
+	for _, e := range evidence {
+		hay := normalizeForTitleMatch(e.Title + " " + e.Snippet)
+		if strings.Contains(hay, target) || titleSimilarity(title, e.Title) >= 0.45 {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // normalizeForTitleMatch strips punctuation and whitespace so that a web page
 // title containing the same Chinese article title is detected reliably.
 func normalizeForTitleMatch(s string) string {
@@ -2377,10 +2395,12 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 						baiduHit = bestWebTitleHit(item.Title, evidence)
 					}
 				}
-				if len(evidence) > 4 {
-					evidence = evidence[:4]
+				relevant := filterRelevantWebEvidence(item.Title, evidence)
+				if len(relevant) > 4 {
+					relevant = relevant[:4]
 				}
-				res.WebEvidence = evidence
+				res.WebEvidence = relevant
+				res.WebSearchCount = baiduHitCount
 			}
 		}
 	}
@@ -2537,13 +2557,24 @@ func (v *academicVerifier) verifyBibliographicItem(ctx context.Context, item ext
 			return res
 		}
 		if baiduSearched {
+			// Two passes (open web, then 百度学术/万方/知网/维普 only) both came back
+			// without the title: report that as a finding instead of sending the
+			// teacher to redo the same search by hand.
+			if baiduHitCount >= 5 && utf8.RuneCountInString(strings.TrimSpace(item.Title)) >= 8 {
+				res.Verdict = verdictHighRisk
+				res.VerdictLabel = verdictLabelFor(verdictHighRisk)
+				res.ReasonTag = "全库题录未匹配 · 标题未检出"
+				res.EvidenceSummary = fmt.Sprintf("已检索国际开放库，并通过百度搜索做了两轮题录核对：第一轮按「标题 + 作者 + 期刊 + 年份」全网检索，第二轮把范围限定在百度学术 / 万方 / 知网 / 维普。两轮共返回 %d 条结果，均未出现与本条题目一致的题录页。正规收录的中文期刊论文通常至少有公开题录页，建议让学生提供原文 PDF 首页或数据库检索截图；若拿不出原文，可视为该标题无法核实。",
+					baiduHitCount)
+				return res
+			}
 			setManualCheck(&res, "中文题录未命中 · 一键跳转核对",
-				fmt.Sprintf("已检索国际开放库（%s），并通过百度搜索做了两轮题录核对：先按「标题+作者+期刊+年份」全网检索，再把检索范围限定到百度学术 / 万方 / 知网 / 维普等学术站点，累计返回 %d 条结果，均未出现与题目完全一致的题录页。未命中不代表文献不存在（付费库收录未对公网开放），请点击下方「百度学术核对」或「万方检索」逐条确认。",
+				fmt.Sprintf("已检索国际开放库（%s），并通过百度搜索两轮题录核对（全网 + 限定百度学术/万方/知网/维普），共返回 %d 条结果，均未出现与本条题目一致的题录页；因检索结果偏少不足以定论，仍建议人工核对一次。",
 					strings.Join(res.SourcesChecked, " / "), baiduHitCount))
 			return res
 		}
 		setManualCheck(&res, "知网/万方闭源库 · 一键跳转核对",
-			"已检索国际开放库（"+strings.Join(res.SourcesChecked, " / ")+"）未命中。因知网（CNKI）、万方、维普未开放免登录公共查询接口，国内无国际 DOI 的中文期刊未检出属正常边界；可直接点击下方「百度学术核对」或「万方检索」一键查验真伪。")
+			"已检索国际开放库（"+strings.Join(res.SourcesChecked, " / ")+"）未命中，且本次未启用联网题录检索（百度搜索额度或配置不可用），因此还不能判断该标题是否存在。可用下方按钮到百度学术或万方自查一次。")
 		return res
 	}
 
@@ -2802,6 +2833,10 @@ func defaultTeacherQuestion(r *citationItemResult) string {
 	case verdictVerified:
 		return ""
 	case verdictHighRisk:
+		if strings.Contains(r.ReasonTag, "题录未匹配") {
+			return fmt.Sprintf("第 %s 条文献按标题在开放学术库和百度学术 / 万方 / 知网 / 维普两轮题录检索中都没有匹配记录；请学生提供原文 PDF 首页或数据库检索截图，若无原文请删除该引用并补充真实来源。",
+				r.Marker)
+		}
 		if r.DOIActualWork != nil {
 			return fmt.Sprintf("第 %s 条参考文献所附 DOI（%s）实际指向 %d 年文献《%s》，且开放学术库未检索到所写标题；请核对引文来源并补充原文 PDF 首页或数据库检索截图。",
 				r.Marker, r.Parsed.DOI, r.DOIActualWork.Year, r.DOIActualWork.Title)

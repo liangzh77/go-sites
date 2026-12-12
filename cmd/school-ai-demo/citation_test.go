@@ -1196,3 +1196,78 @@ func TestVerifyAllStreamEmitsEachItem(t *testing.T) {
 		t.Fatalf("results out of order: %+v", results)
 	}
 }
+
+func TestChineseTitleNotFoundAfterBothBaiduPasses(t *testing.T) {
+	// Two passes (open web + site-restricted) return plenty of results, none of
+	// them carrying the citation title: that is now reported as a finding rather
+	// than sending the teacher to repeat the same search by hand.
+	var mu sync.Mutex
+	calls := 0
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/crossref"), strings.HasPrefix(r.URL.Path, "/openalex"),
+			strings.HasPrefix(r.URL.Path, "/europepmc"), strings.HasPrefix(r.URL.Path, "/pubmed"):
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"message":{"items":[]},"results":[],"resultList":{"result":[]}}`))
+		case strings.HasPrefix(r.URL.Path, "/doi"):
+			w.WriteHeader(http.StatusNotFound)
+		case strings.HasPrefix(r.URL.Path, "/baidu"):
+			mu.Lock()
+			calls++
+			n := calls
+			mu.Unlock()
+			var refs []string
+			for i := 1; i <= 6; i++ {
+				refs = append(refs, fmt.Sprintf(`{"title":"学术规范制度 %d","url":"https://example.edu/rules%d","content":"科研诚信与学术规范"}`, i*n, i*n))
+			}
+			_, _ = w.Write([]byte(`{"code":0,"references":[` + strings.Join(refs, ",") + `]}`))
+		default:
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{}`))
+		}
+	}))
+	defer mock.Close()
+
+	verifier := &academicVerifier{
+		http:           mock.Client(),
+		crossrefBase:   mock.URL + "/crossref",
+		openalexBase:   mock.URL + "/openalex",
+		doiBase:        mock.URL + "/doi",
+		pubmedBase:     mock.URL + "/pubmed",
+		europepmcBase:  mock.URL + "/europepmc",
+		baiduBase:      mock.URL + "/baidu",
+		baiduKey:       "test-key",
+		userAgent:      citationUserAgent,
+		crossrefPacer:  newHostPacer(2, 0),
+		openalexPacer:  newHostPacer(3, 0),
+		pubmedPacer:    newHostPacer(2, 0),
+		europepmcPacer: newHostPacer(3, 0),
+		baiduPacer:     newHostPacer(2, 0),
+		cache:          make(map[string]cachedHTTPResponse),
+	}
+
+	res := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+		ID: "13", Marker: "[13]",
+		Title:   "高校论文引用规范与学术诚信建设研究",
+		Authors: []string{"陈立"},
+		Year:    2018,
+		Venue:   "教育评论",
+		Pages:   "102-108",
+		Lang:    "zh", DocType: "journal",
+	})
+	if res.Verdict != verdictHighRisk {
+		t.Fatalf("expected high_risk after two fruitless passes, got %s (%s)", res.Verdict, res.EvidenceSummary)
+	}
+	if !strings.Contains(res.ReasonTag, "题录未匹配") {
+		t.Fatalf("reason tag = %q", res.ReasonTag)
+	}
+	if len(res.WebEvidence) != 0 {
+		t.Fatalf("irrelevant search noise must not be shown, got %+v", res.WebEvidence)
+	}
+	if res.WebSearchCount < 5 {
+		t.Fatalf("expected the real result count to be reported, got %d", res.WebSearchCount)
+	}
+	if q := defaultTeacherQuestion(&res); !strings.Contains(q, "题录检索") {
+		t.Fatalf("teacher question should reflect the search, got %q", q)
+	}
+}
