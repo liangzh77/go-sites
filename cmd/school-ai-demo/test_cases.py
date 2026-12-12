@@ -129,10 +129,16 @@ class CasesTest(unittest.TestCase):
             'href="../../case-nav.css"',
             'https://liangz77.cn/motion-studio/',
             'workbench.jpg',
-            '24 款',
-            'Remotion + FFmpeg',
+            'poster-01.jpg',
+            'poster-41.jpg',
+            'poster-44.jpg',
+            'poster-46.jpg',
+            'class="sound-btn"',
+            '24 款现成风格',
         ]:
             self.assertIn(text, page)
+        for removed in ['试填灵感', '规格与入口']:
+            self.assertNotIn(removed, page)
         self.assertNotIn('target="_blank"', page.split('</header>')[0])
 
     def test_fde_pages_content_and_anonymization(self):
