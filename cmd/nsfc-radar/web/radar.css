@@ -118,6 +118,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: none; box-
   min-height: 56px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
 }
 .brand {
@@ -133,32 +134,48 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: none; box-
 .brand-name { font: 700 15.5px/1.2 var(--font-serif); letter-spacing: 0.01em; }
 .brand-sub { font: 600 10.5px/1.1 var(--font-mono); color: var(--ink-3); letter-spacing: 0.04em; }
 
+.hot-words-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 9px;
+  padding-bottom: 9px;
+  border-bottom: 1px dashed var(--line);
+}
+.hot-words-label {
+  color: var(--amber);
+}
 .hot-words {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
   flex: 1;
-  padding: 4px 2px;
+  min-width: 0;
 }
-.hot-words::-webkit-scrollbar { display: none; }
 .hot-words button {
-  flex-shrink: 0;
-  border: 1px solid var(--line);
-  background: var(--paper-0);
+  border: 1px dashed var(--line-strong);
+  background: var(--paper-1);
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
-  padding: 5px 11px;
+  padding: 3px 10px;
   border-radius: var(--r-pill);
   cursor: pointer;
   transition: transform 0.16s var(--ease-spring), border-color 0.16s, background 0.16s, color 0.16s;
 }
+.hot-words button::before {
+  content: "# ";
+  color: var(--amber);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
 .hot-words button:hover, .hot-words button.active {
-  border-color: var(--indigo);
-  background: var(--indigo-soft);
-  color: var(--indigo);
+  border-style: solid;
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-weight: 600;
   transform: translateY(-1px);
 }
 
@@ -1103,7 +1120,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: none; box-
 }
 @media (max-width: 560px) {
   .wrap, .topbar-inner { padding-left: 14px; padding-right: 14px; }
-  .hot-words { display: none; }
+  .hot-words-bar { align-items: flex-start; flex-direction: column; gap: 6px; }
   .decoder-open-btn span { display: none; }
   .search-kbd { display: none; }
   .card-list { max-height: none; }

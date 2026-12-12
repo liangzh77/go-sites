@@ -16,7 +16,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="./radar.css?v=20261212-2">
+  <link rel="stylesheet" href="./radar.css?v=20261212-3">
 </head>
 <body>
   <!-- ============ TOPBAR ============ -->
@@ -34,18 +34,6 @@
           <span class="brand-sub" lang="en" translate="no">NSFC Intelligence</span>
         </div>
       </a>
-
-      <nav class="hot-words" id="hotWords" aria-label="2026 飙升选题风口词">
-        <button type="button" data-q="大模型">大模型推理</button>
-        <button type="button" data-q="智能体">智能体安全</button>
-        <button type="button" data-q="脑机接口">脑机接口</button>
-        <button type="button" data-q="低空">低空经济</button>
-        <button type="button" data-q="电池">钠电/固态电池</button>
-        <button type="button" data-q="肿瘤">肿瘤微环境</button>
-        <button type="button" data-q="供应链">供应链韧性</button>
-        <button type="button" data-q="遥感">极地/月球遥感</button>
-        <button type="button" data-q="量子">量子调控</button>
-      </nav>
 
       <div class="topbar-right">
         <button class="sync-pill" id="syncPill" type="button" title="点击检查基金委官网与 OpenAlex 最新增量（10分钟冷却保护）">
@@ -102,6 +90,22 @@
           <span class="mono">8位</span> 批准号破译
         </button>
       </form>
+
+      <div class="hot-words-bar">
+        <span class="flabel hot-words-label">热门选题试搜</span>
+        <nav class="hot-words" id="hotWords" aria-label="2026 热门研究主题快捷试搜">
+          <button type="button" data-q="大模型">大模型推理</button>
+          <button type="button" data-q="智能体">智能体安全</button>
+          <button type="button" data-q="脑机接口">脑机接口</button>
+          <button type="button" data-q="低空">低空经济</button>
+          <button type="button" data-q="电池">钠电/固态电池</button>
+          <button type="button" data-q="肿瘤">肿瘤微环境</button>
+          <button type="button" data-q="供应链">供应链韧性</button>
+          <button type="button" data-q="遥感">极地/月球遥感</button>
+          <button type="button" data-q="量子">量子调控</button>
+          <button type="button" data-q="催化">CO2 光电催化</button>
+        </nav>
+      </div>
 
       <div class="filter-bar" id="filterBar">
         <div class="filter-line">
@@ -350,6 +354,6 @@
   </aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <script src="./radar.js?v=20261212-2"></script>
+  <script src="./radar.js?v=20261212-3"></script>
 </body>
 </html>
