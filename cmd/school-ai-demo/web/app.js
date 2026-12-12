@@ -200,7 +200,6 @@
   const demoCats = (d) => Array.isArray(d.cats) && d.cats.length ? d.cats : (d.cat ? [d.cat] : []);
 
   const FDE_EXTRA_CATS = {
-    'fde-auto-video-editing': ['production'],
     'fde-influencer-pipeline': ['trade'],
     'fde-logistics-loading': ['trade'],
     'fde-ecommerce-inventory-ads': ['trade'],
