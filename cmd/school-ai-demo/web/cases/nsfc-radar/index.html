@@ -9,7 +9,7 @@
   <link rel="icon" href="../../favicon.svg?v=mark-1">
   <link rel="stylesheet" href="../../app.css?v=college-2">
   <link rel="stylesheet" href="../../case-nav.css">
-  <link rel="stylesheet" href="radar-intro.css?v=20261212-2">
+  <link rel="stylesheet" href="radar-intro.css?v=20261212-3">
 </head>
 <body>
   <header class="nav case-nav">
@@ -18,19 +18,59 @@
   </header>
 
   <main id="main" class="nr-page">
-    <!-- 这是干什么的 -->
-    <section class="nr-hero nr-wrap">
-      <p class="nr-crumb">高校科研　/　国自然申报助手</p>
-      <h1 class="nr-hero-title">看清今年哪些选题拿了国自然，<br><em>资助多少、该报哪个口</em>。</h1>
-      <p class="nr-hero-sub">
-        一个帮科研人员在动笔写本子前<strong>找准选题方向、看清资助风口、选对申报学部</strong>的在线查询工具。
-        把分散在高校公开立项、最新论文基金致谢和基金委官方指南里的信息聚到一处，输入关键词就能直接查。
-      </p>
-      <div class="nr-hero-cta">
-        <a class="nr-btn nr-btn--primary" href="https://liangz77.cn/nsfc-radar/" target="_blank" rel="noopener noreferrer">打开国自然选题雷达 ↗</a>
-        <span class="nr-hero-note">免费直连 · 无需注册</span>
-      </div>
-    </section>
+    <!-- 首屏：这是干什么的 -->
+    <div class="nr-hero-band">
+      <section class="nr-hero nr-wrap">
+        <div class="nr-hero-copy">
+          <p class="nr-crumb"><span class="nr-crumb-dot" aria-hidden="true"></span>高校科研 · 国自然申报助手</p>
+          <h1 class="nr-hero-title">看清今年哪些选题拿了国自然，<br><em>资助多少、该报哪个口</em>。</h1>
+          <p class="nr-hero-sub">
+            一个帮科研人员在动笔写本子前<strong>找准选题方向、看清资助风口、选对申报学部</strong>的在线查询工具。
+            把分散在高校公开立项、最新论文基金致谢和基金委官方指南里的信息聚到一处，输入关键词就能直接查。
+          </p>
+          <div class="nr-hero-cta">
+            <a class="nr-btn nr-btn--primary" href="https://liangz77.cn/nsfc-radar/" target="_blank" rel="noopener noreferrer">
+              <span>打开国自然选题雷达</span>
+              <span class="nr-ar" aria-hidden="true">↗</span>
+            </a>
+            <span class="nr-hero-note">免费直连 · 无需注册</span>
+          </div>
+        </div>
+
+        <!-- 极简视觉预览卡：一眼看懂雷达界面给出哪三类参考 -->
+        <aside class="nr-preview" aria-label="功能效果示意">
+          <div class="nr-preview-bar">
+            <span class="nr-dot"></span><span class="nr-dot"></span><span class="nr-dot"></span>
+            <span class="nr-preview-url">liangz77.cn/nsfc-radar</span>
+          </div>
+          <div class="nr-preview-body">
+            <div class="nr-preview-search">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><line x1="20" y1="20" x2="16.4" y2="16.4"/></svg>
+              <span>输入研究关键词，如「大模型」「肿瘤免疫」…</span>
+            </div>
+            <div class="nr-preview-items">
+              <div class="nr-pv-row">
+                <span class="nr-pv-pill p-indigo">立项真题</span>
+                <span class="nr-pv-text">当年与历年获批题目、常见拟题句式</span>
+              </div>
+              <div class="nr-pv-row">
+                <span class="nr-pv-pill p-cinnabar">官方指南</span>
+                <span class="nr-pv-text">专项 / 重大 / 联合基金方向与资助档位</span>
+              </div>
+              <div class="nr-pv-row">
+                <span class="nr-pv-pill p-teal">报口参考</span>
+                <span class="nr-pv-text">各科学部立项占比与推荐申报代码</span>
+              </div>
+            </div>
+            <div class="nr-pv-bars" aria-hidden="true">
+              <div class="nr-pv-bar"><span>信息部 F</span><i><b style="width:68%;--bar:#2451b3"></b></i><em>68%</em></div>
+              <div class="nr-pv-bar"><span>交叉部 T</span><i><b style="width:21%;--bar:#0f7b6c"></b></i><em>21%</em></div>
+              <div class="nr-pv-bar"><span>医学部 H</span><i><b style="width:11%;--bar:#b04a1f"></b></i><em>11%</em></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+    </div>
 
     <!-- 01 · 什么人需要 -->
     <section class="nr-sec nr-wrap" aria-labelledby="who-h">
@@ -39,18 +79,33 @@
         <h2 id="who-h">谁最适合在申报前用它？</h2>
       </header>
       <div class="nr-grid3">
-        <article class="nr-card">
-          <span class="nr-tag nr-tag--indigo">青年学者 · 博士后</span>
+        <article class="nr-card" style="--accent:#2451b3;--accent-bg:rgba(36,81,179,0.08)">
+          <div class="nr-card-top">
+            <span class="nr-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
+            </span>
+            <span class="nr-tag">青年学者 · 博士后</span>
+          </div>
           <h3>准备首次申报青基或面上</h3>
           <p>摸不清今年哪些方向容易获批、题目怎么起更贴近评审习惯，想先看一批真实立项样本再动笔。</p>
         </article>
-        <article class="nr-card">
-          <span class="nr-tag nr-tag--teal">高校教师 · 课题组</span>
+        <article class="nr-card" style="--accent:#0f7b6c;--accent-bg:rgba(15,123,108,0.09)">
+          <div class="nr-card-top">
+            <span class="nr-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="2.5"/></svg>
+            </span>
+            <span class="nr-tag">高校教师 · 课题组</span>
+          </div>
           <h3>正在凝练明年的新选题</h3>
           <p>想快速掌握同行最新获批动态，以及基金委近期在专项、重大、联合基金里重点布局的方向。</p>
         </article>
-        <article class="nr-card">
-          <span class="nr-tag nr-tag--cinnabar">医院科研 · 科研管理</span>
+        <article class="nr-card" style="--accent:#b04a1f;--accent-bg:rgba(176,74,31,0.10)">
+          <div class="nr-card-top">
+            <span class="nr-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M8 10h8M8 14h5"/><path d="M12 7v10" opacity="0"/></svg>
+            </span>
+            <span class="nr-tag">医院科研 · 科研管理</span>
+          </div>
           <h3>需要辅助判断报口与额度</h3>
           <p>涉及临床或学科交叉时，快速对照不同学部的立项分布和常见资助档位，减少报口偏差。</p>
         </article>
@@ -66,44 +121,50 @@
       <div class="nr-problems">
         <article class="nr-problem">
           <div class="nr-prob-q">
-            <span class="nr-badge">痛点 1</span>
+            <span class="nr-badge">痛点 01</span>
             <h3>当年立项名单分散，很多高校锁在内网查不到</h3>
           </div>
+          <span class="nr-prob-arrow" aria-hidden="true">→</span>
           <p class="nr-prob-a">聚合公网可查的高校立项真题，并从最新发表的学术论文致谢中提取新获批基金号，让原本分散的信息在一个页面就能搜到。</p>
         </article>
         <article class="nr-problem">
           <div class="nr-prob-q">
-            <span class="nr-badge">痛点 2</span>
+            <span class="nr-badge">痛点 02</span>
             <h3>只凭往年经验定题，看不准眼下的资助风口</h3>
           </div>
+          <span class="nr-prob-arrow" aria-hidden="true">→</span>
           <p class="nr-prob-a">同步基金委全年滚动发布的专项、重大与联合基金指南，明确列出官方点名资助的具体方向与大致经费范围，避免盲目撞题。</p>
         </article>
         <article class="nr-problem">
           <div class="nr-prob-q">
-            <span class="nr-badge">痛点 3</span>
+            <span class="nr-badge">痛点 03</span>
             <h3>交叉选题拿不准报哪个学部，经费心里没底</h3>
           </div>
+          <span class="nr-prob-arrow" aria-hidden="true">→</span>
           <p class="nr-prob-a">输入研究关键词即可对比不同科学部的立项分布与历年资助档位，帮助你判断该报信息、医学、工材还是交叉科学部。</p>
         </article>
       </div>
     </section>
 
-    <!-- 03 · 这是干什么的 / 核心功能 -->
+    <!-- 03 · 核心功能 -->
     <section class="nr-sec nr-wrap" aria-labelledby="what-h">
       <header class="nr-sec-head">
         <p class="nr-kicker">03 · 核心功能</p>
         <h2 id="what-h">打开之后能直接做什么</h2>
       </header>
       <div class="nr-grid3">
-        <article class="nr-card nr-card--flat">
+        <article class="nr-feat">
+          <span class="nr-feat-no">01</span>
           <h3>搜立项真题</h3>
           <p>按中英文关键词检索近期与历年获批项目，直接看同行怎么切入问题、怎么拟题。</p>
         </article>
-        <article class="nr-card nr-card--flat">
+        <article class="nr-feat">
+          <span class="nr-feat-no">02</span>
           <h3>看官方指南与额度</h3>
           <p>集中浏览基金委最新专项与联合基金通知，一眼看清资助方向与对应资助强度。</p>
         </article>
-        <article class="nr-card nr-card--flat">
+        <article class="nr-feat">
+          <span class="nr-feat-no">03</span>
           <h3>查归口与学部分布</h3>
           <p>按主题查看各学部与申请代码的立项情况，辅助敲定更匹配的申报口子。</p>
         </article>
@@ -113,10 +174,22 @@
     <!-- 底部入口 -->
     <section class="nr-wrap nr-final-sec">
       <div class="nr-final">
-        <h2>动笔写本子前，先花两分钟看清风口与报口。</h2>
-        <p>打开浏览器即可检索，免费直连、无需注册。</p>
-        <a class="nr-btn nr-btn--amber" href="https://liangz77.cn/nsfc-radar/" target="_blank" rel="noopener noreferrer">前往国自然选题雷达 ↗</a>
-        <div class="nr-final-url"><code>https://liangz77.cn/nsfc-radar/</code></div>
+        <svg class="nr-final-rings" viewBox="0 0 360 360" fill="none" aria-hidden="true">
+          <circle cx="180" cy="180" r="64" stroke="currentColor" stroke-width="1"/>
+          <circle cx="180" cy="180" r="116" stroke="currentColor" stroke-width="1"/>
+          <circle cx="180" cy="180" r="168" stroke="currentColor" stroke-width="1"/>
+          <line x1="180" y1="12" x2="180" y2="348" stroke="currentColor" stroke-width="1"/>
+          <line x1="12" y1="180" x2="348" y2="180" stroke="currentColor" stroke-width="1"/>
+        </svg>
+        <div class="nr-final-in">
+          <h2>动笔写本子前，先花两分钟看清风口与报口。</h2>
+          <p>打开浏览器即可检索，免费直连、无需注册。</p>
+          <a class="nr-btn nr-btn--amber" href="https://liangz77.cn/nsfc-radar/" target="_blank" rel="noopener noreferrer">
+            <span>前往国自然选题雷达</span>
+            <span class="nr-ar" aria-hidden="true">↗</span>
+          </a>
+          <div class="nr-final-url"><code>https://liangz77.cn/nsfc-radar/</code></div>
+        </div>
       </div>
     </section>
   </main>
