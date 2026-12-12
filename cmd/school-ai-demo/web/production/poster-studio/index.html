@@ -8,22 +8,91 @@
 <link rel="stylesheet" href="../pop-sticker-studio/studio.css">
 <link rel="stylesheet" href="../guizang-ppt-skill/ppt.css">
 <link rel="stylesheet" href="../motion-studio/motion.css">
+<link rel="stylesheet" href="poster.css?v=1">
 </head><body>
 <header class="nav case-nav"><a class="brand" href="../../#production"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo · 制作</a><a class="case-return" href="../../#production">← 全部案例</a></header>
 <main class="maker">
-<section class="intro"><small>制作工具　/　在线工作台　·　<span lang="en" translate="no" class="notranslate">LaTeX (tikzposter / beamerposter) + Tectonic</span></small><h1>Poster Studio · 学术海报</h1><p>面向国际顶会参展与课题组文献汇报的在线学术研究海报工作台。输入一篇 arXiv 论文链接（或上传 PDF / Overleaf 源码包），由本机算力节点自动提取原论文高清架构图、核心公式与实验表格，编译输出印刷级单页 PDF 与可二次编辑的 LaTeX 源码包，并经过自动视觉校对确保各栏齐平无截断。</p></section>
+<section class="intro">
+  <small>制作工具　/　在线工作台　·　<span lang="en" translate="no" class="notranslate">LaTeX (tikzposter / beamerposter) + Tectonic</span></small>
+  <h1>Poster Studio · 学术海报</h1>
+  <p class="intro-lead">面向<strong>国际顶会参展</strong>与<strong>课题组文献汇报</strong>的在线学术海报工作台。只需给出一篇 <span class="kw-blue">arXiv 论文链接</span>（或上传 <span class="kw-blue">PDF / Overleaf 源码包</span>），本机算力节点会自动提取原论文的<strong>高清架构图、核心公式与实验表格</strong>，一键编译出 <span class="hl-amber">印刷级单页 PDF</span> 与 <span class="hl-amber">可二次编辑的 LaTeX 源码包</span>。</p>
+  <div class="intro-highlights">
+    <span class="hl-pill"><i class="hl-dot green"></i>原图直取 · 严禁捏造实验数据</span>
+    <span class="hl-pill"><i class="hl-dot blue"></i>自动视觉校对 · 各栏齐平无截断</span>
+    <span class="hl-pill"><i class="hl-dot wine"></i>支持 v1 → v2 对话式局部微调</span>
+  </div>
+</section>
 
-<a class="example" href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer"><img src="poster.jpg" alt="Attention Is All You Need 学术研究海报（A0 横版三栏现代学术蓝中文解读样张）" width="700" height="495"><div><small>在线应用　/　liangz77.cn/poster-studio</small><h2>学术研究海报在线工作台</h2><p>支持 <code>tikzposter</code> 现代圆角卡片与 <code>beamerposter</code> 经典学术双引擎，可选 A0 / 36×48" 横竖画幅、2/3/4 栏、4 款学术主题配色及中英双语；生成后还可对着任意版本输入修改意见快速迭代 <code>v2 / v3</code>。</p><strong>打开 Poster Studio →</strong></div></a>
+<a class="example" href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer"><img src="poster.jpg" alt="Attention Is All You Need 学术研究海报（A0 横版三栏现代学术蓝中文解读样张）" width="700" height="495"><div><small>在线应用　/　liangz77.cn/poster-studio</small><h2>学术研究海报在线工作台</h2><p>浏览器打开即用，无需本地安装数 GB 的 TeX Live。内置 <em>Attention Is All You Need</em> 示范海报，可直接全屏放大查看细节，或点击<strong>「基于此版继续微调」</strong>秒级改版体验。</p><strong>打开 Poster Studio ↗</strong></div></a>
 
-<section class="card" id="facts"><small>01　/　规格与入口</small><h2>工作台参数</h2>
-<dl class="facts">
-  <div><dt>论文输入方式</dt><dd>支持粘贴 <code>arXiv</code> 链接/编号（优先自动拉取官方 LaTeX 源码与高清矢量原图）、PDF 直链，或上传本地 <code>.pdf</code> / <code>.zip</code> / <code>.tar.gz</code></dd></div>
-  <div><dt>版式与视觉定制</dt><dd><code>tikzposter</code> / <code>beamerposter</code> · A0 / 36×48" 横竖版 · 2/3/4 栏 · 学术深蓝 / 松石青绿 / 学院酒红 / 极简碳灰 · 简体中文 / English</dd></div>
-  <div><dt>交付物与二次编辑</dt><dd>印刷级单页矢量 <code>.pdf</code> + 高清预览图 + 可直接导入 Overleaf 编译的 <code>LaTeX 源码包 (.zip)</code> + 在线多版本局部微调</dd></div>
-  <div><dt>积分与账号规则</dt><dd>新设备首次访问赠 20 体验积分，邮箱验证码注册再赠 20 积分（10 积分/张，失败或取消全额退回），一机一号绑定，不设付费充值</dd></div>
-  <div><dt>工具地址</dt><dd><a href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer">https://liangz77.cn/poster-studio/</a></dd></div>
-</dl>
-<a class="launch-cta" href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer">前往 Poster Studio 在线工作台 →</a></section>
+<section class="card" id="facts"><small>01　/　规格与入口</small><h2>工作台核心参数</h2>
+  <div class="spec-grid">
+    <article class="spec-box">
+      <div class="spec-box-head"><h3>论文输入来源</h3><span class="spec-tag">INPUT</span></div>
+      <p>提交 arXiv 链接时优先自动拉取<strong>官方 e-print LaTeX 源码与矢量原图</strong>，无源码自动回退 PDF 页面高清提取：</p>
+      <div class="chip-wrap">
+        <span class="spec-chip primary">✦ arXiv 链接 / 编号</span>
+        <span class="spec-chip">公开 PDF 直链</span>
+        <span class="spec-chip">本地 .pdf (≤50MB)</span>
+        <span class="spec-chip">Overleaf .zip / .tar.gz</span>
+      </div>
+    </article>
+
+    <article class="spec-box">
+      <div class="spec-box-head"><h3>版式引擎与画幅</h3><span class="spec-tag">LAYOUT</span></div>
+      <p>覆盖欧洲/国际标准 A0 与北美会议展板尺寸，兼顾顶会英文原版与国内组会中文精读：</p>
+      <div class="chip-wrap">
+        <span class="spec-chip primary">tikzposter 现代圆角卡片</span>
+        <span class="spec-chip primary">beamerposter 经典严谨</span>
+        <span class="spec-chip">A0 / 36×48" 横竖版</span>
+        <span class="spec-chip">2 / 3 / 4 栏</span>
+        <span class="spec-chip">简体中文 / English</span>
+      </div>
+    </article>
+
+    <article class="spec-box">
+      <div class="spec-box-head"><h3>4 款学术主题配色</h3><span class="spec-tag">PALETTE</span></div>
+      <p>针对 4–6 英尺展板阅读距离调校高对比度色板，SOTA 关键指标自动高亮标注：</p>
+      <div class="chip-wrap">
+        <span class="spec-chip"><i class="swatch-dot" style="background:#0f3460"></i>学术深蓝（NeurIPS 风）</span>
+        <span class="spec-chip"><i class="swatch-dot" style="background:#0f5257"></i>松石青绿（生医自然风）</span>
+        <span class="spec-chip"><i class="swatch-dot" style="background:#721c24"></i>学院酒红（经典名校风）</span>
+        <span class="spec-chip"><i class="swatch-dot" style="background:#18181b"></i>极简碳灰（高对比黑白）</span>
+      </div>
+    </article>
+
+    <article class="spec-box">
+      <div class="spec-box-head"><h3>三件套交付与微调</h3><span class="spec-tag">OUTPUT</span></div>
+      <p>每次生成完整交付印刷文件与工程源码，不满意无需重头再来，写句修改意见即可改出新版：</p>
+      <div class="chip-wrap">
+        <span class="spec-chip deliver">📄 印刷级单页矢量 .pdf</span>
+        <span class="spec-chip deliver">📦 Overleaf 源码包 (.zip)</span>
+        <span class="spec-chip">🔍 2400px 高清预览</span>
+        <span class="spec-chip">↻ v1 → v2 局部微调</span>
+      </div>
+    </article>
+  </div>
+
+  <div class="perk-banner" aria-label="积分与使用规则">
+    <div class="perk-item">
+      <span class="perk-num">+20 积分</span>
+      <span class="perk-desc"><strong>新设备免登录即赠</strong>，打开页面就能直接试做 2 张海报</span>
+    </div>
+    <div class="perk-item">
+      <span class="perk-num"><em>+20</em> 积分</span>
+      <span class="perk-desc"><strong>邮箱验证注册再赠</strong>，自动合并本机剩余积分与历史作品（一机一号）</span>
+    </div>
+    <div class="perk-item">
+      <span class="perk-num">10 积分 / 张</span>
+      <span class="perk-desc">新建或微调统一计费，<strong>生成失败或中途取消全额退回</strong>，无付费充值</span>
+    </div>
+  </div>
+
+  <div class="cta-bar">
+    <span class="cta-url">直达地址：<a href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer">https://liangz77.cn/poster-studio/</a></span>
+    <a class="launch-cta-btn" href="https://liangz77.cn/poster-studio/" target="_blank" rel="noopener noreferrer">前往 Poster Studio 在线工作台 ↗</a>
+  </div>
+</section>
 </main>
 <script>
 if(typeof navigator.sendBeacon==='function'&&/^https?:/.test(location.protocol)){try{navigator.sendBeacon('../../api/visit',location.pathname)}catch(_){}}

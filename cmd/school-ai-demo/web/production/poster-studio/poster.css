@@ -1,0 +1,228 @@
+/* 「Poster Studio · 学术海报」详情页增强样式：导语重点高亮 + Bento 参数规格卡片 */
+
+.intro-lead {
+  font-size: 16.5px;
+  line-height: 1.8;
+  color: #2c241d;
+  margin: 12px 0 14px !important;
+}
+
+.intro-lead strong {
+  color: #14110e;
+  font-weight: 700;
+}
+
+.kw-blue {
+  color: #0f3460 !important;
+  font-weight: 700;
+  background: rgba(31, 111, 178, 0.09);
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(31, 111, 178, 0.2);
+  white-space: nowrap;
+}
+
+.hl-amber {
+  background: linear-gradient(180deg, transparent 56%, rgba(233, 181, 66, 0.42) 56%);
+  color: #1f160f;
+  font-weight: 700;
+  padding: 0 3px;
+}
+
+.intro-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 14px;
+}
+
+.hl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #fff;
+  border: 1px solid #e2dcd0;
+  color: #2b211a;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.hl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.hl-dot.green { background: #15803d; box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.14); }
+.hl-dot.blue  { background: #1f6fb2; box-shadow: 0 0 0 3px rgba(31, 111, 178, 0.15); }
+.hl-dot.wine  { background: #813030; box-shadow: 0 0 0 3px rgba(129, 48, 48, 0.14); }
+
+/* Bento 参数规格网格 */
+.spec-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 18px 0 16px;
+}
+
+.spec-box {
+  background: #faf7f0;
+  border: 1px solid #e6dfd2;
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.spec-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.spec-tag {
+  font: 700 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.06em;
+  color: #0f3460;
+  background: rgba(31, 111, 178, 0.1);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.spec-box h3 {
+  margin: 0 !important;
+  font-size: 16px !important;
+  color: #1d1611;
+}
+
+.spec-box p {
+  margin: 0 !important;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #574b40;
+}
+
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.spec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #dfd8ca;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #2b221b;
+}
+
+.spec-chip.primary {
+  background: #eef5fc;
+  border-color: #bdd6f0;
+  color: #0f3460;
+}
+
+.spec-chip.deliver {
+  background: #fdf6e7;
+  border-color: #ebd39c;
+  color: #6e3f0d;
+}
+
+.swatch-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+/* 积分规则高亮横条 */
+.perk-banner {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  background: linear-gradient(135deg, #f3f7fc 0%, #faf6ec 100%);
+  border: 1px solid #d7e2ee;
+  border-radius: 14px;
+  padding: 15px 18px;
+  margin: 14px 0 20px;
+}
+
+.perk-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.perk-num {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0f3460;
+}
+
+.perk-num em {
+  font-style: normal;
+  color: #b45309;
+}
+
+.perk-desc {
+  font-size: 12.5px;
+  color: #574b40;
+  line-height: 1.45;
+}
+
+/* 底部行动栏 */
+.cta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #ece5d8;
+}
+
+.cta-url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  color: #6b5e52;
+}
+
+.launch-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 22px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #0f3460 0%, #1f6fb2 100%);
+  color: #fff !important;
+  text-decoration: none !important;
+  font-size: 14.5px;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(15, 52, 96, 0.2);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.launch-cta-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 640px) {
+  .spec-grid,
+  .perk-banner {
+    grid-template-columns: 1fr;
+  }
+}
