@@ -531,6 +531,22 @@ func nullIfEmpty(v string) any {
 
 // ── Actor Resolution, 1-Device-1-Account Lock & Email OTP ─────────────────────
 
+func (s *Store) GetDeviceBoundEmail(ctx context.Context, deviceID string) (string, error) {
+	if strings.TrimSpace(deviceID) == "" {
+		return "", nil
+	}
+	var email string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT u.email
+		FROM devices d
+		JOIN users u ON u.id = d.bound_user_id
+		WHERE d.id = ?`, deviceID).Scan(&email)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return strings.ToLower(strings.TrimSpace(email)), err
+}
+
 func (s *Store) ResolveOrCreateActor(ctx context.Context, in ResolveActorInput) (*ActorProfile, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()

@@ -1846,8 +1846,19 @@
   function openAuthModal() {
     $('authCode').value = '';
     $('authNotice').hidden = true;
+    const emailInput = $('authEmail');
+    const bound = state.me?.deviceBoundEmail || '';
+    if (bound) {
+      emailInput.value = bound;
+      emailInput.readOnly = true;
+      emailInput.classList.add('is-locked');
+    } else {
+      emailInput.readOnly = false;
+      emailInput.classList.remove('is-locked');
+    }
     $('authModal').hidden = false;
-    $('authEmail').focus();
+    if (bound) $('btnSendCode').focus();
+    else emailInput.focus();
   }
   function bindModals() {
     document.querySelectorAll('[data-close]').forEach((btn) => {
@@ -1890,7 +1901,8 @@
 
     let cooldownTimer = null;
     $('btnSendCode').addEventListener('click', async () => {
-      const email = $('authEmail').value.trim();
+      const useBoundEmail = !!(state.me?.deviceBoundEmail && $('authEmail').readOnly);
+      const email = useBoundEmail ? '' : $('authEmail').value.trim();
       const notice = $('authNotice');
       notice.hidden = true;
       $('authCode').value = '';
@@ -1899,7 +1911,7 @@
       try {
         const res = await apiFetch('./api/auth/send-code', {
           method: 'POST',
-          json: { email },
+          json: useBoundEmail ? { useBoundEmail: true } : { email },
         });
         if (res.devCode) {
           notice.className = 'notice-box ok';
@@ -1934,7 +1946,8 @@
     });
 
     $('btnVerifyCode').addEventListener('click', async () => {
-      const email = $('authEmail').value.trim();
+      const useBoundEmail = !!(state.me?.deviceBoundEmail && $('authEmail').readOnly);
+      const email = useBoundEmail ? '' : $('authEmail').value.trim();
       const code = $('authCode').value.trim();
       const notice = $('authNotice');
       notice.hidden = true;
@@ -1943,7 +1956,7 @@
       try {
         const res = await apiFetch('./api/auth/verify-code', {
           method: 'POST',
-          json: { email, code },
+          json: useBoundEmail ? { useBoundEmail: true, code } : { email, code },
         });
         if (res.deviceToken) {
           await persistDeviceToken(res.deviceToken);

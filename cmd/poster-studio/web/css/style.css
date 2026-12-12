@@ -1086,6 +1086,13 @@ textarea:focus-visible,
   box-shadow: 0 0 0 3px var(--mode-soft);
 }
 
+.text-input.is-locked {
+  background: var(--paper-2);
+  color: var(--ink-1);
+  font-weight: 600;
+  cursor: default;
+}
+
 .mono-input {
   font-family: var(--font-mono);
   letter-spacing: 0.18em;

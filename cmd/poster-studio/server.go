@@ -241,13 +241,19 @@ func (s *Server) handleSendEmailCode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Email string `json:"email"`
+		Email         string `json:"email"`
+		UseBoundEmail bool   `json:"useBoundEmail"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "无效的 JSON 请求")
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(req.Email))
+	if req.UseBoundEmail || email == "" {
+		if bound, _ := s.Store.GetDeviceBoundEmail(r.Context(), prof.DeviceID); bound != "" {
+			email = bound
+		}
+	}
 	if !reSimpleEmail.MatchString(email) || len(email) > 120 {
 		writeErr(w, http.StatusBadRequest, "请输入有效的邮箱地址")
 		return
@@ -305,14 +311,20 @@ func (s *Server) handleVerifyEmailCode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Email string `json:"email"`
-		Code  string `json:"code"`
+		Email         string `json:"email"`
+		Code          string `json:"code"`
+		UseBoundEmail bool   `json:"useBoundEmail"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "无效的 JSON 请求")
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(req.Email))
+	if req.UseBoundEmail || email == "" {
+		if bound, _ := s.Store.GetDeviceBoundEmail(r.Context(), prof.DeviceID); bound != "" {
+			email = bound
+		}
+	}
 	code := strings.TrimSpace(req.Code)
 	if !reSimpleEmail.MatchString(email) || len(code) != 6 {
 		writeErr(w, http.StatusBadRequest, "请输入有效邮箱与 6 位数字验证码")
@@ -347,6 +359,7 @@ func (s *Server) handleVerifyEmailCode(w http.ResponseWriter, r *http.Request) {
 		SessionToken:     rawSess,
 		VerifiedDeviceID: prof.DeviceID,
 		FPHash:           strings.TrimSpace(r.Header.Get("X-Device-FP")),
+		HWHash:           strings.TrimSpace(r.Header.Get("X-Device-HW")),
 		IP:               ClientIP(r),
 		UserAgent:        r.UserAgent(),
 		IsAdmin:          s.Auth.IsAdminRequest(r),
@@ -377,6 +390,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	prof, _ := s.Store.ResolveOrCreateActor(r.Context(), ResolveActorInput{
 		VerifiedDeviceID: verifiedDevID,
 		FPHash:           strings.TrimSpace(r.Header.Get("X-Device-FP")),
+		HWHash:           strings.TrimSpace(r.Header.Get("X-Device-HW")),
 		IP:               ClientIP(r),
 		UserAgent:        r.UserAgent(),
 		IsAdmin:          s.Auth.IsAdminRequest(r),
