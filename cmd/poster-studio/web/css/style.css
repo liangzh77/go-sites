@@ -236,6 +236,71 @@ a {
   border: none;
 }
 
+/* 三段并排主题切换胶囊（跟随系统 / 亮色 / 暗色） */
+.theme-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-chip);
+  border: 1px solid var(--border-1);
+  gap: 2px;
+}
+
+.theme-seg-opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 11px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--fg-1);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.theme-seg-opt:hover {
+  color: var(--fg-0);
+}
+
+.theme-seg-opt[aria-checked="true"] {
+  background: var(--bg-panel);
+  color: var(--fg-0);
+  font-weight: 600;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.14);
+}
+
+/* 右下角低调管理后台入口（对齐 Motion Studio） */
+.corner-admin-btn {
+  position: fixed;
+  right: 12px;
+  bottom: 6px;
+  z-index: 35;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-2);
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  opacity: 0.28;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.corner-admin-btn:hover,
+.corner-admin-btn:focus-visible {
+  opacity: 0.85;
+  color: var(--fg-1);
+  background: var(--bg-card);
+}
+
 /* ── Main Workbench Grid ────────────────────────────────────── */
 .workbench {
   display: grid;

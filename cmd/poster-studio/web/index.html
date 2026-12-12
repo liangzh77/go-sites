@@ -1,11 +1,23 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="light" data-theme-pref="system">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Poster Studio · 学术研究海报在线工作台</title>
   <meta name="description" content="输入 arXiv 论文链接或上传 PDF / LaTeX 源码，一键编排印刷级学术研究海报（PDF + 可编辑 LaTeX 源码包），支持多版本微调。">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <script>
+    (function () {
+      try {
+        var pref = localStorage.getItem('ps_theme_v1') || 'system';
+        if (pref !== 'light' && pref !== 'dark' && pref !== 'system') pref = 'system';
+        var sysDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = pref === 'system' ? (sysDark ? 'dark' : 'light') : pref;
+        document.documentElement.setAttribute('data-theme-pref', pref);
+        document.documentElement.setAttribute('data-theme', resolved);
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
@@ -30,8 +42,11 @@
       </button>
       <button type="button" id="btnAuth" class="primary-sm-btn">邮箱注册领 +20 积分</button>
       <button type="button" id="btnLogout" class="ghost-btn" hidden>退出</button>
-      <button type="button" id="btnTheme" class="ghost-btn" title="切换明暗主题">暗色</button>
-      <button type="button" id="btnAdmin" class="ghost-btn" title="管理员后台">管理</button>
+      <div id="themeSwitcher" class="theme-seg" role="radiogroup" aria-label="界面主题模式">
+        <button type="button" class="theme-seg-opt" role="radio" data-theme-opt="system" aria-checked="true" title="跟随系统深浅色">◐ 跟随系统</button>
+        <button type="button" class="theme-seg-opt" role="radio" data-theme-opt="light" aria-checked="false" title="亮色主题">☀ 亮色</button>
+        <button type="button" class="theme-seg-opt" role="radio" data-theme-opt="dark" aria-checked="false" title="暗色主题">☾ 暗色</button>
+      </div>
     </div>
   </header>
 
@@ -385,6 +400,9 @@
       <img id="lightboxImg" src="" alt="全屏海报预览">
     </div>
   </div>
+
+  <!-- 右下角低调管理后台入口（对齐 Motion Studio） -->
+  <button type="button" id="btnAdmin" class="corner-admin-btn">管理后台</button>
 
   <div id="toast" class="toast" hidden></div>
   <script src="./js/app.js"></script>

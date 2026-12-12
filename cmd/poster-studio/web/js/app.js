@@ -97,20 +97,39 @@
     return data;
   }
 
-  // ── Theme Toggle ────────────────────────────────────────────
+  // ── 3-Segment Theme Switcher (System / Light / Dark) ────────
   function initTheme() {
-    const saved = localStorage.getItem(LS_THEME) || 'light';
-    applyTheme(saved);
-    $('btnTheme').addEventListener('click', () => {
-      const cur = document.documentElement.getAttribute('data-theme') || 'light';
-      applyTheme(cur === 'dark' ? 'light' : 'dark');
+    let saved = localStorage.getItem(LS_THEME) || 'system';
+    if (saved !== 'light' && saved !== 'dark' && saved !== 'system') {
+      saved = 'system';
+    }
+    applyThemePref(saved);
+
+    document.querySelectorAll('[data-theme-opt]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyThemePref(btn.getAttribute('data-theme-opt') || 'system');
+      });
     });
+
+    const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    if (mq && typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', () => {
+        const curPref = localStorage.getItem(LS_THEME) || 'system';
+        if (curPref === 'system') applyThemePref('system');
+      });
+    }
   }
 
-  function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem(LS_THEME, theme);
-    $('btnTheme').textContent = theme === 'dark' ? '亮色' : '暗色';
+  function applyThemePref(pref) {
+    const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const resolved = pref === 'system' ? (sysDark ? 'dark' : 'light') : pref;
+    document.documentElement.setAttribute('data-theme-pref', pref);
+    document.documentElement.setAttribute('data-theme', resolved);
+    localStorage.setItem(LS_THEME, pref);
+    document.querySelectorAll('[data-theme-opt]').forEach((btn) => {
+      const active = btn.getAttribute('data-theme-opt') === pref;
+      btn.setAttribute('aria-checked', String(active));
+    });
   }
 
   // ── Render Topbar, Credits & Worker Status ──────────────────
