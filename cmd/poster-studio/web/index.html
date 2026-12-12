@@ -100,38 +100,6 @@
   <main class="workbench" id="workbench" data-mob-active="config">
     <!-- Left Column: Live Blueprint + Create / Revision Panel -->
     <aside class="config-panel" id="configPanel" data-mode="create">
-      <!-- Sticky Interactive Mini-Poster Blueprint Sandbox -->
-      <div class="blueprint-dock">
-        <div class="bp-dock-head">
-          <span class="bp-dock-label">
-            <span class="bp-live-dot" aria-hidden="true"></span>
-            LIVE BLUEPRINT · 版式实时沙盘
-          </span>
-          <span id="bpDimChip" class="bp-dim-chip">A0 · 1189 × 841 mm</span>
-        </div>
-
-        <div class="blueprint-stage">
-          <div id="blueprint" class="blueprint" data-orient="landscape" data-engine="tikzposter" data-density="balanced"
-               style="--bp-main:#2451B3; --bp-sub:#5B84D8; --bp-card:#F3F6FC;"
-               title="点击左侧下方参数，实时预览海报版式结构">
-            <div class="bp-header">
-              <div class="bp-title-lines">
-                <span class="bp-t1"></span>
-                <span class="bp-t2"></span>
-              </div>
-              <span id="bpBadge" class="bp-badge">NeurIPS</span>
-              <span id="bpLangTag" class="bp-lang-tag">ZH</span>
-            </div>
-            <div id="bpCols" class="bp-cols"></div>
-          </div>
-        </div>
-
-        <div class="bp-summary-row">
-          <span id="bpMetaText" class="bp-meta-text">tikzposter · A0 横版 · 3 栏 · 学术深蓝 · 中文</span>
-          <span id="bpModeTag" class="bp-mode-tag">新建模式</span>
-        </div>
-      </div>
-
       <!-- Mode Segmented Control (Sliding Pill) -->
       <div class="mode-switch-wrap">
         <div id="modeSwitch" class="mode-switch" role="tablist" aria-label="工作模式">
@@ -189,6 +157,38 @@
             <label class="field-label" for="inputTitle">备注标题 <span class="opt-muted">（选填，便于历史区分）</span></label>
             <input id="inputTitle" class="text-input" type="text" placeholder="留空则自动按论文标题或编号命名">
           </section>
+
+          <!-- Sticky Interactive Mini-Poster Blueprint Sandbox (placed right above layout & palette steps) -->
+          <div class="blueprint-dock">
+            <div class="bp-dock-head">
+              <span class="bp-dock-label">
+                <span class="bp-live-dot" aria-hidden="true"></span>
+                LIVE BLUEPRINT · 版式实时沙盘
+              </span>
+              <span id="bpDimChip" class="bp-dim-chip">A0 · 1189 × 841 mm</span>
+            </div>
+
+            <div class="blueprint-stage">
+              <div id="blueprint" class="blueprint" data-orient="landscape" data-engine="tikzposter" data-density="balanced"
+                   style="--bp-main:#2451B3; --bp-sub:#5B84D8; --bp-card:#F3F6FC;"
+                   title="调整下方排版与配色参数，实时预览海报版式结构">
+                <div class="bp-header">
+                  <div class="bp-title-lines">
+                    <span class="bp-t1"></span>
+                    <span class="bp-t2"></span>
+                  </div>
+                  <span id="bpBadge" class="bp-badge">NeurIPS</span>
+                  <span id="bpLangTag" class="bp-lang-tag">ZH</span>
+                </div>
+                <div id="bpCols" class="bp-cols"></div>
+              </div>
+            </div>
+
+            <div class="bp-summary-row">
+              <span id="bpMetaText" class="bp-meta-text">tikzposter · A0 横版 · 3 栏 · 学术深蓝 · 中文</span>
+              <span id="bpModeTag" class="bp-mode-tag">新建模式</span>
+            </div>
+          </div>
 
           <!-- Step 2: Engine, Paper Size & Columns -->
           <section class="step-box" data-bp-section="layout">

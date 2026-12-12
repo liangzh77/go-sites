@@ -157,7 +157,7 @@ html, body {
   font-size: 14px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body, .topbar, .intro-ribbon, .config-panel, .viewer-card, .gallery-section, .modal-card {
@@ -559,13 +559,13 @@ textarea:focus-visible,
 /* ── Interactive Highlight A: Sticky Live Blueprint Sandbox ─────── */
 .blueprint-dock {
   position: sticky;
-  top: 53px;
+  top: 58px;
   z-index: var(--z-sticky);
-  padding: 12px 15px 11px;
+  padding: 11px 13px 10px;
   background: var(--paper-1);
-  border-bottom: 1px solid var(--line);
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
-  box-shadow: 0 6px 14px -8px rgba(15, 23, 42, 0.10);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-card);
 }
 
 .bp-dock-head {
@@ -583,8 +583,9 @@ textarea:focus-visible,
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--ink-2);
+  white-space: nowrap;
 }
 
 .bp-live-dot {
@@ -598,12 +599,13 @@ textarea:focus-visible,
 
 .bp-dim-chip {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   padding: 2px 8px;
   border-radius: var(--r-pill);
   background: var(--paper-2);
   border: 1px solid var(--line);
   color: var(--ink-2);
+  white-space: nowrap;
 }
 
 .blueprint-stage {
@@ -853,7 +855,7 @@ textarea:focus-visible,
 
 /* ── Sliding 2-Way Mode Switch (Create vs Revise) ───────────────── */
 .mode-switch-wrap {
-  padding: 12px 15px 4px;
+  padding: 14px 15px 4px;
 }
 
 .mode-switch {
