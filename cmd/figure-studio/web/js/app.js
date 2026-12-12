@@ -760,6 +760,7 @@
     }
     $("studio-topbar").hidden = true;
     $("studio-shell").hidden = true;
+    $("open-admin-btn").hidden = true;
     $("admin-portal").hidden = false;
 
     const ov = r.data.overview;
@@ -908,22 +909,31 @@
       refreshAll();
     };
 
-    $("theme-cycle-btn").onclick = () => {
-      const order = ["system", "light", "dark"];
-      const cur = document.documentElement.dataset.themePref || "system";
-      const next = order[(order.indexOf(cur) + 1) % order.length];
-      localStorage.setItem("figure_studio_theme", next);
+    function applyTheme(pref) {
+      localStorage.setItem("figure_studio_theme", pref);
       const sysDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      document.documentElement.dataset.themePref = next;
-      document.documentElement.dataset.resolvedTheme = next === "system" ? (sysDark ? "dark" : "light") : next;
-      toast(`主题已切换为：${next === "system" ? "跟随系统" : next === "light" ? "亮色" : "暗色"}`);
-    };
+      document.documentElement.dataset.themePref = pref;
+      document.documentElement.dataset.resolvedTheme = pref === "system" ? (sysDark ? "dark" : "light") : pref;
+      $("theme-switcher").querySelectorAll(".theme-seg-opt").forEach((b) => {
+        b.setAttribute("aria-checked", String(b.dataset.theme === pref));
+      });
+    }
+    applyTheme(document.documentElement.dataset.themePref || "system");
+    $("theme-switcher").querySelectorAll(".theme-seg-opt").forEach((b) => {
+      b.onclick = () => applyTheme(b.dataset.theme);
+    });
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if ((document.documentElement.dataset.themePref || "system") === "system") {
+        applyTheme("system");
+      }
+    });
 
     $("open-admin-btn").onclick = loadAdminPortal;
     $("btn-admin-back").onclick = () => {
       $("admin-portal").hidden = true;
       $("studio-topbar").hidden = false;
       $("studio-shell").hidden = false;
+      $("open-admin-btn").hidden = false;
       refreshAll();
     };
     $("btn-admin-refresh").onclick = loadAdminPortal;

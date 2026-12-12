@@ -62,8 +62,11 @@
         <span id="user-mail-badge" class="pc-mail" hidden></span>
       </div>
 
-      <button type="button" id="theme-cycle-btn" class="icon-btn" title="切换界面主题">◐ 主题</button>
-      <button type="button" id="open-admin-btn" class="icon-btn" title="管理员后台">⚙ 管理</button>
+      <div id="theme-switcher" class="theme-seg" role="radiogroup" aria-label="界面主题模式">
+        <button type="button" class="theme-seg-opt" role="radio" data-theme="system" aria-checked="true" title="跟随系统主题">◐ 系统</button>
+        <button type="button" class="theme-seg-opt" role="radio" data-theme="light" aria-checked="false" title="亮色主题">☀ 亮色</button>
+        <button type="button" class="theme-seg-opt" role="radio" data-theme="dark" aria-checked="false" title="暗色主题">☾ 暗色</button>
+      </div>
     </div>
   </header>
 
@@ -278,6 +281,8 @@
       <tbody id="admin-devices-tbody"></tbody>
     </table>
   </section>
+
+  <button type="button" id="open-admin-btn" class="admin-corner-btn" title="管理员后台">管理</button>
 
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
 
