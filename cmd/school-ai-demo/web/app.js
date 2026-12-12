@@ -399,7 +399,7 @@
       glyph: '引文',
       typeLabel: 'AI 拆解 + 权威库查证',
       cover: 'citation',
-      desc: 'AI 拆引文 + 权威学术库逐条比对，给证据不给定论。查出张冠李戴 DOI、信息错位与真文献乱引。',
+      desc: 'AI 拆引文 + 权威学术库逐条比对，给证据不给定论。查出无中生有条目、张冠李戴 DOI 与年份期刊错位。',
       tags: () => ['Crossref / OpenAlex / DOI', { text: '给证据不给定论', outline: true }],
       note: () => '预置 6 条样本 + 实时核查',
       cta: '进入核查',

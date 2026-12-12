@@ -98,12 +98,11 @@ class CasesTest(unittest.TestCase):
             'href="../../case-nav.css"',
             'citation.css',
             'citation.js',
-            'data-sent="1"',
-            'data-sent="2"',
+            'data-refli="1"',
+            'data-refli="6"',
             'data-ref="1"',
             'data-ref="6"',
             'id="workbench"',
-            'id="consent"',
             'id="run"',
             '10.1038/nature14539',
             '10.1186/s41239-019-0171-0',
@@ -111,6 +110,9 @@ class CasesTest(unittest.TestCase):
             self.assertIn(text, page)
         self.assertNotIn('/school-ai-demo/', page)
         self.assertNotIn('/school-ai-demo/', js)
+        for removed in ['claim_suspect', '引述存疑', '真文献假引述']:
+            self.assertNotIn(removed, page)
+            self.assertNotIn(removed, js)
         for banned in ['学术不端', '作弊', '造假', '实锤', '剽窃']:
             self.assertNotIn(banned, page, f'banned accusation word {banned} in citation-check html')
             self.assertNotIn(banned, js, f'banned accusation word {banned} in citation-check js')

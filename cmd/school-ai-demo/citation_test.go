@@ -509,8 +509,9 @@ func TestCitationEndToEndAPIQuotaUsageOriginAndSubpage(t *testing.T) {
 	_, verifier := newMockAcademicServer(t, nil)
 
 	var modelCalls atomic.Int32
+	var lastPrompt string
 	fakeAI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		call := modelCalls.Add(1)
+		modelCalls.Add(1)
 		var req struct {
 			Messages []struct {
 				Role    string `json:"role"`
@@ -518,59 +519,41 @@ func TestCitationEndToEndAPIQuotaUsageOriginAndSubpage(t *testing.T) {
 			} `json:"messages"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
+		if len(req.Messages) > 1 {
+			lastPrompt = req.Messages[1].Content
+		}
 		w.Header().Set("Content-Type", "application/json")
 
-		// Stage 1: extraction
-		if call == 1 || strings.Contains(req.Messages[1].Content, "<paper_submission>") {
-			reply := "```json\n" + `{
-				"hasBodyText": true,
-				"totalDetected": 3,
-				"items": [
-					{
-						"id": "1", "marker": "[1]",
-						"rawCitation": "Vaswani A, Shazeer N. Attention is all you need. NeurIPS, 2017.",
-						"title": "Attention is all you need",
-						"authors": ["Vaswani A", "Shazeer N"],
-						"year": 2017, "venue": "NeurIPS",
-						"lang": "en", "docType": "conference",
-						"inTextClaims": ["Vaswani 等人在 1,200 名本科生写作实验中发现成绩提升 41.8%"]
-					},
-					{
-						"id": "2", "marker": "[2]",
-						"rawCitation": "Li M, Wang Y. Generative AI and college writing: a multi-campus study. Nat Hum Behav, 2023. DOI:10.1038/nature14539",
-						"title": "Generative AI and college writing: a multi-campus study",
-						"authors": ["Li M", "Wang Y"],
-						"year": 2023, "venue": "Nat Hum Behav",
-						"doi": "10.1038/nature14539",
-						"lang": "en", "docType": "journal",
-						"inTextClaims": ["跨校区写作研究显示显著提升"]
-					},
-					{
-						"id": "3", "marker": "[3]",
-						"rawCitation": "王雪梅, 陈丽. 生成式人工智能融入高校教学的实践路径[J]. 现代教育技术, 2022, 32(5): 88-95.",
-						"title": "生成式人工智能融入高校教学的实践路径",
-						"authors": ["王雪梅", "陈丽"],
-						"year": 2022, "venue": "现代教育技术",
-						"lang": "zh", "docType": "journal",
-						"inTextClaims": []
-					}
-				]
-			}` + "\n```"
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"choices": []any{map[string]any{"message": map[string]any{"content": reply}}},
-			})
-			return
-		}
-
-		// Stage 3: claim consistency review -> flip [1] to claim_suspect
-		reply := `{
-			"reviews": [{
-				"id": "1",
-				"suspect": true,
-				"claimAnalysis": "原论文提出 Transformer 机器翻译架构，不含任何本科生写作对照实验或 41.8% 数据。",
-				"teacherQuestion": "请核实该写作实验数据的真实出处并更正引用。"
-			}]
-		}`
+		reply := "```json\n" + `{
+			"totalDetected": 3,
+			"items": [
+				{
+					"id": "1", "marker": "[1]",
+					"rawCitation": "Vaswani A, Shazeer N. Attention is all you need. NeurIPS, 2017.",
+					"title": "Attention is all you need",
+					"authors": ["Vaswani A", "Shazeer N"],
+					"year": 2017, "venue": "NeurIPS",
+					"lang": "en", "docType": "conference"
+				},
+				{
+					"id": "2", "marker": "[2]",
+					"rawCitation": "Li M, Wang Y. Generative AI and college writing: a multi-campus study. Nat Hum Behav, 2023. DOI:10.1038/nature14539",
+					"title": "Generative AI and college writing: a multi-campus study",
+					"authors": ["Li M", "Wang Y"],
+					"year": 2023, "venue": "Nat Hum Behav",
+					"doi": "10.1038/nature14539",
+					"lang": "en", "docType": "journal"
+				},
+				{
+					"id": "3", "marker": "[3]",
+					"rawCitation": "王雪梅, 陈丽. 生成式人工智能融入高校教学的实践路径[J]. 现代教育技术, 2022, 32(5): 88-95.",
+					"title": "生成式人工智能融入高校教学的实践路径",
+					"authors": ["王雪梅", "陈丽"],
+					"year": 2022, "venue": "现代教育技术",
+					"lang": "zh", "docType": "journal"
+				}
+			]
+		}` + "\n```"
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"choices": []any{map[string]any{"message": map[string]any{"content": reply}}},
 		})
@@ -625,9 +608,13 @@ func TestCitationEndToEndAPIQuotaUsageOriginAndSubpage(t *testing.T) {
 		t.Fatalf("missing consent status = %d, want 400", rec.Code)
 	}
 
-	// 4. Full end-to-end check (Stage 1 + Stage 2 + Stage 3)
+	// 4. Full end-to-end bibliographic check (Stage 1 + Stage 2 only; no Stage 3 model call,
+	//    and oversized preceding paper body is sliced away before hitting the model).
+	oversizedPaper := "目录\n五、参考文献\t23\n" + strings.Repeat("这是很长的论文正文段落，不应发给大模型浪费时间。", 600) +
+		"\n五、参考文献\n[1] Vaswani A, Shazeer N. Attention is all you need. NeurIPS, 2017.\n\n致谢\n感谢各位老师。"
+	bodyPayload, _ := json.Marshal(map[string]any{"text": oversizedPaper, "consent": true})
 	req := httptest.NewRequest(http.MethodPost, defaultBasePath+"/api/citation-check",
-		strings.NewReader(`{"text":"正文与参考文献示例","consent":true}`))
+		bytes.NewReader(bodyPayload))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", "http://example.com")
 	req.Host = "example.com"
@@ -635,9 +622,21 @@ func TestCitationEndToEndAPIQuotaUsageOriginAndSubpage(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("citation check status = %d: %s", rec.Code, rec.Body.String())
 	}
+	if modelCalls.Load() != 1 {
+		t.Fatalf("expected exactly 1 model call (bibliographic extraction only), got %d", modelCalls.Load())
+	}
+	if strings.Contains(lastPrompt, "这是很长的论文正文段落") || strings.Contains(lastPrompt, "感谢各位老师") {
+		t.Fatalf("expected sliceReferenceSection to strip body and acknowledgements, got prompt: %s", lastPrompt)
+	}
 	out := decodeBody(t, rec)
+	if _, hasBodyField := out["hasBodyText"]; hasBodyField {
+		t.Fatalf("hasBodyText should no longer be emitted: %+v", out)
+	}
 	summary := out["summary"].(map[string]any)
-	if summary["total"] != float64(3) || summary["claimSuspect"] != float64(1) || summary["highRisk"] != float64(1) || summary["manualCheck"] != float64(1) {
+	if _, hasClaimField := summary["claimSuspect"]; hasClaimField {
+		t.Fatalf("claimSuspect should no longer be emitted: %+v", summary)
+	}
+	if summary["total"] != float64(3) || summary["verified"] != float64(1) || summary["highRisk"] != float64(1) || summary["manualCheck"] != float64(1) {
 		t.Fatalf("unexpected summary = %+v", summary)
 	}
 	draft, _ := out["feedbackDraft"].(string)
@@ -1134,6 +1133,12 @@ func TestSplitCitationInputAndDynamicPrompt(t *testing.T) {
 	prompt := citationExtractSystemPrompt(40)
 	if !strings.Contains(prompt, "列出前 40 条参考文献") {
 		t.Fatalf("prompt did not embed the item cap: %q", prompt[:200])
+	}
+
+	// Bare reference list without a standalone heading stays untouched.
+	bare := "[1] Vaswani A. Attention is all you need. 2017.\n[2] Devlin J. BERT. 2019."
+	if got := sliceReferenceSection(bare); got != bare {
+		t.Fatalf("bare list should remain untouched, got %q", got)
 	}
 }
 

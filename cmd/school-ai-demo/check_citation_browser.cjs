@@ -103,65 +103,57 @@ async function waitHTTP(url, timeoutMs = 15000) {
   // Build real Go binary to /tmp so git workspace remains clean.
   execFileSync(goBin, ['build', '-o', binPath, './cmd/school-ai-demo'], { cwd: repoRoot, stdio: 'inherit' });
 
+  let aiCallCount = 0;
   // Mock AI + Academic DB server.
   const mockServer = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://local');
     res.setHeader('Content-Type', 'application/json');
 
     if (req.method === 'POST' && url.pathname.endsWith('/chat/completions')) {
+      aiCallCount++;
       let raw = '';
       req.on('data', d => { raw += d; });
       req.on('end', () => {
         const parsed = JSON.parse(raw || '{}');
         const userMsg = (parsed.messages && parsed.messages[1] && parsed.messages[1].content) || '';
-        if (userMsg.includes('<paper_submission>')) {
-          let items;
-          if (userMsg.includes('nature14539')) {
-            items = [
-              {
-                id: '1', marker: '[1]',
-                rawCitation: 'Zawacki-Richter O, Marín V I, Bond M, et al. Systematic review of research on artificial intelligence applications in higher education – where are the educators?. Int J Educ Technol High Educ, 2019, 16: 39. DOI:10.1186/s41239-019-0171-0',
-                title: 'Systematic review of research on artificial intelligence applications in higher education – where are the educators?',
-                authors: ['Zawacki-Richter O'], year: 2019, venue: 'Int J Educ Technol High Educ',
-                doi: '10.1186/s41239-019-0171-0', lang: 'en', docType: 'journal',
-                inTextClaims: ['系统综述表明人工智能在高等教育学习支持与评估领域具备潜力'],
-              },
-              {
-                id: '2', marker: '[2]',
-                rawCitation: 'Li M, Wang Y. Generative AI and college writing: a multi-campus study. Nat Hum Behav, 2023. DOI:10.1038/nature14539',
-                title: 'Generative AI and college writing: a multi-campus study',
-                authors: ['Li M', 'Wang Y'], year: 2023, venue: 'Nat Hum Behav',
-                doi: '10.1038/nature14539', lang: 'en', docType: 'journal',
-                inTextClaims: ['Li 与 Wang 的跨校区研究称生成式 AI 写作组表现优于对照组'],
-              },
-              {
-                id: '3', marker: '[3]',
-                rawCitation: 'Bender E M, McMillan-Major A. On the dangers of stochastic parrots: can language models be too big?. Journal of Artificial Intelligence Research, 2024, 79: 112-128.',
-                title: 'On the dangers of stochastic parrots: can language models be too big?',
-                authors: ['Bender E M', 'McMillan-Major A'], year: 2024, venue: 'Journal of Artificial Intelligence Research',
-                doi: '', lang: 'en', docType: 'journal',
-                inTextClaims: ['学界探讨大型语言模型可能带来的偏见与风险'],
-              },
-            ];
-          } else {
-            items = [
-              {
-                id: '1', marker: '[1]',
-                rawCitation: 'Zawacki-Richter O, et al. Systematic review of research on artificial intelligence applications in higher education. Int J Educ Technol High Educ, 2019. DOI:10.1186/s41239-019-0171-0',
-                title: 'Systematic review of research on artificial intelligence applications in higher education',
-                authors: ['Zawacki-Richter O'], year: 2019, venue: 'Int J Educ Technol High Educ',
-                doi: '10.1186/s41239-019-0171-0', lang: 'en', docType: 'journal', inTextClaims: [],
-              },
-            ];
-          }
-          res.end(JSON.stringify({
-            choices: [{ message: { content: JSON.stringify({ hasBodyText: true, totalDetected: items.length, items }) } }],
-          }));
-          return;
+        let items;
+        if (userMsg.includes('nature14539')) {
+          items = [
+            {
+              id: '1', marker: '[1]',
+              rawCitation: 'Zawacki-Richter O, Marín V I, Bond M, et al. Systematic review of research on artificial intelligence applications in higher education – where are the educators?. Int J Educ Technol High Educ, 2019, 16: 39. DOI:10.1186/s41239-019-0171-0',
+              title: 'Systematic review of research on artificial intelligence applications in higher education – where are the educators?',
+              authors: ['Zawacki-Richter O'], year: 2019, venue: 'Int J Educ Technol High Educ',
+              doi: '10.1186/s41239-019-0171-0', lang: 'en', docType: 'journal',
+            },
+            {
+              id: '2', marker: '[2]',
+              rawCitation: 'Li M, Wang Y. Generative AI and college writing: a multi-campus study. Nat Hum Behav, 2023. DOI:10.1038/nature14539',
+              title: 'Generative AI and college writing: a multi-campus study',
+              authors: ['Li M', 'Wang Y'], year: 2023, venue: 'Nat Hum Behav',
+              doi: '10.1038/nature14539', lang: 'en', docType: 'journal',
+            },
+            {
+              id: '3', marker: '[3]',
+              rawCitation: 'Bender E M, McMillan-Major A. On the dangers of stochastic parrots: can language models be too big?. Journal of Artificial Intelligence Research, 2024, 79: 112-128.',
+              title: 'On the dangers of stochastic parrots: can language models be too big?',
+              authors: ['Bender E M', 'McMillan-Major A'], year: 2024, venue: 'Journal of Artificial Intelligence Research',
+              doi: '', lang: 'en', docType: 'journal',
+            },
+          ];
+        } else {
+          items = [
+            {
+              id: '1', marker: '[1]',
+              rawCitation: 'Zawacki-Richter O, et al. Systematic review of research on artificial intelligence applications in higher education. Int J Educ Technol High Educ, 2019. DOI:10.1186/s41239-019-0171-0',
+              title: 'Systematic review of research on artificial intelligence applications in higher education',
+              authors: ['Zawacki-Richter O'], year: 2019, venue: 'Int J Educ Technol High Educ',
+              doi: '10.1186/s41239-019-0171-0', lang: 'en', docType: 'journal',
+            },
+          ];
         }
-        // Stage 3 review
         res.end(JSON.stringify({
-          choices: [{ message: { content: JSON.stringify({ reviews: [{ id: '1', suspect: false, claimAnalysis: '', teacherQuestion: '' }] }) } }],
+          choices: [{ message: { content: JSON.stringify({ totalDetected: items.length, items }) } }],
         }));
       });
       return;
@@ -438,6 +430,8 @@ async function waitHTTP(url, timeoutMs = 15000) {
     assert.deepEqual(liveSummary.verdicts, ['verified', 'high_risk', 'metadata_mismatch']);
     assert(liveSummary.draft.includes('参考文献核查待确认清单'), 'missing feedback draft header');
     assert(liveSummary.draft.includes('Deep learning'), 'feedback draft should include hijacked DOI actual title');
+    assert.equal(aiCallCount, 1, 'bibliographic-only check must make exactly 1 AI call');
+    assert.equal(await ev("document.querySelectorAll('.said, [data-f=\"quote\"], [data-st=\"quote\"]').length"), 0);
 
     // 6. Live Workbench: .docx upload check (uses quota 2/2)
     await ev("document.querySelector('#tab-file').click()");

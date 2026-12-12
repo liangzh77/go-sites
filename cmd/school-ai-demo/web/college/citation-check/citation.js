@@ -68,14 +68,13 @@
     }
   }
 
-  // --- Five-state mapping --------------------------------------------------
+  // --- Four-state mapping --------------------------------------------------
 
   const VERDICT_META = {
-    verified:          { st: 'ok',    sym: '✓', label: '已核实' },
-    high_risk:         { st: 'risk',  sym: '✕', label: '高度可疑' },
-    metadata_mismatch: { st: 'warn',  sym: '△', label: '信息有误' },
-    claim_suspect:     { st: 'quote', sym: '‽', label: '引述存疑' },
-    manual_check:      { st: 'rev',   sym: '?', label: '待人工复核' },
+    verified:          { st: 'ok',   sym: '✓', label: '已核实' },
+    high_risk:         { st: 'risk', sym: '✕', label: '高度可疑' },
+    metadata_mismatch: { st: 'warn', sym: '△', label: '信息有误' },
+    manual_check:      { st: 'rev',  sym: '?', label: '待人工复核' },
   };
 
   function verdictInfo(verdict) {
@@ -98,7 +97,6 @@
         lang: 'en',
         docType: 'journal',
       },
-      inTextClaims: [],
       verdict: 'verified',
       verdictLabel: '已核实',
       reasonTag: '',
@@ -114,7 +112,6 @@
         url: 'https://doi.org/10.1186/s41239-019-0171-0',
       },
       diffs: [],
-      claimAnalysis: '',
       teacherQuestion: '',
       searchQuery: '"Systematic review of research on artificial intelligence applications in higher education" Zawacki-Richter 2019',
     },
@@ -131,7 +128,6 @@
         lang: 'en',
         docType: 'journal',
       },
-      inTextClaims: [],
       verdict: 'high_risk',
       verdictLabel: '高度可疑',
       reasonTag: 'DOI 张冠李戴',
@@ -148,7 +144,6 @@
         url: 'https://doi.org/10.1038/nature14539',
       },
       diffs: [],
-      claimAnalysis: '',
       teacherQuestion: '请提供第 [2] 条文献的原文 PDF 首页或数据库检索页面。所标 DOI 实际对应 2015 年 Nature 综述《Deep learning》，与所引标题不符，请核对是否误填 DOI 或需更换引用来源。',
       searchQuery: '"Generative AI and college writing: a multi-campus study" Li 2023',
     },
@@ -165,7 +160,6 @@
         lang: 'en',
         docType: 'journal',
       },
-      inTextClaims: [],
       verdict: 'high_risk',
       verdictLabel: '高度可疑',
       reasonTag: 'DOI 不存在 · 全库未检出',
@@ -174,7 +168,6 @@
       sourceHits: { Crossref: 'miss', OpenAlex: 'miss', 'DOI.org': 'miss' },
       matchedWork: null,
       diffs: [],
-      claimAnalysis: '',
       teacherQuestion: '第 [3] 条所附 DOI 返回不存在，且开放学术库按标题未检出该论文；请核对标题、期刊及卷期页码，并提供原文链接或 PDF 首页。',
       searchQuery: '"Longitudinal effects of generative AI feedback on undergraduate academic writing self-efficacy" Chen 2024',
     },
@@ -191,7 +184,6 @@
         lang: 'en',
         docType: 'journal',
       },
-      inTextClaims: [],
       verdict: 'metadata_mismatch',
       verdictLabel: '信息有误',
       reasonTag: '年份与载体不符',
@@ -211,7 +203,6 @@
         { field: '发表载体', claimed: 'Journal of Artificial Intelligence Research', actual: 'Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency (FAccT \'21)' },
         { field: '合著者', claimed: 'Bender E M, McMillan-Major A', actual: 'Emily M. Bender, Timnit Gebru, Angelina McMillan-Major, Shmargaret Shmitchell' },
       ],
-      claimAnalysis: '',
       teacherQuestion: '第 [4] 条文献真实存在，但实际发表于 2021 年 ACM FAccT 会议而非 2024 年 JAIR，且遗漏合著者；请按权威记录核对并更正参考文献条目。',
       searchQuery: '"On the Dangers of Stochastic Parrots" Bender 2021',
     },
@@ -228,7 +219,6 @@
         lang: 'en',
         docType: 'conference',
       },
-      inTextClaims: [],
       verdict: 'verified',
       verdictLabel: '已核实',
       reasonTag: '',
@@ -244,7 +234,6 @@
         url: 'https://openalex.org/W2963403868',
       },
       diffs: [],
-      claimAnalysis: '',
       teacherQuestion: '',
       searchQuery: '"Attention Is All You Need" Vaswani 2017',
     },
@@ -261,7 +250,6 @@
         lang: 'zh',
         docType: 'journal',
       },
-      inTextClaims: [],
       verdict: 'manual_check',
       verdictLabel: '待人工复核',
       reasonTag: '知网/万方闭源库 · 一键跳转核对',
@@ -270,7 +258,6 @@
       sourceHits: { Crossref: 'miss', OpenAlex: 'miss', EuropePMC: 'miss' },
       matchedWork: null,
       diffs: [],
-      claimAnalysis: '',
       teacherQuestion: '第 [6] 条为无国际 DOI 的中文期刊文献，本次联网题录检索不可用，请点击右侧按钮到百度学术或万方核对刊期与页码。',
       searchQuery: '王雪梅 生成式人工智能融入高校教学的实践路径 现代教育技术 2022',
     },
@@ -290,7 +277,7 @@
       let cls = 'src';
       if (item.sourceHits && item.sourceHits[src]) {
         cls += ' ' + item.sourceHits[src];
-      } else if (item.verdict === 'verified' || item.verdict === 'metadata_mismatch' || item.verdict === 'claim_suspect') {
+      } else if (item.verdict === 'verified' || item.verdict === 'metadata_mismatch') {
         cls += ' hit';
       } else if (item.verdict === 'high_risk' && !item.doiActualWork) {
         cls += ' miss';
@@ -299,20 +286,11 @@
     }).join('');
 
     const idxTag = isSample
-      ? `<button class="idx" type="button" data-jump-ref="${escapeHTML(item.id)}" title="定位到左侧正文引述">${escapeHTML(item.marker)}</button>`
+      ? `<button class="idx" type="button" data-jump-ref="${escapeHTML(item.id)}" title="定位到左侧参考文献">${escapeHTML(item.marker)}</button>`
       : `<span class="idx">${escapeHTML(item.marker)}</span>`;
 
     const subtagHTML = item.reasonTag
       ? `<span class="subtag st-${info.st}">${escapeHTML(item.reasonTag)}</span>`
-      : '';
-
-    const okInline = item.verdict === 'claim_suspect'
-      ? ' <span class="cit-ok-note">（书目本身已核实 ✓）</span>'
-      : '';
-
-    const claims = Array.isArray(item.inTextClaims) ? item.inTextClaims.filter(Boolean) : [];
-    const saidHTML = claims.length
-      ? `<p class="said"><b>正文引述：</b>「${escapeHTML(claims[0])}」</p>`
       : '';
 
     let evidenceHTML = '';
@@ -346,25 +324,7 @@
         </div>`;
     }
 
-    // 2. Claim suspect comparison box
-    if (item.verdict === 'claim_suspect') {
-      const claimText = claims.length ? `「${escapeHTML(claims.join('；'))}」` : '见上方论文正文引述';
-      const analysisText = escapeHTML(item.claimAnalysis || item.evidenceSummary);
-      evidenceHTML += `
-        <div class="vs">
-          <div class="cell">
-            <h5>学生正文声称</h5>
-            ${claimText}
-          </div>
-          <div class="mid">${ARROW_SVG}</div>
-          <div class="cell truth">
-            <h5>原论文真实内容</h5>
-            ${analysisText}
-          </div>
-        </div>`;
-    }
-
-    // 3. Metadata diff table
+    // 2. Metadata diff table
     if (Array.isArray(item.diffs) && item.diffs.length > 0) {
       const rows = item.diffs.map((d) => `
         <tr>
@@ -400,7 +360,7 @@
     // 4. Matched work or notebox summary
     const matched = item.matchedWork;
     const matchedURL = matched ? safeAcademicURL(matched.url || (matched.doi ? 'https://doi.org/' + matched.doi : '')) : '';
-    if (!item.doiActualWork && item.verdict !== 'claim_suspect' && (!item.diffs || item.diffs.length === 0)) {
+    if (!item.doiActualWork && (!item.diffs || item.diffs.length === 0)) {
       const matchedLine = matched
         ? `<div>权威库记录：《${escapeHTML(matched.title)}》${matched.venue ? ' · ' + escapeHTML(matched.venue) : ''}${matched.year ? ' (' + escapeHTML(matched.year) + ')' : ''}${matchedURL ? ` · <a href="${escapeHTML(matchedURL)}" target="_blank" rel="noopener noreferrer">核对原记录 ↗</a>` : ''}</div>`
         : '';
@@ -456,8 +416,7 @@
           ${subtagHTML}
           <span class="srcs">${sourcesHTML}</span>
         </div>
-        <p class="cit">${escapeHTML(item.rawCitation)}${okInline}</p>
-        ${saidHTML}
+        <p class="cit">${escapeHTML(item.rawCitation)}</p>
         ${evidenceHTML}
         <div class="card-foot">
           ${askHTML}
@@ -703,7 +662,7 @@
     switchTab('paste');
     if (srcText) srcText.value = SAMPLE_C;
     updateCharCount();
-    showToast('已填入 13 条参考文献（无正文），点击「开始核查文献」即可逐条核查');
+    showToast('已填入 13 条中英文参考文献，点击「开始核查文献」即可逐条核查');
   });
 
   srcText?.addEventListener('input', updateCharCount);
@@ -821,10 +780,10 @@
   // --- Submit & Render Live Results ----------------------------------------
 
   const STAGES = [
-    '正在拆解论文正文引述与参考文献条目…',
+    '正在拆解参考文献条目…',
     '正在并发查询 Crossref / OpenAlex / DOI.org 权威记录…',
-    '正在核对 DOI 指向与作者、年份、载体差异…',
-    '正在比对正文引述一致性并整理反馈清单…',
+    '正在检索中文期刊公开题录与核对字段差异…',
+    '正在整理差异证据与待确认反馈清单…',
   ];
 
   function renderLiveResults(data) {
@@ -844,7 +803,6 @@
     const counts = {
       risk: sum.highRisk || 0,
       warn: sum.metadataMismatch || 0,
-      quote: sum.claimSuspect || 0,
       rev: sum.manualCheck || 0,
       ok: sum.verified || 0,
     };
@@ -854,13 +812,8 @@
     ];
     if (counts.risk) filterChips.push(`<button class="fchip" type="button" data-f="risk" aria-pressed="false">高度可疑 <span class="n">${counts.risk}</span></button>`);
     if (counts.warn) filterChips.push(`<button class="fchip" type="button" data-f="warn" aria-pressed="false">信息有误 <span class="n">${counts.warn}</span></button>`);
-    if (counts.quote) filterChips.push(`<button class="fchip" type="button" data-f="quote" aria-pressed="false">引述存疑 <span class="n">${counts.quote}</span></button>`);
     if (counts.rev) filterChips.push(`<button class="fchip" type="button" data-f="rev" aria-pressed="false">待人工复核 <span class="n">${counts.rev}</span></button>`);
     if (counts.ok) filterChips.push(`<button class="fchip" type="button" data-f="ok" aria-pressed="false">已核实 <span class="n">${counts.ok}</span></button>`);
-
-    const modeBanner = data.hasBodyText === false
-      ? `<div class="live-alert is-info">本次为「仅书目核查」：没有提供论文正文，因此只判断每条文献是否真实存在、书目字段是否准确，不涉及正文引述与原论文是否一致的比对。</div>`
-      : '';
 
     const truncBanner = data.truncatedFrom > items.length
       ? `<div class="live-alert is-info">本次共检测到 ${escapeHTML(data.totalDetected)} 条参考文献，已按单次上限自动核查前 ${items.length} 条；其余条目可分批提交核查。</div>`
@@ -870,7 +823,6 @@
     const draftText = data.feedbackDraft || '';
 
     liveResult.innerHTML = `
-      ${modeBanner}
       ${truncBanner}
       <div class="meter" id="liveMeter" role="group" aria-label="实时核查汇总与筛选">
         <span class="total">共核查 ${items.length} 条文献</span>
@@ -913,12 +865,8 @@
     if (!liveResult) return;
     const total = (meta && meta.checking) || 0;
     const got = items.filter(Boolean).length;
-    const banner = meta && meta.hasBodyText === false
-      ? '<div class="live-alert is-info">本次为「仅书目核查」：没有提供论文正文，因此只判断每条文献是否真实存在、书目字段是否准确，不涉及正文引述比对。</div>'
-      : '';
     const cards = items.filter(Boolean).map((item) => renderCardHTML(item, { prefix: 'live-card-', isSample: false })).join('');
     liveResult.innerHTML = `
-      ${banner}
       <div class="live-alert is-info" id="streamStatus" aria-live="polite">
         <span class="spin" aria-hidden="true"></span>
         <span>正在并行核查：已返回 ${got} / ${total || '…'} 条 · 已用时 ${elapsedSec}s · 返回一条就显示一条，不必等全部完成</span>
@@ -935,7 +883,7 @@
   runBtn?.addEventListener('click', async () => {
     if (wbState.busy || wbState.quotaSpent) return;
     if (!hasInput()) {
-      showToast('请先粘贴论文片段/参考文献或上传文档');
+      showToast('请先粘贴参考文献列表或上传文档');
       return;
     }
 
