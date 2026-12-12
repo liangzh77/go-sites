@@ -1,46 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
     <linearGradient id="fs-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#13786b"/>
+      <stop offset="0%" stop-color="#147a6d"/>
       <stop offset="55%" stop-color="#0d5950"/>
-      <stop offset="100%" stop-color="#083832"/>
+      <stop offset="100%" stop-color="#073630"/>
     </linearGradient>
     <linearGradient id="fs-gold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f6d583"/>
-      <stop offset="100%" stop-color="#c98e22"/>
-    </linearGradient>
-    <linearGradient id="fs-paper" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#fffdf8"/>
-      <stop offset="100%" stop-color="#eee8d8"/>
+      <stop offset="0%" stop-color="#ffe08a"/>
+      <stop offset="100%" stop-color="#d49622"/>
     </linearGradient>
   </defs>
 
   <!-- Deep Botanical Teal Squircle -->
   <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#fs-bg)"/>
-  <rect x="4" y="4" width="56" height="56" rx="13" fill="none" stroke="rgba(255,253,248,0.16)" stroke-width="1"/>
 
-  <!-- Academic Paper Sheet (with subtle folded top-right corner) -->
-  <path d="M 16 11 H 39 L 49 21 V 51 A 3 3 0 0 1 46 54 H 16 A 3 3 0 0 1 13 51 V 14 A 3 3 0 0 1 16 11 Z" fill="url(#fs-paper)"/>
-  <!-- Folded corner -->
-  <path d="M 39 11 V 18 A 3 3 0 0 0 42 21 H 49 Z" fill="#d5ccb8"/>
+  <!-- 4 Bold Scientific Figure Frame Brackets (clean negative-space separation from helix) -->
+  <path d="M 11 19 V 13 A 2 2 0 0 1 13 11 H 19
+           M 45 11 H 51 A 2 2 0 0 1 53 13 V 19
+           M 53 45 V 51 A 2 2 0 0 1 51 53 H 45
+           M 19 53 H 13 A 2 2 0 0 1 11 51 V 45"
+        fill="none" stroke="rgba(255,253,248,0.68)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- Embedded Scientific Figure Box inside the paper -->
-  <rect x="17.5" y="23" width="27" height="19" rx="3" fill="#0d5950"/>
+  <!-- Bold Base-Pair Rungs (high contrast, minimal count = 2) -->
+  <line x1="26" y1="24" x2="38" y2="24" stroke="rgba(148,236,222,0.6)" stroke-width="3.4" stroke-linecap="round"/>
+  <line x1="26" y1="40" x2="38" y2="40" stroke="rgba(148,236,222,0.6)" stroke-width="3.4" stroke-linecap="round"/>
 
-  <!-- Biomedical Double-Helix / Pathway Curves inside Figure Box -->
-  <path d="M 20.5 36.5 C 24.5 26.5, 29.5 26.5, 31 32.5 C 32.5 38.5, 37.5 38.5, 41.5 28.5"
-        fill="none" stroke="#8be4d6" stroke-width="2.4" stroke-linecap="round"/>
-  <path d="M 20.5 28.5 C 24.5 38.5, 29.5 38.5, 31 32.5 C 32.5 26.5, 37.5 26.5, 41.5 36.5"
-        fill="none" stroke="url(#fs-gold)" stroke-width="2.4" stroke-linecap="round"/>
-  <!-- Molecular / Cellular Focal Nodes -->
-  <circle cx="24.5" cy="32.5" r="2.2" fill="#fffdf8"/>
-  <circle cx="37.5" cy="32.5" r="2.2" fill="#f6d583"/>
-
-  <!-- Crisp Figure Caption Lines ("Fig. 1" editorial feel) -->
-  <rect x="17.5" y="45.2" width="9" height="2.4" rx="1.2" fill="#0d5950"/>
-  <rect x="28.5" y="45.2" width="16" height="2.4" rx="1.2" fill="#9ea8a4"/>
-  <rect x="17.5" y="49.2" width="21" height="2.0" rx="1.0" fill="#c3cbc7"/>
-
-  <!-- Top-left mini panel badge on paper -->
-  <rect x="17.5" y="15.5" width="14" height="3.2" rx="1.6" fill="#c98e22"/>
+  <!-- Bold Biomedical Double Helix (thick 5.6px strokes for razor-sharp 16px legibility) -->
+  <path d="M 23 18 C 23 29, 41 35, 41 46"
+        fill="none" stroke="#fffdf8" stroke-width="5.6" stroke-linecap="round"/>
+  <path d="M 41 18 C 41 29, 23 35, 23 46"
+        fill="none" stroke="url(#fs-gold)" stroke-width="5.6" stroke-linecap="round"/>
 </svg>
