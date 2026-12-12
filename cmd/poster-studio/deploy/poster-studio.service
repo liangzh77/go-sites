@@ -1,0 +1,23 @@
+[Unit]
+Description=Poster Studio Academic Poster Hub (Go + SQLite WAL)
+After=network.target go-sites-demo.service
+
+[Service]
+Type=simple
+User=poster-studio
+Group=poster-studio
+WorkingDirectory=/srv/apps/poster-studio/shared
+EnvironmentFile=/srv/apps/poster-studio/shared/config.env
+ExecStart=/srv/apps/poster-studio/current/poster-studio --mode=server --addr=127.0.0.1:9048
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/apps/poster-studio/shared
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

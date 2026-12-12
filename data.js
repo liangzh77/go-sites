@@ -1297,6 +1297,12 @@ window.WEBPAGES_DATA = {
               "功能": "动态视频创作工作台：浏览精选参考视频悬停预览、自动补齐提示词，由本机 Mac 渲染并支持多版本迭代修改"
             },
             {
+              "名称": "Poster Studio",
+              "地址": "https://liangz77.cn/poster-studio/",
+              "备注": "中国 | 邮箱积分",
+              "功能": "学术研究海报在线工作台：输入 arXiv 论文链接或上传 PDF / LaTeX 源码，选定版式、配色与中英文，由本机 Mac 协同编译印刷级 PDF 与可编辑源码包并支持多版本微调"
+            },
+            {
               "名称": "FDE 手册",
               "地址": "https://liangz77.cn/fde-playbook/",
               "备注": "中国 | 直连 | 私有",

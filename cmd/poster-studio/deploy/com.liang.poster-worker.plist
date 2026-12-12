@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.liang.poster-worker</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/liang/Desktop/github_projects/go-sites/cmd/poster-studio/poster-studio</string>
+    <string>--mode=worker</string>
+    <string>--server=https://liangz77.cn/poster-studio</string>
+    <string>--max-concurrent=3</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/liang/Desktop/github_projects/go-sites</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/Users/liang/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>POSTER_SHARED_DIR</key>
+    <string>/Users/liang/Desktop/github_projects/go-sites/poster-studio-data</string>
+    <!-- 请在 ~/.config/poster-studio/worker.env (权限 0600) 中写入 POSTER_WORKER_TOKEN=<与云端一致的256-bit密钥> -->
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/Users/liang/Library/Logs/poster-worker.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/liang/Library/Logs/poster-worker.err.log</string>
+</dict>
+</plist>

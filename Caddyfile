@@ -205,6 +205,13 @@ https://liangz77.cn {
             header_up X-Real-IP {remote_host}
         }
     }
+    redir /poster-studio /poster-studio/ 308
+    handle_path /poster-studio/* {
+        reverse_proxy 127.0.0.1:9048 {
+            flush_interval -1
+            header_up X-Real-IP {remote_host}
+        }
+    }
     redir /figure-studio /figure-studio/ 308
     handle_path /figure-studio/* {
         reverse_proxy 127.0.0.1:9030 {

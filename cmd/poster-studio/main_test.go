@@ -1,0 +1,403 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"image"
+	"image/color"
+	"image/png"
+	"io"
+	"mime/multipart"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func newTestPosterEnv(t *testing.T) (*Server, *Store, *Coordinator, Config) {
+	t.Helper()
+	tmp := t.TempDir()
+	cfg := Config{
+		Mode:          "server",
+		Production:    false,
+		SharedDir:     tmp,
+		DBPath:        filepath.Join(tmp, "data", "poster.db"),
+		InputsDir:     filepath.Join(tmp, "inputs"),
+		OutputDir:     filepath.Join(tmp, "output"),
+		WorkspacesDir: filepath.Join(tmp, "workspaces"),
+		WorkerID:      "test-mac-worker",
+		WorkerToken:   "secret-worker-token-256",
+		AdminPassword: "admin-test-password",
+		CookieSecret:  "test-cookie-secret-key-0123456789abcdef",
+		MaxConcurrent: 2,
+		LeaseTTL:      1 * time.Minute,
+		PollWait:      200 * time.Millisecond,
+		GitBin:        "git",
+	}
+	if err := cfg.EnsureDirs(); err != nil {
+		t.Fatalf("ensure dirs: %v", err)
+	}
+	_ = os.MkdirAll(cfg.WorkspacesDir, 0o755)
+
+	st, err := OpenStore(cfg.DBPath)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+
+	coord := NewCoordinator(st, cfg.MaxConcurrent, cfg.LeaseTTL)
+	srv := NewServer(cfg, st, coord, embeddedWebFS)
+	return srv, st, coord, cfg
+}
+
+func TestParsePaperLinkAndSSRFGuard(t *testing.T) {
+	cases := []struct {
+		in       string
+		wantKind string
+		wantID   string
+	}{
+		{"1706.03762", "arxiv", "1706.03762"},
+		{"https://arxiv.org/abs/1706.03762v7", "arxiv", "1706.03762v7"},
+		{"https://arxiv.org/pdf/2310.06825.pdf", "arxiv", "2310.06825"},
+		{"arXiv:cs/0112017", "arxiv", "cs/0112017"},
+		{"https://openreview.net/pdf?id=abc123", "pdf_url", ""},
+	}
+	for _, tc := range cases {
+		kind, id, _, err := ParsePaperLink(tc.in)
+		if err != nil {
+			t.Fatalf("ParsePaperLink(%q) unexpected err: %v", tc.in, err)
+		}
+		if kind != tc.wantKind || id != tc.wantID {
+			t.Fatalf("ParsePaperLink(%q) = (%q, %q), want (%q, %q)", tc.in, kind, id, tc.wantKind, tc.wantID)
+		}
+	}
+
+	blocked := []string{"127.0.0.1", "10.0.0.8", "192.168.1.10", "172.16.5.4", "169.254.169.254", "::1"}
+	for _, ipStr := range blocked {
+		if !isBlockedIP(net.ParseIP(ipStr)) {
+			t.Fatalf("expected private/loopback IP %s to be blocked by SSRF guard", ipStr)
+		}
+	}
+	if isBlockedIP(net.ParseIP("8.8.8.8")) {
+		t.Fatalf("expected public IP 8.8.8.8 to be allowed")
+	}
+}
+
+func TestDeviceTrialRegisterLockAndCredits(t *testing.T) {
+	srv, _, _, _ := newTestPosterEnv(t)
+	var lastCode string
+	srv.Mailer.TestHook = func(toEmail, code string, isNewUser bool) error {
+		lastCode = code
+		return nil
+	}
+
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+	const fpHash = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+
+	doReq := func(method, path string, body any, targetClient *http.Client) (int, map[string]any) {
+		var r io.Reader
+		if body != nil {
+			b, _ := json.Marshal(body)
+			r = bytes.NewReader(b)
+		}
+		req, err := http.NewRequest(method, ts.URL+path, r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Device-FP", fpHash)
+		req.Header.Set("X-Real-IP", "203.0.113.42")
+		req.Header.Set("Origin", ts.URL)
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		resp, err := targetClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		return resp.StatusCode, out
+	}
+
+	// 1. First visit gets 20 trial credits
+	code, data := doReq(http.MethodGet, "/api/me", nil, client)
+	if code != 200 {
+		t.Fatalf("GET /api/me status=%d", code)
+	}
+	me := data["me"].(map[string]any)
+	devID := me["deviceId"].(string)
+	if int(me["credits"].(float64)) != 20 {
+		t.Fatalf("expected 20 trial credits, got %v", me["credits"])
+	}
+
+	// 2. Clearing cookies with same (FP + IP) resolves same device without re-granting trial credits
+	freshClient := &http.Client{}
+	_, data2 := doReq(http.MethodGet, "/api/me", nil, freshClient)
+	me2 := data2["me"].(map[string]any)
+	if me2["deviceId"].(string) != devID || int(me2["credits"].(float64)) != 20 {
+		t.Fatalf("expected fingerprint+IP recovery to return same device %s with 20 credits, got %+v", devID, me2)
+	}
+
+	// 3. Register first email -> +20 bonus => total 40 credits
+	code, _ = doReq(http.MethodPost, "/api/auth/send-code", map[string]any{"email": "alice@uni.edu"}, client)
+	if code != 200 || len(lastCode) != 6 {
+		t.Fatalf("send-code failed: status=%d code=%q", code, lastCode)
+	}
+	code, vData := doReq(http.MethodPost, "/api/auth/verify-code", map[string]any{
+		"email": "alice@uni.edu",
+		"code":  lastCode,
+	}, client)
+	if code != 200 {
+		t.Fatalf("verify-code failed: %d %+v", code, vData)
+	}
+	meAfter := vData["me"].(map[string]any)
+	if int(meAfter["credits"].(float64)) != 40 {
+		t.Fatalf("expected 40 credits (20 trial + 20 register), got %v", meAfter["credits"])
+	}
+
+	// 4. Attempting to register a SECOND email on the same bound machine must fail with 409 DEVICE_BOUND_OTHER
+	code, errData := doReq(http.MethodPost, "/api/auth/send-code", map[string]any{"email": "bob@uni.edu"}, client)
+	if code != http.StatusConflict || errData["code"] != "DEVICE_BOUND_OTHER" {
+		t.Fatalf("expected 409 DEVICE_BOUND_OTHER for second account on same machine, got %d %+v", code, errData)
+	}
+
+	// 5. Queue a poster job -> holds 10 credits (available=30, frozen=10), then cancel -> full refund back to 40
+	code, pData := doReq(http.MethodPost, "/api/projects", map[string]any{
+		"paperUrl": "1706.03762",
+		"title":    "Attention Test",
+		"options":  PosterOptions{Engine: "tikzposter", PaperSize: "a0", Orientation: "landscape", Columns: 3, Language: "zh"},
+	}, client)
+	if code != http.StatusCreated {
+		t.Fatalf("create project failed: %d %+v", code, pData)
+	}
+	meHold := pData["me"].(map[string]any)
+	if int(meHold["credits"].(float64)) != 30 || int(meHold["frozenCredits"].(float64)) != 10 {
+		t.Fatalf("expected 30 avail / 10 frozen after queuing job, got %+v", meHold)
+	}
+	jobID := pData["job"].(map[string]any)["jobId"].(string)
+
+	code, cData := doReq(http.MethodPost, "/api/jobs/"+jobID+"/cancel", nil, client)
+	if code != 200 {
+		t.Fatalf("cancel job failed: %d %+v", code, cData)
+	}
+	meRefund := cData["me"].(map[string]any)
+	if int(meRefund["credits"].(float64)) != 40 || int(meRefund["frozenCredits"].(float64)) != 0 {
+		t.Fatalf("expected 40 avail / 0 frozen after canceling job, got %+v", meRefund)
+	}
+}
+
+func TestRemoteWorkerEndToEndAndRevision(t *testing.T) {
+	srv, _, _, cfg := newTestPosterEnv(t)
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+
+	// Start remote HTTP worker connected to ts.URL using Bearer WorkerToken
+	cfg.ServerURL = ts.URL
+	tr := NewHTTPTransport(ts.URL, cfg.WorkerToken, 150*time.Millisecond)
+	runner := NewWorkerRunner(cfg, tr)
+
+	// Stub execution hook: writes poster.tex, valid single-page minimal PDF, and preview.png
+	runner.CustomExecHook = func(ctx context.Context, job *ClaimedJob, jobDir string, report func(stage string, pct int, line string)) (string, error) {
+		report("3/5 编写 LaTeX 海报源码...", 55, "[test] writing poster.tex")
+		tex := "\\documentclass{tikzposter}\n\\title{" + job.ProjectTitle + "}\\begin{document}\\maketitle\\end{document}\n"
+		if err := os.WriteFile(filepath.Join(jobDir, "poster.tex"), []byte(tex), 0o644); err != nil {
+			return "", err
+		}
+		outDir := filepath.Join(jobDir, "out")
+		_ = os.MkdirAll(outDir, 0o755)
+		if err := os.WriteFile(filepath.Join(outDir, "poster.pdf"), minimalValidPDFBytes(), 0o644); err != nil {
+			return "", err
+		}
+		if err := writeDummyPNG(filepath.Join(outDir, "preview.png"), 400, 280); err != nil {
+			return "", err
+		}
+		return "conv_test_123", nil
+	}
+
+	wCtx, stopWorker := context.WithCancel(context.Background())
+	defer stopWorker()
+	go runner.Start(wCtx)
+
+	jar, _ := cookiejar.New(nil)
+	userClient := &http.Client{Jar: jar}
+
+	// Upload a valid PDF via multipart/form-data to create v1 (costs 10 of 20 trial credits)
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	part, _ := mw.CreateFormFile("file", "sample-paper.pdf")
+	_, _ = part.Write(minimalValidPDFBytes())
+	_ = mw.WriteField("title", "Transformer 海报测试")
+	_ = mw.WriteField("options", `{"engine":"tikzposter","paperSize":"a0","orientation":"landscape","columns":3,"language":"zh"}`)
+	_ = mw.Close()
+
+	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/projects", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Origin", ts.URL)
+	resp, err := userClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var createOut map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&createOut)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("multipart create failed: %d %+v", resp.StatusCode, createOut)
+	}
+	projID := createOut["project"].(map[string]any)["id"].(string)
+
+	// Wait for worker to finish v1
+	var v1PDFURL, v1ZipURL string
+	deadline := time.Now().Add(12 * time.Second)
+	for time.Now().Before(deadline) {
+		r, err := userClient.Get(ts.URL + "/api/projects")
+		if err == nil {
+			var pList struct {
+				Projects []ProjectDTO `json:"projects"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&pList)
+			r.Body.Close()
+			if len(pList.Projects) == 1 && len(pList.Projects[0].Versions) == 1 {
+				v := pList.Projects[0].Versions[0]
+				if v.Status == "succeeded" {
+					v1PDFURL = v.PDFURL
+					v1ZipURL = v.SourceZipURL
+					break
+				}
+				if v.Status == "failed" {
+					t.Fatalf("worker job failed unexpectedly: %s", v.ErrorMsg)
+				}
+			}
+		}
+		time.Sleep(120 * time.Millisecond)
+	}
+	if v1PDFURL == "" || v1ZipURL == "" {
+		t.Fatalf("timed out waiting for v1 completion (pdf=%q zip=%q)", v1PDFURL, v1ZipURL)
+	}
+
+	// Owner can download PDF & source.zip; stranger device gets 404
+	pdfResp, err := userClient.Get(ts.URL + "/" + strings.TrimPrefix(v1PDFURL, "./"))
+	if err != nil || pdfResp.StatusCode != 200 {
+		t.Fatalf("owner failed to download generated PDF: %v status=%d", err, pdfResp.StatusCode)
+	}
+	pdfResp.Body.Close()
+
+	strangerResp, err := (&http.Client{}).Get(ts.URL + "/" + strings.TrimPrefix(v1PDFURL, "./"))
+	if err != nil || strangerResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected 404 for unauthorized device accessing private poster PDF, got %d", strangerResp.StatusCode)
+	}
+	strangerResp.Body.Close()
+
+	// Submit v2 revision (consumes remaining 10 credits -> balance becomes 0)
+	revBody, _ := json.Marshal(map[string]any{
+		"baseVersionNum": 1,
+		"userPrompt":     "把主题配色改成学院酒红并精简结论",
+	})
+	revReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/projects/"+projID+"/revisions", bytes.NewReader(revBody))
+	revReq.Header.Set("Content-Type", "application/json")
+	revReq.Header.Set("Origin", ts.URL)
+	revResp, err := userClient.Do(revReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revResp.Body.Close()
+	if revResp.StatusCode != http.StatusCreated {
+		t.Fatalf("create revision v2 failed: status=%d", revResp.StatusCode)
+	}
+
+	// Wait for v2 completion
+	v2Done := false
+	deadline = time.Now().Add(12 * time.Second)
+	for time.Now().Before(deadline) {
+		r, err := userClient.Get(ts.URL + "/api/projects")
+		if err == nil {
+			var pList struct {
+				Projects []ProjectDTO `json:"projects"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&pList)
+			r.Body.Close()
+			if len(pList.Projects) == 1 && len(pList.Projects[0].Versions) == 2 {
+				if pList.Projects[0].Versions[1].Status == "succeeded" {
+					v2Done = true
+					break
+				}
+			}
+		}
+		time.Sleep(120 * time.Millisecond)
+	}
+	if !v2Done {
+		t.Fatalf("timed out waiting for v2 revision completion")
+	}
+
+	// Now credits are 0 -> third submission must fail with 402 Payment Required (INSUFFICIENT_CREDITS)
+	revReq3, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/projects/"+projID+"/revisions", bytes.NewReader(revBody))
+	revReq3.Header.Set("Content-Type", "application/json")
+	revReq3.Header.Set("Origin", ts.URL)
+	revResp3, err := userClient.Do(revReq3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revResp3.Body.Close()
+	if revResp3.StatusCode != http.StatusPaymentRequired {
+		t.Fatalf("expected 402 when 0 credits left, got %d", revResp3.StatusCode)
+	}
+}
+
+func minimalValidPDFBytes() []byte {
+	// Valid 1-page minimal PDF (> 512 bytes) renderable by CoreGraphics / PDF readers
+	pdf := `%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 44 >>
+stream
+0.95 0.97 1.0 rg 0 0 842 595 re f
+endstream
+endobj
+xref
+0 5
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000198 00000 n 
+trailer
+<< /Size 5 /Root 1 0 R >>
+startxref
+292
+%%EOF
+` + strings.Repeat("% padding for size check\n", 16)
+	return []byte(pdf)
+}
+
+func writeDummyPNG(path string, w, h int) error {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			img.Set(x, y, color.RGBA{R: 15, G: 52, B: 96, A: 255})
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return png.Encode(f, img)
+}
