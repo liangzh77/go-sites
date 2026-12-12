@@ -28,3 +28,9 @@ cmd/school-essay-demo/*.env
 cmd/poster-studio/poster-studio
 cmd/poster-studio/poster-studio-data/
 cmd/poster-studio/*.env
+
+# Figure Studio local build output and runtime data
+/figure-studio
+/.figure-studio-data/
+cmd/figure-studio/figure-studio
+cmd/figure-studio/*.env
