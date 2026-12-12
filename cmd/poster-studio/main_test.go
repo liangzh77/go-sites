@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,6 +87,82 @@ func TestParsePaperLinkAndSSRFGuard(t *testing.T) {
 	}
 	if isBlockedIP(net.ParseIP("8.8.8.8")) {
 		t.Fatalf("expected public IP 8.8.8.8 to be allowed")
+	}
+
+	// Verify local HTTP proxy (e.g. 127.0.0.1:7897) is permitted for public targets,
+	// while SSRF targets (loopback/private/redirect-to-loopback) are still rejected before hitting the proxy.
+	var proxyHits int
+	localProxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxyHits++
+		if r.URL.Path == "/redirect-to-local" {
+			http.Redirect(w, r, "http://127.0.0.1:9048/healthz", http.StatusFound)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("%PDF-1.4\nproxied-ok"))
+	}))
+	defer localProxy.Close()
+
+	proxyURL, err := url.Parse(localProxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := newSafeExternalHTTPClientWithProxy(10*time.Second, http.ProxyURL(proxyURL))
+
+	// 1. Public destination via 127.0.0.1 proxy succeeds
+	resp, err := client.Get("http://8.8.8.8/paper.pdf")
+	if err != nil {
+		t.Fatalf("expected public URL via local proxy to succeed, got err: %v", err)
+	}
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(bodyBytes), "proxied-ok") || proxyHits != 1 {
+		t.Fatalf("unexpected proxy response body=%q hits=%d", string(bodyBytes), proxyHits)
+	}
+
+	// 2. Direct internal/loopback targets are blocked BEFORE hitting the proxy
+	for _, badURL := range []string{
+		"http://127.0.0.1:9048/healthz",
+		"http://localhost:9048/healthz",
+		"http://192.168.1.1/admin",
+		"http://169.254.169.254/latest/meta-data/",
+	} {
+		beforeHits := proxyHits
+		if r, err := client.Get(badURL); err == nil {
+			r.Body.Close()
+			t.Fatalf("expected SSRF target %s to be blocked even with local proxy", badURL)
+		}
+		if proxyHits != beforeHits {
+			t.Fatalf("SSRF target %s must not reach local proxy", badURL)
+		}
+	}
+
+	// 3. Redirect from public URL to loopback is also blocked
+	if r, err := client.Get("http://8.8.8.8/redirect-to-local"); err == nil {
+		r.Body.Close()
+		t.Fatalf("expected redirect to 127.0.0.1 to be blocked by SSRF guard")
+	}
+}
+
+func TestLiveArxivPrepareInput1512(t *testing.T) {
+	if os.Getenv("POSTER_LIVE_ARXIV_TEST") != "1" {
+		t.Skip("set POSTER_LIVE_ARXIV_TEST=1 to run live arXiv fetch check")
+	}
+	tmp := t.TempDir()
+	job := &ClaimedJob{
+		JobID:      "job_live_test",
+		ActionType: "create",
+		InputKind:  "arxiv",
+		ArxivID:    "1512.03385",
+		PaperURL:   "https://arxiv.org/abs/1512.03385",
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if err := PreparePaperInput(ctx, job, tmp, nil, func(line string) { t.Log(line) }); err != nil {
+		t.Fatalf("PreparePaperInput(1512.03385) failed: %v", err)
+	}
+	if !hasAnyFiles(filepath.Join(tmp, "input")) {
+		t.Fatalf("expected downloaded paper files in input/")
 	}
 }
 

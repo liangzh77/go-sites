@@ -26,12 +26,103 @@ const (
 	maxExtractedFiles = 1200
 )
 
-// newSafeExternalHTTPClient blocks connections to loopback, link-local, and RFC1918 private IPs to prevent SSRF.
+type allowedProxyAddrKey struct{}
+
+type safeExternalRoundTripper struct {
+	base    *http.Transport
+	proxyFn func(*http.Request) (*url.URL, error)
+}
+
+func validateExternalTargetURL(ctx context.Context, u *url.URL) error {
+	if u == nil {
+		return errors.New("空的请求 URL")
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return fmt.Errorf("不支持的协议 (%s)", u.Scheme)
+	}
+	host := strings.TrimSpace(u.Hostname())
+	if host == "" {
+		return errors.New("缺少目标主机名")
+	}
+	lowerHost := strings.TrimSuffix(strings.ToLower(host), ".")
+	if lowerHost == "localhost" ||
+		strings.HasSuffix(lowerHost, ".localhost") ||
+		strings.HasSuffix(lowerHost, ".local") ||
+		strings.HasSuffix(lowerHost, ".internal") {
+		return fmt.Errorf("拒绝访问内网或本地地址 (%s)", host)
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if isBlockedIP(ip) {
+			return fmt.Errorf("拒绝访问内网或本地地址 (%s)", host)
+		}
+		return nil
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	ips, err := net.DefaultResolver.LookupIPAddr(lookupCtx, host)
+	if err != nil || len(ips) == 0 {
+		return fmt.Errorf("无法解析目标域名 (%s): %w", host, err)
+	}
+	for _, ipAddr := range ips {
+		if isBlockedIP(ipAddr.IP) {
+			return fmt.Errorf("拒绝访问内网或本地地址 (%s)", host)
+		}
+	}
+	return nil
+}
+
+func proxyDialAddr(u *url.URL) string {
+	if u == nil {
+		return ""
+	}
+	h := u.Hostname()
+	if h == "" {
+		return ""
+	}
+	p := u.Port()
+	if p == "" {
+		switch strings.ToLower(u.Scheme) {
+		case "https":
+			p = "443"
+		case "socks5", "socks5h":
+			p = "1080"
+		default:
+			p = "80"
+		}
+	}
+	return net.JoinHostPort(h, p)
+}
+
+func (rt *safeExternalRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if err := validateExternalTargetURL(req.Context(), req.URL); err != nil {
+		return nil, err
+	}
+	if rt.proxyFn != nil {
+		if pURL, err := rt.proxyFn(req); err == nil && pURL != nil {
+			if addr := proxyDialAddr(pURL); addr != "" {
+				ctx := context.WithValue(req.Context(), allowedProxyAddrKey{}, addr)
+				req = req.WithContext(ctx)
+			}
+		}
+	}
+	return rt.base.RoundTrip(req)
+}
+
+// newSafeExternalHTTPClient blocks connections to loopback, link-local, and RFC1918 private IPs to prevent SSRF,
+// while permitting outbound connections through an operator-configured local HTTP/HTTPS/SOCKS proxy (e.g. 127.0.0.1:7897).
 func newSafeExternalHTTPClient(timeout time.Duration) *http.Client {
+	return newSafeExternalHTTPClientWithProxy(timeout, http.ProxyFromEnvironment)
+}
+
+func newSafeExternalHTTPClientWithProxy(timeout time.Duration, proxyFn func(*http.Request) (*url.URL, error)) *http.Client {
 	dialer := &net.Dialer{Timeout: 15 * time.Second}
 	tr := &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
+		Proxy: proxyFn,
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			if allowedProxy, _ := ctx.Value(allowedProxyAddrKey{}).(string); allowedProxy != "" && strings.EqualFold(addr, allowedProxy) {
+				return dialer.DialContext(ctx, network, addr)
+			}
 			host, port, err := net.SplitHostPort(addr)
 			if err != nil {
 				return nil, err
@@ -53,7 +144,7 @@ func newSafeExternalHTTPClient(timeout time.Duration) *http.Client {
 	}
 	return &http.Client{
 		Timeout:   timeout,
-		Transport: tr,
+		Transport: &safeExternalRoundTripper{base: tr, proxyFn: proxyFn},
 	}
 }
 
