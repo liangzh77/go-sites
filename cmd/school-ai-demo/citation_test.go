@@ -1039,11 +1039,18 @@ func TestBaiduWebEvidenceChineseTitleRecord(t *testing.T) {
 			siteFilters = append(siteFilters, len(payload.SearchFilter.Match.Site))
 			mu.Unlock()
 
-			// A site-restricted query (the "click 万方/百度学术" equivalent) only
-			// returns results when the filter is actually sent.
-			if len(payload.SearchFilter.Match.Site) > 0 {
+			q := payload.Messages[0].Content
+			// Case A: standard journal paper hits on Pass 1 (site-restricted).
+			if len(payload.SearchFilter.Match.Site) > 0 && strings.Contains(q, "面向临床辅助决策的医疗大模型知识核验机制研究") {
 				_, _ = w.Write([]byte(`{"code":0,"references":[
-					{"title":"面向临床辅助决策的医疗大模型知识核验机制研究 - 万方数据","url":"https://d.wanfangdata.com.cn/periodical/zgszyx202404006","content":"刘洋,周敏.中国数字医学,2024,19(4):31-37. 摘要:..."}]}`))
+					{"title":"面向临床辅助决策的医疗大模型知识核验机制研究 - 万方数据","url":"https://d.wanfangdata.com.cn/periodical/zgszyx202404006","content":"刘洋,周敏.中国数字医学,2024,19(4):31-37. 摘要:探讨知识核验机制。相似文献：[1] 赵六. 另一篇论文[J]. 教育研究, 2019."}]}`))
+				return
+			}
+			// Case B: academy-hosted journal (.ac.cn) not in baiduScholarlySites — misses Pass 1, hits Pass 2 (open web).
+			if len(payload.SearchFilter.Match.Site) == 0 && strings.Contains(q, "大模型辅助高校课程评价的实证分析") {
+				_, _ = w.Write([]byte(`{"code":0,"references":[
+					{"title":"转载书单","url":"https://blog.example.com/list","content":"大模型辅助高校课程评价的实证分析"},
+					{"title":"大模型辅助高校课程评价的实证分析","url":"https://journal.cas.ac.cn/CN/10.1234/2023","content":"【作者】周洁；林涛 【刊名】科研信息化技术与应用 , 2023 (2) :12-20"}]}`))
 				return
 			}
 			_, _ = w.Write([]byte(`{"code":0,"references":[
@@ -1073,6 +1080,8 @@ func TestBaiduWebEvidenceChineseTitleRecord(t *testing.T) {
 		cache:          make(map[string]cachedHTTPResponse),
 	}
 
+	// 1. Standard Wanfang paper: Pass 1 (academic sites) hits on the VERY FIRST query (saves 50% quota),
+	//    confirms author/venue/year, and ignores trailing "相似文献" sidebar noise.
 	hit := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
 		ID: "6", Marker: "[6]",
 		Title:   "面向临床辅助决策的医疗大模型知识核验机制研究",
@@ -1085,17 +1094,14 @@ func TestBaiduWebEvidenceChineseTitleRecord(t *testing.T) {
 	if hit.Verdict != verdictVerified {
 		t.Fatalf("site-restricted title-record hit should verify, got %s (%s)", hit.Verdict, hit.EvidenceSummary)
 	}
+	if !strings.Contains(hit.ReasonTag, "字段吻合") {
+		t.Errorf("expected field-confirmed reasonTag, got %q (%s)", hit.ReasonTag, hit.EvidenceSummary)
+	}
 	mu.Lock()
-	defer mu.Unlock()
-	if len(queries) < 2 {
-		t.Fatalf("expected a general and a site-restricted query, got %+v", queries)
+	if len(queries) != 1 || siteFilters[0] == 0 {
+		t.Fatalf("expected 1 single site-restricted Baidu query on Pass 1 hit, got queries=%+v siteFilters=%+v", queries, siteFilters)
 	}
-	if siteFilters[0] != 0 {
-		t.Errorf("first query should not be site-restricted, got %d sites", siteFilters[0])
-	}
-	if siteFilters[len(siteFilters)-1] == 0 {
-		t.Errorf("second query should carry search_filter.match.site, got %+v", siteFilters)
-	}
+	mu.Unlock()
 	foundWanfang := false
 	for _, e := range hit.WebEvidence {
 		if strings.Contains(e.URL, "wanfangdata") {
@@ -1104,6 +1110,156 @@ func TestBaiduWebEvidenceChineseTitleRecord(t *testing.T) {
 	}
 	if !foundWanfang {
 		t.Fatalf("expected a wanfang evidence link, got %+v", hit.WebEvidence)
+	}
+
+	// 2. Stitched Chinese citation: real paper title on Wanfang, but student fabricated author, venue, and year!
+	verifier.cache = make(map[string]cachedHTTPResponse)
+	stitched := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+		ID: "7", Marker: "[7]",
+		Title:   "面向临床辅助决策的医疗大模型知识核验机制研究",
+		Authors: []string{"张三", "李四"},
+		Year:    2020,
+		Venue:   "计算机学报",
+		Lang:    "zh", DocType: "journal",
+	})
+	if stitched.Verdict != verdictMetadataMismatch {
+		t.Fatalf("expected stitched Chinese citation to be metadata_mismatch, got %s (%s)", stitched.Verdict, stitched.EvidenceSummary)
+	}
+	if len(stitched.Diffs) != 3 {
+		t.Fatalf("expected 3 diffs (作者/年份/发表载体), got %+v", stitched.Diffs)
+	}
+
+	// 3. Journal hosted on .ac.cn outside baiduScholarlySites: misses Pass 1, falls back to Pass 2 (open web),
+	//    and prefers scholarly .ac.cn record over generic blog repost.
+	mu.Lock()
+	queries = nil
+	siteFilters = nil
+	mu.Unlock()
+	verifier.cache = make(map[string]cachedHTTPResponse)
+	acHit := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+		ID: "8", Marker: "[8]",
+		Title:   "大模型辅助高校课程评价的实证分析",
+		Authors: []string{"周洁", "林涛"},
+		Year:    2023,
+		Venue:   "科研信息化技术与应用",
+		Lang:    "zh", DocType: "journal",
+	})
+	if acHit.Verdict != verdictVerified {
+		t.Fatalf("expected Pass 2 .ac.cn hit to verify, got %s (%s)", acHit.Verdict, acHit.EvidenceSummary)
+	}
+	mu.Lock()
+	if len(queries) != 2 || siteFilters[0] == 0 || siteFilters[1] != 0 {
+		t.Fatalf("expected Pass 1 site-restricted then Pass 2 open-web, got queries=%+v siteFilters=%+v", queries, siteFilters)
+	}
+	mu.Unlock()
+}
+
+func TestArxivOfficialLookupAndHijackDetection(t *testing.T) {
+	var crossrefCalls atomic.Int32
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/arxiv/query"):
+			id := r.URL.Query().Get("id_list")
+			w.Header().Set("Content-Type", "application/atom+xml; charset=utf-8")
+			switch id {
+			case "2108.07258":
+				_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <entry>
+    <id>http://arxiv.org/abs/2108.07258v3</id>
+    <published>2021-08-16T17:55:42Z</published>
+    <title>On the Opportunities and Risks of
+      Foundation Models</title>
+    <summary>AI is undergoing a paradigm shift with the rise of foundation models.</summary>
+    <author><name>Rishi Bommasani</name></author>
+    <author><name>Drew A. Hudson</name></author>
+  </entry>
+</feed>`))
+			case "1706.03762":
+				_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>http://arxiv.org/abs/1706.03762v7</id>
+    <published>2017-06-12T17:57:34Z</published>
+    <title>Attention Is All You Need</title>
+    <summary>The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.</summary>
+    <author><name>Ashish Vaswani</name></author>
+    <author><name>Noam Shazeer</name></author>
+  </entry>
+</feed>`))
+			default:
+				// Well-formed but non-existent arXiv ID returns 0 entries.
+				_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>`))
+			}
+		case strings.HasPrefix(r.URL.Path, "/crossref"), strings.HasPrefix(r.URL.Path, "/openalex"),
+			strings.HasPrefix(r.URL.Path, "/europepmc"), strings.HasPrefix(r.URL.Path, "/pubmed"):
+			if strings.HasPrefix(r.URL.Path, "/crossref") {
+				crossrefCalls.Add(1)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"message":{"items":[]},"results":[],"resultList":{"result":[]}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer mock.Close()
+
+	verifier := &academicVerifier{
+		http:          mock.Client(),
+		crossrefBase:  mock.URL + "/crossref",
+		openalexBase:  mock.URL + "/openalex",
+		arxivBase:     mock.URL + "/arxiv",
+		pubmedBase:    mock.URL + "/pubmed",
+		europepmcBase: mock.URL + "/europepmc",
+		userAgent:     citationUserAgent,
+	}
+
+	// 1. Valid arXiv preprint resolves in 1 direct arXiv API call without hitting Crossref/OpenAlex.
+	okRes := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+		ID: "1", Marker: "[1]",
+		Title:   "On the opportunities and risks of foundation models",
+		Authors: []string{"Bommasani R", "Hudson D A"},
+		Year:    2021,
+		Venue:   "arXiv",
+		ArxivID: "arXiv:2108.07258v3",
+		Lang:    "en", DocType: "preprint",
+	})
+	if okRes.Verdict != verdictVerified || okRes.MatchedWork == nil || okRes.MatchedWork.URL != "https://arxiv.org/abs/2108.07258" {
+		t.Fatalf("expected direct arXiv verification, got %s (%s) matched=%+v", okRes.Verdict, okRes.EvidenceSummary, okRes.MatchedWork)
+	}
+	if crossrefCalls.Load() != 0 {
+		t.Fatalf("expected waterfall short-circuit after arXiv confirmation, but crossrefCalls=%d", crossrefCalls.Load())
+	}
+
+	// 2. Non-existent arXiv ID -> high_risk
+	fakeID := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+		ID: "2", Marker: "[2]",
+		Title:   "Quantum Prompt Engineering for Undergraduate Sociology Seminars",
+		Authors: []string{"Smith J"},
+		Year:    2024,
+		Venue:   "arXiv",
+		ArxivID: "2405.99999",
+		Lang:    "en", DocType: "preprint",
+	})
+	if fakeID.Verdict != verdictHighRisk || !strings.Contains(fakeID.ReasonTag, "arXiv 编号不存在") {
+		t.Fatalf("expected fake arXiv ID high_risk, got %s tag=%q (%s)", fakeID.Verdict, fakeID.ReasonTag, fakeID.EvidenceSummary)
+	}
+
+	// 3. Hijacked arXiv ID (real arXiv:1706.03762 attached to a fabricated paper) -> high_risk + DOIActualWork
+	hijacked := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+		ID: "3", Marker: "[3]",
+		Title:   "Multi-campus randomized trial of AI essay grading",
+		Authors: []string{"Li M"},
+		Year:    2024,
+		Venue:   "arXiv",
+		ArxivID: "1706.03762",
+		Lang:    "en", DocType: "preprint",
+	})
+	if hijacked.Verdict != verdictHighRisk || hijacked.DOIActualWork == nil || hijacked.DOIActualWork.Title != "Attention Is All You Need" {
+		t.Fatalf("expected hijacked arXiv ID high_risk pointing to Attention Is All You Need, got %s actual=%+v", hijacked.Verdict, hijacked.DOIActualWork)
+	}
+	if !strings.Contains(hijacked.TeacherQuestion, "1706.03762") {
+		t.Errorf("expected teacher question to mention hijacked arXiv ID, got %q", hijacked.TeacherQuestion)
 	}
 }
 

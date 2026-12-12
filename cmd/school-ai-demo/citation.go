@@ -1012,13 +1012,19 @@ func parseExtractedSubmission(content string) (extractedSubmission, error) {
 			Issue:       strings.TrimSpace(asString(m["issue"])),
 			Pages:       strings.TrimSpace(asString(m["pages"])),
 			DOI:         cleanDOI(asString(m["doi"])),
-			ArxivID:     strings.TrimSpace(asString(m["arxivId"])),
+			ArxivID:     cleanArxivID(asString(m["arxivId"])),
 			PMID:        strings.TrimSpace(asString(m["pmid"])),
 			Lang:        strings.ToLower(strings.TrimSpace(asString(m["lang"]))),
 			DocType:     strings.ToLower(strings.TrimSpace(asString(m["docType"]))),
 		}
 		if item.DOI == "" && item.RawCitation != "" {
 			item.DOI = cleanDOI(item.RawCitation)
+		}
+		if item.ArxivID == "" && item.RawCitation != "" {
+			item.ArxivID = extractArxivIDFromCitation(item.RawCitation)
+		}
+		if item.ArxivID == "" && strings.HasPrefix(strings.ToLower(item.DOI), "10.48550/arxiv.") {
+			item.ArxivID = cleanArxivID(item.DOI[len("10.48550/arxiv."):])
 		}
 		if item.Title == "" && item.RawCitation == "" {
 			continue
@@ -1136,6 +1142,7 @@ type academicVerifier struct {
 	openalexBase  string
 	openalexKey   string
 	doiBase       string
+	arxivBase     string
 	pubmedBase    string
 	europepmcBase string
 	baiduBase     string
@@ -1144,6 +1151,7 @@ type academicVerifier struct {
 
 	crossrefPacer  *hostPacer
 	openalexPacer  *hostPacer
+	arxivPacer     *hostPacer
 	pubmedPacer    *hostPacer
 	europepmcPacer *hostPacer
 	baiduPacer     *hostPacer
@@ -1162,6 +1170,7 @@ func newAcademicVerifierFromEnv() *academicVerifier {
 		openalexBase:   strings.TrimRight(envOr("CITATION_OPENALEX_BASE", "https://api.openalex.org"), "/"),
 		openalexKey:    strings.TrimSpace(os.Getenv("OPENALEX_API_KEY")),
 		doiBase:        strings.TrimRight(envOr("CITATION_DOI_BASE", "https://doi.org"), "/"),
+		arxivBase:      strings.TrimRight(envOr("CITATION_ARXIV_BASE", "https://export.arxiv.org/api"), "/"),
 		pubmedBase:     strings.TrimRight(envOr("CITATION_PUBMED_BASE", "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"), "/"),
 		europepmcBase:  strings.TrimRight(envOr("CITATION_EUROPEPMC_BASE", "https://www.ebi.ac.uk/europepmc/webservices/rest"), "/"),
 		baiduBase:      strings.TrimSpace(envOr("CITATION_BAIDU_BASE", "https://qianfan.baidubce.com/v2/ai_search")),
@@ -1169,6 +1178,7 @@ func newAcademicVerifierFromEnv() *academicVerifier {
 		userAgent:      citationUserAgent,
 		crossrefPacer:  newHostPacer(2, 380*time.Millisecond),
 		openalexPacer:  newHostPacer(3, 150*time.Millisecond),
+		arxivPacer:     newHostPacer(2, 350*time.Millisecond),
 		pubmedPacer:    newHostPacer(2, 380*time.Millisecond),
 		europepmcPacer: newHostPacer(3, 120*time.Millisecond),
 		baiduPacer:     newHostPacer(2, 200*time.Millisecond),
@@ -1199,6 +1209,8 @@ func (v *academicVerifier) pacerForURL(rawURL string) *hostPacer {
 		return v.crossrefPacer
 	case v.openalexBase != "" && strings.HasPrefix(rawURL, v.openalexBase):
 		return v.openalexPacer
+	case v.arxivBase != "" && strings.HasPrefix(rawURL, v.arxivBase):
+		return v.arxivPacer
 	case v.pubmedBase != "" && strings.HasPrefix(rawURL, v.pubmedBase):
 		return v.pubmedPacer
 	case v.europepmcBase != "" && strings.HasPrefix(rawURL, v.europepmcBase):
@@ -1303,17 +1315,9 @@ func retryDelayFromHeader(resp *http.Response, attempt int, loopback bool) time.
 	return 1500 * time.Millisecond
 }
 
-func (v *academicVerifier) getJSON(ctx context.Context, rawURL string, dst any) (statusCode int, err error) {
+func (v *academicVerifier) getBytes(ctx context.Context, rawURL, accept string) (statusCode int, body []byte, err error) {
 	if cachedCode, cachedBody, ok := v.cacheGet(rawURL); ok {
-		if cachedCode == http.StatusNotFound {
-			return http.StatusNotFound, nil
-		}
-		if dst != nil {
-			if err := json.Unmarshal(cachedBody, dst); err != nil {
-				return cachedCode, err
-			}
-		}
-		return cachedCode, nil
+		return cachedCode, cachedBody, nil
 	}
 
 	loopback := isLoopbackEndpoint(rawURL)
@@ -1325,14 +1329,14 @@ func (v *academicVerifier) getJSON(ctx context.Context, rawURL string, dst any) 
 	for attempt := 0; attempt < maxAttempts; attempt++ {
 		if ctx.Err() != nil {
 			if lastErr != nil {
-				return lastCode, lastErr
+				return lastCode, nil, lastErr
 			}
-			return 0, ctx.Err()
+			return 0, nil, ctx.Err()
 		}
 
 		release, acqErr := pacer.acquire(ctx, rawURL)
 		if acqErr != nil {
-			return 0, acqErr
+			return 0, nil, acqErr
 		}
 
 		reqCtx, cancel := context.WithTimeout(ctx, citationAcademicReqTimeout)
@@ -1340,10 +1344,12 @@ func (v *academicVerifier) getJSON(ctx context.Context, rawURL string, dst any) 
 		if reqErr != nil {
 			cancel()
 			release()
-			return 0, reqErr
+			return 0, nil, reqErr
 		}
 		req.Header.Set("User-Agent", v.ua())
-		req.Header.Set("Accept", "application/json")
+		if accept != "" {
+			req.Header.Set("Accept", accept)
+		}
 
 		resp, doErr := v.client().Do(req)
 		if doErr != nil {
@@ -1357,13 +1363,13 @@ func (v *academicVerifier) getJSON(ctx context.Context, rawURL string, dst any) 
 				case <-time.After(delay):
 					continue
 				case <-ctx.Done():
-					return 0, lastErr
+					return 0, nil, lastErr
 				}
 			}
-			return 0, lastErr
+			return 0, nil, lastErr
 		}
 
-		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 		_ = resp.Body.Close()
 		cancel()
 		release()
@@ -1377,15 +1383,15 @@ func (v *academicVerifier) getJSON(ctx context.Context, rawURL string, dst any) 
 				case <-time.After(delay):
 					continue
 				case <-ctx.Done():
-					return lastCode, lastErr
+					return lastCode, nil, lastErr
 				}
 			}
-			return lastCode, lastErr
+			return lastCode, nil, lastErr
 		}
 
-		if resp.StatusCode == http.StatusNotFound {
-			v.cachePut(rawURL, http.StatusNotFound, body)
-			return http.StatusNotFound, nil
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest {
+			v.cachePut(rawURL, resp.StatusCode, raw)
+			return resp.StatusCode, raw, nil
 		}
 
 		if isRetryableAcademicStatus(resp.StatusCode) {
@@ -1397,26 +1403,40 @@ func (v *academicVerifier) getJSON(ctx context.Context, rawURL string, dst any) 
 				case <-time.After(delay):
 					continue
 				case <-ctx.Done():
-					return lastCode, lastErr
+					return lastCode, nil, lastErr
 				}
 			}
-			return lastCode, lastErr
+			return lastCode, nil, lastErr
 		}
 
 		if resp.StatusCode != http.StatusOK {
-			return resp.StatusCode, fmt.Errorf("upstream status %d", resp.StatusCode)
+			return resp.StatusCode, nil, fmt.Errorf("upstream status %d", resp.StatusCode)
 		}
 
-		if dst != nil {
-			if err := json.Unmarshal(body, dst); err != nil {
-				return resp.StatusCode, err
-			}
-		}
-		v.cachePut(rawURL, http.StatusOK, body)
-		return resp.StatusCode, nil
+		v.cachePut(rawURL, http.StatusOK, raw)
+		return http.StatusOK, raw, nil
 	}
 
-	return lastCode, lastErr
+	return lastCode, nil, lastErr
+}
+
+func (v *academicVerifier) getJSON(ctx context.Context, rawURL string, dst any) (statusCode int, err error) {
+	code, body, err := v.getBytes(ctx, rawURL, "application/json")
+	if err != nil {
+		return code, err
+	}
+	if code == http.StatusNotFound {
+		return http.StatusNotFound, nil
+	}
+	if code != http.StatusOK {
+		return code, fmt.Errorf("upstream status %d", code)
+	}
+	if dst != nil {
+		if err := json.Unmarshal(body, dst); err != nil {
+			return code, err
+		}
+	}
+	return code, nil
 }
 
 // Crossref parsing
@@ -1721,6 +1741,84 @@ func (v *academicVerifier) lookupDOIHandle(ctx context.Context, doi string) (exi
 	return false, false, fmt.Errorf("unexpected doi handle response %d/%d", code, resp.ResponseCode)
 }
 
+// arXiv Official Atom API (free, keyless, authoritative for arXiv:YYMM.NNNNN and legacy IDs)
+
+type arxivAtomFeed struct {
+	Entries []struct {
+		ID         string `xml:"id"`
+		Published  string `xml:"published"`
+		Title      string `xml:"title"`
+		Summary    string `xml:"summary"`
+		JournalRef string `xml:"http://arxiv.org/schemas/atom journal_ref"`
+		DOI        string `xml:"http://arxiv.org/schemas/atom doi"`
+		Authors    []struct {
+			Name string `xml:"name"`
+		} `xml:"author"`
+	} `xml:"entry"`
+}
+
+func (v *academicVerifier) lookupArxivID(ctx context.Context, arxivID string) (work *academicWork, found404 bool, err error) {
+	if v == nil || v.arxivBase == "" || strings.TrimSpace(arxivID) == "" {
+		return nil, false, errors.New("arxiv disabled")
+	}
+	id := cleanArxivID(arxivID)
+	if id == "" {
+		return nil, false, errors.New("invalid arxiv id")
+	}
+	u := v.arxivBase + "/query?id_list=" + url.QueryEscape(id)
+	code, raw, err := v.getBytes(ctx, u, "application/atom+xml, application/xml, text/xml")
+	if err != nil {
+		return nil, false, err
+	}
+	if code == http.StatusNotFound || code == http.StatusBadRequest {
+		return nil, true, nil
+	}
+	if code != http.StatusOK {
+		return nil, false, fmt.Errorf("arxiv status %d", code)
+	}
+	var feed arxivAtomFeed
+	if err := xml.Unmarshal(raw, &feed); err != nil {
+		return nil, false, err
+	}
+	if len(feed.Entries) == 0 {
+		return nil, true, nil
+	}
+	ent := feed.Entries[0]
+	title := strings.Join(strings.Fields(ent.Title), " ")
+	if title == "" || (strings.EqualFold(title, "Error") && len(ent.Authors) == 0) {
+		return nil, true, nil
+	}
+	var authors []string
+	for _, a := range ent.Authors {
+		if n := strings.Join(strings.Fields(a.Name), " "); n != "" {
+			authors = append(authors, n)
+		}
+	}
+	year := 0
+	if m := yearFourRe.FindString(ent.Published); m != "" {
+		year, _ = strconv.Atoi(m)
+	}
+	abs := strings.Join(strings.Fields(ent.Summary), " ")
+	if r := []rune(abs); len(r) > citationAbstractMaxRunes {
+		abs = string(r[:citationAbstractMaxRunes])
+	}
+	doi := cleanDOI(ent.DOI)
+	venue := "arXiv"
+	if jr := strings.Join(strings.Fields(ent.JournalRef), " "); jr != "" {
+		venue = "arXiv (" + jr + ")"
+	}
+	return &academicWork{
+		Title:    title,
+		Authors:  authors,
+		Year:     year,
+		Venue:    venue,
+		DOI:      doi,
+		URL:      "https://arxiv.org/abs/" + id,
+		Abstract: abs,
+		Source:   "arXiv",
+	}, false, nil
+}
+
 // PubMed E-utilities
 
 var yearFourRe = regexp.MustCompile(`\b(19|20)\d{2}\b`)
@@ -1906,10 +2004,11 @@ func (v *academicVerifier) searchEuropePMC(ctx context.Context, title string) ([
 // the verdict; a miss never proves the citation false.
 
 type webEvidence struct {
-	Title   string `json:"title"`
-	URL     string `json:"url"`
-	Snippet string `json:"snippet,omitempty"`
-	Source  string `json:"source"`
+	Title    string `json:"title"`
+	URL      string `json:"url"`
+	Snippet  string `json:"snippet,omitempty"`
+	FullText string `json:"-"`
+	Source   string `json:"source"`
 }
 
 type baiduSearchResponse struct {
@@ -2015,11 +2114,15 @@ func parseBaiduWebEvidence(body []byte) ([]webEvidence, error) {
 		if title == "" || link == "" {
 			continue
 		}
-		snippet := stripSimpleHTML(r.Content)
-		if runes := []rune(snippet); len(runes) > 160 {
-			snippet = string(runes[:160])
+		full := stripSimpleHTML(r.Content)
+		if runes := []rune(full); len(runes) > 1200 {
+			full = string(runes[:1200])
 		}
-		out = append(out, webEvidence{Title: title, URL: link, Snippet: snippet, Source: "百度搜索"})
+		snippet := full
+		if runes := []rune(snippet); len(runes) > 200 {
+			snippet = string(runes[:200])
+		}
+		out = append(out, webEvidence{Title: title, URL: link, Snippet: snippet, FullText: full, Source: "百度搜索"})
 	}
 	return out, nil
 }
@@ -2044,21 +2147,69 @@ func (v *academicVerifier) blockBaiduUntilTomorrow() {
 	log.Printf("citation-check: Baidu search daily free quota exhausted; skipping web title checks until %s", next.Format(time.RFC3339))
 }
 
-// baiduScholarlySites is the site filter used for the second (academic) pass.
+// baiduScholarlySites is the site filter used for the first (academic) pass.
 var baiduScholarlySites = []string{
 	"xueshu.baidu.com", "d.wanfangdata.com.cn", "s.wanfangdata.com.cn", "wanfangdata.com.cn",
 	"kns.cnki.net", "www.cnki.com.cn", "cnki.net", "qikan.cqvip.com", "cqvip.com",
-	"medjournals.cn", "yiigle.com", "sinomed.ac.cn",
+	"medjournals.cn", "yiigle.com", "sinomed.ac.cn", "chinaxiv.org",
 }
 
-// buildBaiduShortQuery keeps the query inside the API's 72-unit limit
-// (one Chinese character counts as two), title first so nothing important is cut.
-func buildBaiduShortQuery(title string) string {
-	runes := []rune(strings.TrimSpace(title))
-	if len(runes) > 34 {
-		runes = runes[:34]
+func baiduQueryUnits(s string) int {
+	u := 0
+	for _, r := range s {
+		if r < 128 {
+			u++
+		} else {
+			u += 2
+		}
 	}
-	return strings.TrimSpace(string(runes))
+	return u
+}
+
+// truncateBaiduUnits keeps a query inside Baidu ai_search's 72-unit limit
+// (1 Chinese char = 2 units, 1 ASCII char = 1 unit), using a 70-unit budget.
+func truncateBaiduUnits(s string, maxUnits int) string {
+	s = strings.TrimSpace(s)
+	if baiduQueryUnits(s) <= maxUnits {
+		return s
+	}
+	var b strings.Builder
+	used := 0
+	for _, r := range s {
+		w := 2
+		if r < 128 {
+			w = 1
+		}
+		if used+w > maxUnits {
+			break
+		}
+		b.WriteRune(r)
+		used += w
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// buildBaiduAcademicPassQuery builds Pass 1 query (restricted to scholarly sites):
+// exact title first, plus first author when both fit cleanly within 70 units.
+func buildBaiduAcademicPassQuery(item extractedCitation) string {
+	title := truncateBaiduUnits(item.Title, 70)
+	if title == "" {
+		return ""
+	}
+	if len(item.Authors) > 0 {
+		first := strings.TrimSpace(item.Authors[0])
+		if first != "" && baiduQueryUnits(title)+1+baiduQueryUnits(first) <= 70 {
+			return title + " " + first
+		}
+	}
+	return title
+}
+
+// buildBaiduOpenPassQuery builds Pass 2 query (open-web fallback): pure exact
+// title without claimed author/venue so that either university-hosted journal
+// pages (.edu.cn / .ac.cn) or real papers with fabricated authors still surface.
+func buildBaiduOpenPassQuery(item extractedCitation) string {
+	return truncateBaiduUnits(item.Title, 70)
 }
 
 var chineseScholarlyDomains = []string{
@@ -2093,7 +2244,8 @@ func filterRelevantWebEvidence(title string, evidence []webEvidence) []webEviden
 	}
 	out := make([]webEvidence, 0, len(evidence))
 	for _, e := range evidence {
-		hay := normalizeForTitleMatch(e.Title + " " + e.Snippet)
+		text := nonEmpty(e.FullText, e.Snippet)
+		hay := normalizeForTitleMatch(e.Title + " " + text)
 		if strings.Contains(hay, target) || titleSimilarity(title, e.Title) >= 0.45 {
 			out = append(out, e)
 		}
@@ -2114,21 +2266,282 @@ func normalizeForTitleMatch(s string) string {
 	return b.String()
 }
 
-// bestWebTitleHit returns the first evidence whose title/snippet contains the
-// full normalized citation title (no fuzzy credit for partial overlap).
+// bestWebTitleHit returns the best evidence whose title/snippet contains the
+// full normalized citation title, preferring scholarly domains over generic web pages.
 func bestWebTitleHit(title string, evidence []webEvidence) *webEvidence {
 	target := normalizeForTitleMatch(title)
 	if len([]rune(target)) < 6 || len(evidence) == 0 {
 		return nil
 	}
+	var fallback *webEvidence
 	for i := range evidence {
 		e := &evidence[i]
-		hay := normalizeForTitleMatch(e.Title + " " + e.Snippet)
+		text := nonEmpty(e.FullText, e.Snippet)
+		hay := normalizeForTitleMatch(e.Title + " " + text)
 		if strings.Contains(hay, target) {
-			return e
+			if isScholarlyDomain(e.URL) {
+				return e
+			}
+			if fallback == nil {
+				fallback = e
+			}
 		}
 	}
-	return nil
+	return fallback
+}
+
+var (
+	chineseSidebarCutRe    = regexp.MustCompile(`(?:相似文献|相关文献|引证文献|本文参考文献|参考文献\s*[:：\[]|相关推荐|为您推荐)`)
+	zhWanfangLeadRe        = regexp.MustCompile(`^\s*([\p{Han}]{2,4}(?:\s*[,，;；、]\s*[\p{Han}]{2,4}){0,6})\s*[.．]\s*([\p{Han}A-Za-z0-9（）()]{2,26})\s*[,，]\s*((?:19|20)\d{2})\s*(?:[,，]\s*\d{1,3}\s*[(（]\s*\d{1,2}\s*[)）]|[(（]\s*\d{1,2}\s*[)）]|[,，:]\s*\d{1,4}\s*[-–—])`)
+	zhPreTitleAuthorsRe    = regexp.MustCompile(`(?:^|[。；\n])\s*([\p{Han}]{2,4}(?:\s*[,，;；、]\s*[\p{Han}]{2,4}){0,6})\s*[.．]\s*$`)
+	zhPostTitleVenueYearRe = regexp.MustCompile(`^\s*(?:\[[A-Z/]+\])?\s*[.．]\s*([\p{Han}A-Za-z0-9（）()]{2,26})\s*[,，]\s*((?:19|20)\d{2})\b`)
+	zhAuthorLabelRe        = regexp.MustCompile(`(?:【作\s*者】|(?:^|[\s|｜;；。])作\s*者\s*[:：])\s*([^\n【|｜]{2,45})`)
+	zhAuthorTrailStopRe    = regexp.MustCompile(`(?i)(?:作者单位|机构|单位|刊名|期刊|出处|来源期刊|摘要|Abstract|关键词|分类号|DOI|年\s*[,，]\s*卷).*$`)
+	zhVenueLabelRe         = regexp.MustCompile(`(?:【(?:刊\s*名|出\s*处|期\s*刊)】|(?:^|[\s|｜;；。])(?:刊\s*名|期\s*刊|出\s*处|来源期刊)\s*[:：])\s*《?([^》\n【|｜,，;；:：(（]{2,28})》?`)
+	zhYearLabelRe          = regexp.MustCompile(`(?:年\s*[,，]\s*卷\s*[(（]期[)）]\s*[:：]?|【年\s*[,，(（]?卷?期?[)）]?】|(?:出版年|发表年份|发表时间|年卷期)\s*[:：])\s*((?:19|20)\d{2})\b`)
+	zhGuillemetIssueRe     = regexp.MustCompile(`《([\p{Han}A-Za-z0-9（）()]{2,26})》\s*[,，]?\s*((?:19|20)\d{2})\s*(?:年\s*第?\s*\d{1,2}\s*期|[,，]\s*\d{1,3}\s*[(（]\s*\d{1,2}\s*[)）]|[(（]\s*\d{1,2}\s*[)）]\s*期?)`)
+	zhHanNameSplitRe       = regexp.MustCompile(`[,，;；、\s]+`)
+)
+
+var chinesePlatformKeywords = []string{
+	"万方", "知网", "维普", "百度学术", "百度文库", "掌桥", "道客", "豆丁",
+	"超星", "龙源", "钛学术", "爱学术", "读秀", "国家哲学社会科学", "sinomed",
+	"中华医学期刊全文",
+}
+
+func isChinesePlatformName(s string) bool {
+	low := strings.ToLower(strings.TrimSpace(s))
+	if low == "" {
+		return true
+	}
+	for _, kw := range chinesePlatformKeywords {
+		if strings.Contains(low, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+func trimChineseSidebarNoise(s string) string {
+	if loc := chineseSidebarCutRe.FindStringIndex(s); loc != nil {
+		return strings.TrimSpace(s[:loc[0]])
+	}
+	return strings.TrimSpace(s)
+}
+
+func parseChineseSnippetAuthors(raw string) []string {
+	cleaned := zhAuthorTrailStopRe.ReplaceAllString(strings.TrimSpace(raw), "")
+	parts := zhHanNameSplitRe.Split(cleaned, -1)
+	var out []string
+	for _, p := range parts {
+		p = strings.Trim(p, "[]()（）【】.．:：1234567890*†")
+		if p == "" || p == "等" {
+			continue
+		}
+		runes := []rune(p)
+		if len(runes) < 2 || len(runes) > 4 {
+			continue
+		}
+		allHan := true
+		for _, r := range runes {
+			if !unicode.Is(unicode.Han, r) {
+				allHan = false
+				break
+			}
+		}
+		if !allHan {
+			continue
+		}
+		if strings.ContainsAny(p, "院系部所科局室校") && (strings.Contains(p, "大学") || strings.Contains(p, "学院") || strings.Contains(p, "医院")) {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// inspectChineseWebRecord cross-checks claimed author, venue, and year against
+// structured bibliographic clues inside matching Chinese scholarly search hits.
+// It flags a field mismatch only when an explicit bibliographic header/label
+// shows a different value AND no matching scholarly hit confirms the student's value.
+func inspectChineseWebRecord(item extractedCitation, evidence []webEvidence, primary *webEvidence) (diffs []citationDiff, confirmedFields []string) {
+	target := normalizeForTitleMatch(item.Title)
+	var hits []webEvidence
+	if primary != nil {
+		hits = append(hits, *primary)
+	}
+	for _, e := range evidence {
+		if primary != nil && e.URL == primary.URL {
+			continue
+		}
+		if !isScholarlyDomain(e.URL) {
+			continue
+		}
+		hay := normalizeForTitleMatch(e.Title + " " + nonEmpty(e.FullText, e.Snippet))
+		if target != "" && strings.Contains(hay, target) {
+			hits = append(hits, e)
+		}
+	}
+
+	authorConfirmed := false
+	venueConfirmed := false
+	yearConfirmed := false
+
+	var actualAuthors []string
+	var actualVenue string
+	var actualYear int
+
+	firstClaimedAuthor := ""
+	if len(item.Authors) > 0 {
+		firstClaimedAuthor = extractAuthorSurname(item.Authors[0])
+	}
+	normClaimedVenue := normalizeForTitleMatch(item.Venue)
+	cleanTitle := strings.TrimSpace(item.Title)
+
+	for _, e := range hits {
+		body := trimChineseSidebarNoise(nonEmpty(e.FullText, e.Snippet))
+		combined := e.Title + "\n" + body
+		normCombined := normalizeForTitleMatch(combined)
+
+		if utf8.RuneCountInString(firstClaimedAuthor) >= 2 && strings.Contains(combined, firstClaimedAuthor) {
+			authorConfirmed = true
+		}
+		if utf8.RuneCountInString(normClaimedVenue) >= 2 && strings.Contains(normCombined, normClaimedVenue) {
+			venueConfirmed = true
+		}
+		if item.Year > 0 {
+			for _, y := range []int{item.Year, item.Year - 1, item.Year + 1} {
+				if strings.Contains(combined, strconv.Itoa(y)) {
+					yearConfirmed = true
+					break
+				}
+			}
+		}
+
+		// 1. Wanfang leading header: "刘洋,周敏.中国数字医学,2024,19(4):31-37"
+		if m := zhWanfangLeadRe.FindStringSubmatch(body); len(m) == 4 {
+			if len(actualAuthors) == 0 {
+				actualAuthors = parseChineseSnippetAuthors(m[1])
+			}
+			if actualVenue == "" && !isChinesePlatformName(m[2]) {
+				actualVenue = strings.TrimSpace(m[2])
+			}
+			if actualYear == 0 {
+				actualYear, _ = strconv.Atoi(m[3])
+			}
+		}
+
+		// 2. CNKI / GB/T 7714 inline header around the exact title
+		if cleanTitle != "" {
+			if idx := strings.Index(body, cleanTitle); idx >= 0 {
+				pre := body[:idx]
+				suf := body[idx+len(cleanTitle):]
+				if len(actualAuthors) == 0 {
+					if m := zhPreTitleAuthorsRe.FindStringSubmatch(pre); len(m) == 2 {
+						actualAuthors = parseChineseSnippetAuthors(m[1])
+					}
+				}
+				if m := zhPostTitleVenueYearRe.FindStringSubmatch(suf); len(m) == 3 {
+					if actualVenue == "" && !isChinesePlatformName(m[1]) {
+						actualVenue = strings.TrimSpace(m[1])
+					}
+					if actualYear == 0 {
+						actualYear, _ = strconv.Atoi(m[2])
+					}
+				}
+			}
+		}
+
+		// 3. Explicit labeled fields (【作者】/ 作者：, 【刊名】/ 期刊：, 年,卷(期)：)
+		if len(actualAuthors) == 0 {
+			if m := zhAuthorLabelRe.FindStringSubmatch(body); len(m) == 2 {
+				actualAuthors = parseChineseSnippetAuthors(m[1])
+			}
+		}
+		if actualVenue == "" {
+			if m := zhVenueLabelRe.FindStringSubmatch(body); len(m) == 2 && !isChinesePlatformName(m[1]) {
+				actualVenue = strings.TrimSpace(m[1])
+			}
+		}
+		if actualYear == 0 {
+			if m := zhYearLabelRe.FindStringSubmatch(body); len(m) == 2 {
+				actualYear, _ = strconv.Atoi(m[1])
+			}
+		}
+
+		// 4. Guillemet journal + year/issue: "《现代教育技术》2022年第5期"
+		if actualVenue == "" || actualYear == 0 {
+			if m := zhGuillemetIssueRe.FindStringSubmatch(combined); len(m) == 3 && !isChinesePlatformName(m[1]) {
+				if actualVenue == "" {
+					actualVenue = strings.TrimSpace(m[1])
+				}
+				if actualYear == 0 {
+					actualYear, _ = strconv.Atoi(m[2])
+				}
+			}
+		}
+	}
+
+	if !venueConfirmed && item.Venue != "" && actualVenue != "" && !venueConflict(item.Venue, actualVenue) {
+		venueConfirmed = true
+	}
+	if !yearConfirmed && item.Year > 0 && actualYear > 0 && absInt(item.Year-actualYear) <= 1 {
+		yearConfirmed = true
+	}
+	if !authorConfirmed && len(item.Authors) > 0 && len(actualAuthors) > 0 {
+		actualSet := make(map[string]bool, len(actualAuthors))
+		for _, a := range actualAuthors {
+			if sn := extractAuthorSurname(a); sn != "" {
+				actualSet[sn] = true
+			}
+		}
+		for _, c := range item.Authors {
+			if sn := extractAuthorSurname(c); sn != "" && actualSet[sn] {
+				authorConfirmed = true
+				break
+			}
+		}
+	}
+
+	if authorConfirmed && len(item.Authors) > 0 {
+		confirmedFields = append(confirmedFields, "作者")
+	} else if len(item.Authors) > 0 && len(actualAuthors) > 0 {
+		diffs = append(diffs, citationDiff{
+			Field:   "作者",
+			Claimed: strings.Join(item.Authors, ", "),
+			Actual:  formatAuthorPreview(actualAuthors),
+		})
+	}
+
+	if yearConfirmed && item.Year > 0 {
+		confirmedFields = append(confirmedFields, "年份")
+	} else if item.Year > 0 && actualYear >= 1900 && absInt(item.Year-actualYear) >= 2 {
+		diffs = append(diffs, citationDiff{
+			Field:   "年份",
+			Claimed: strconv.Itoa(item.Year),
+			Actual:  strconv.Itoa(actualYear),
+		})
+	}
+
+	if venueConfirmed && item.Venue != "" {
+		confirmedFields = append(confirmedFields, "期刊")
+	} else if item.Venue != "" && actualVenue != "" && venueConflict(item.Venue, actualVenue) {
+		diffs = append(diffs, citationDiff{
+			Field:   "发表载体",
+			Claimed: item.Venue,
+			Actual:  actualVenue,
+		})
+	}
+
+	if pageErr := detectInvertedPages(item.Pages); pageErr != "" {
+		diffs = append(diffs, citationDiff{
+			Field:   "页码范围",
+			Claimed: item.Pages,
+			Actual:  pageErr,
+		})
+	}
+
+	return diffs, confirmedFields
 }
 
 // Worker pool & single item verification
@@ -2306,12 +2719,40 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 		doiTitleSim = titleSimilarity(item.Title, doiWork.Title)
 	}
 
-	// Step B: Fault-tolerant Title / bibliographic search when DOI didn't already confirm the exact paper.
+	// Step A2: Direct arXiv ID resolution via the official arXiv Atom API.
+	var arxivWork *academicWork
+	arxivStatus := "" // "found", "not_found", "error"
+	arxivNetErr := false
+	if item.ArxivID != "" && v.arxivBase != "" {
+		aw, notFound, aErr := v.lookupArxivID(ctx, item.ArxivID)
+		if aErr == nil {
+			addSource("arXiv")
+			if aw != nil {
+				arxivWork = aw
+				arxivStatus = "found"
+			} else if notFound {
+				arxivStatus = "not_found"
+			}
+		} else {
+			arxivNetErr = true
+			arxivStatus = "error"
+		}
+	}
+	arxivTitleSim := 0.0
+	if arxivWork != nil && item.Title != "" {
+		arxivTitleSim = titleSimilarity(item.Title, arxivWork.Title)
+	}
+
+	// Step B: Fault-tolerant Title / bibliographic search when DOI / arXiv ID
+	// didn't already confirm the exact paper and venue.
 	var bestWork *academicWork
 	bestSim := 0.0
 	okSearchDBs := 0
 
-	needTitleSearch := doiWork == nil || doiTitleSim < 0.82
+	confirmedByDOI := doiWork != nil && doiTitleSim >= 0.82
+	confirmedByArxiv := item.DOI == "" && arxivWork != nil && arxivTitleSim >= 0.82 &&
+		(item.Venue == "" || !venueConflict(item.Venue, arxivWork.Venue))
+	needTitleSearch := !confirmedByDOI && !confirmedByArxiv
 	skipLatinIndexes := false
 	if needTitleSearch && (item.Title != "" || item.PMID != "") {
 		// Crossref / OpenAlex barely index Chinese-language titles; searching them
@@ -2388,44 +2829,58 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 		}
 	}
 
-	// Step C: Chinese-language public title-record cross-check via the official
-	// Baidu search OpenAPI. International open indexes barely cover no-DOI Chinese
-	// journals, so this is the only automated path for those entries. A hit can
-	// upgrade the verdict; a miss alone never marks a citation as suspect.
+	// Step C: Chinese-language public title-record waterfall via the official
+	// Baidu search OpenAPI:
+	//   Pass 1 — restricted to academic sites (知网/万方/维普/百度学术/中华医学期刊)
+	//            using "exact title + first author": 1-call hit for standard papers,
+	//            never shadowed by blog/news reposts, saves 50% daily search quota.
+	//   Pass 2 — open-web fallback with pure exact title only when Pass 1 did not
+	//            land an academic-site title hit (catches .edu.cn/.ac.cn journal
+	//            sites and real papers whose authors were altered).
 	var baiduHit *webEvidence
+	var baiduEvidence []webEvidence
 	baiduSearched := false
+	baiduPasses := 0
 	baiduHitCount := 0
 	if v.baiduKey != "" && item.Title != "" && item.Lang != "en" &&
-		!(doiWork != nil && doiTitleSim >= 0.82) && bestSim < 0.82 {
-		q := buildBaiduTitleQuery(item)
-		if q != "" {
-			evidence, bErr := v.searchBaiduWeb(ctx, q)
-			if bErr == nil {
+		!confirmedByDOI && !confirmedByArxiv && bestSim < 0.82 {
+		acadQ := buildBaiduAcademicPassQuery(item)
+		if acadQ != "" {
+			siteHits, sErr := v.searchBaiduWebWithSites(ctx, acadQ, baiduScholarlySites)
+			if sErr == nil {
 				baiduSearched = true
-				baiduHitCount = len(evidence)
+				baiduPasses++
+				baiduEvidence = append(baiduEvidence, siteHits...)
+				baiduHitCount = len(baiduEvidence)
 				addSource("百度搜索")
-				res.SearchQuery = q
-				baiduHit = bestWebTitleHit(item.Title, evidence)
+				baiduHit = bestWebTitleHit(item.Title, baiduEvidence)
+			}
 
-				// Second pass: restrict the same search to 百度学术 / 万方 / 知网 / 维普
-				// style sites — the server-side equivalent of clicking those links.
-				if baiduHit == nil {
-					if siteHits, sErr := v.searchBaiduWebWithSites(ctx, buildBaiduShortQuery(item.Title), baiduScholarlySites); sErr == nil && len(siteHits) > 0 {
-						seenURL := make(map[string]bool, len(evidence))
-						for _, e := range evidence {
+			if baiduHit == nil || !isScholarlyDomain(baiduHit.URL) {
+				openQ := buildBaiduOpenPassQuery(item)
+				if openQ != "" {
+					if openHits, oErr := v.searchBaiduWeb(ctx, openQ); oErr == nil {
+						baiduSearched = true
+						baiduPasses++
+						addSource("百度搜索")
+						seenURL := make(map[string]bool, len(baiduEvidence))
+						for _, e := range baiduEvidence {
 							seenURL[e.URL] = true
 						}
-						for _, e := range siteHits {
+						for _, e := range openHits {
 							if !seenURL[e.URL] {
-								evidence = append(evidence, e)
+								baiduEvidence = append(baiduEvidence, e)
 								seenURL[e.URL] = true
 							}
 						}
-						baiduHitCount = len(evidence)
-						baiduHit = bestWebTitleHit(item.Title, evidence)
+						baiduHitCount = len(baiduEvidence)
+						baiduHit = bestWebTitleHit(item.Title, baiduEvidence)
 					}
 				}
-				relevant := filterRelevantWebEvidence(item.Title, evidence)
+			}
+
+			if baiduSearched {
+				relevant := filterRelevantWebEvidence(item.Title, baiduEvidence)
 				if len(relevant) > 4 {
 					relevant = relevant[:4]
 				}
@@ -2435,10 +2890,10 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 		}
 	}
 
-	// --- Deterministic 5-state decision tree ---
+	// --- Deterministic 4-state decision tree ---
 
 	// Rule 1: Claimed DOI definitively 404 (HANDLE NOT FOUND) & no title match.
-	if item.DOI != "" && doiStatus == "not_found" && bestSim < 0.75 {
+	if item.DOI != "" && doiStatus == "not_found" && bestSim < 0.75 && arxivTitleSim < 0.75 {
 		if needTitleSearch && item.Title != "" && okSearchDBs == 0 {
 			setManualCheck(&res, "外部学术库网络波动",
 				fmt.Sprintf("所附 DOI（%s）在 DOI.org 返回未找到，但标题检索时外部开放学术库均未响应，未能完成全库排除；建议稍后重试或人工核对原文。", item.DOI))
@@ -2449,6 +2904,21 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 		res.ReasonTag = "DOI 不存在 · 全库未检出"
 		res.EvidenceSummary = fmt.Sprintf("所附 DOI（%s）在 DOI.org 全球注册库返回 404 不存在，且在已响应的开放学术库（%s）按标题检索均未发现匹配记录。",
 			item.DOI, strings.Join(res.SourcesChecked, " / "))
+		return res
+	}
+
+	// Rule 1b: Claimed arXiv ID definitively not found on arXiv & no title match.
+	if item.ArxivID != "" && arxivStatus == "not_found" && doiWork == nil && bestSim < 0.75 {
+		if needTitleSearch && item.Title != "" && okSearchDBs == 0 {
+			setManualCheck(&res, "外部学术库网络波动",
+				fmt.Sprintf("所附 arXiv 编号（%s）在 arXiv 官方库返回未找到，但标题检索时其他开放学术库未响应；建议稍后重试或人工核对。", item.ArxivID))
+			return res
+		}
+		res.Verdict = verdictHighRisk
+		res.VerdictLabel = verdictLabelFor(verdictHighRisk)
+		res.ReasonTag = "arXiv 编号不存在 · 全库未检出"
+		res.EvidenceSummary = fmt.Sprintf("所附 arXiv 编号（%s）在 arXiv 官方库返回不存在，且在已响应的开放学术库（%s）按标题检索均未发现匹配记录。",
+			item.ArxivID, strings.Join(res.SourcesChecked, " / "))
 		return res
 	}
 
@@ -2486,12 +2956,51 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 		return res
 	}
 
-	// Rule 3: Strong title match found (either via DOI or via title search).
+	// Rule 2b: Claimed arXiv ID resolves to a completely different paper (Hijacked arXiv ID).
+	if item.ArxivID != "" && arxivWork != nil && item.Title != "" && arxivTitleSim < 0.45 {
+		res.DOIActualWork = arxivWork
+		if bestWork != nil && bestSim >= 0.82 {
+			diffs := computeMetadataDiffs(item, bestWork)
+			diffs = append(diffs, citationDiff{
+				Field:   "arXiv 编号",
+				Claimed: item.ArxivID,
+				Actual:  "该编号实际指向《" + arxivWork.Title + "》",
+			})
+			res.Verdict = verdictMetadataMismatch
+			res.VerdictLabel = verdictLabelFor(verdictMetadataMismatch)
+			res.ReasonTag = "arXiv 编号填写错误"
+			res.MatchedWork = bestWork
+			res.Diffs = diffs
+			res.EvidenceSummary = fmt.Sprintf("按标题检索到真实论文《%s》（%d），但引文所附 arXiv 编号（%s）实际指向另一篇文献《%s》（%d）。",
+				bestWork.Title, bestWork.Year, item.ArxivID, arxivWork.Title, arxivWork.Year)
+			return res
+		}
+		if needTitleSearch && okSearchDBs == 0 {
+			setManualCheck(&res, "arXiv 指向不符 · 标题检索未响应",
+				fmt.Sprintf("所附 arXiv 编号（%s）实际指向《%s》（%d），与引文标题明显不符；因标题检索接口暂时未响应，建议重试或请学生核对原文。",
+					item.ArxivID, arxivWork.Title, arxivWork.Year))
+			return res
+		}
+		res.Verdict = verdictHighRisk
+		res.VerdictLabel = verdictLabelFor(verdictHighRisk)
+		res.ReasonTag = "arXiv 编号张冠李戴"
+		res.EvidenceSummary = fmt.Sprintf("引文所附 arXiv 编号（%s）实际指向 %d 年预印本《%s》，与所写标题完全不符，且按标题在开放学术库中未检索到该论文。",
+			item.ArxivID, arxivWork.Year, arxivWork.Title)
+		return res
+	}
+
+	// Rule 3: Strong title match found (via DOI, arXiv ID, or title search).
 	var matched *academicWork
 	if doiWork != nil && (item.Title == "" || doiTitleSim >= 0.82) {
-		matched = doiWork
+		matched = mergeAcademicWorks(doiWork, arxivWork)
 	} else if bestWork != nil && bestSim >= 0.82 {
-		matched = bestWork
+		if arxivWork != nil && arxivTitleSim >= 0.82 {
+			matched = mergeAcademicWorks(bestWork, arxivWork)
+		} else {
+			matched = bestWork
+		}
+	} else if arxivWork != nil && (item.Title == "" || arxivTitleSim >= 0.82) {
+		matched = arxivWork
 	}
 	if matched != nil {
 		res.MatchedWork = matched
@@ -2507,6 +3016,13 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 				Field:   "DOI",
 				Claimed: item.DOI,
 				Actual:  matched.DOI,
+			})
+		}
+		if item.ArxivID != "" && arxivStatus == "not_found" {
+			diffs = append(diffs, citationDiff{
+				Field:   "arXiv 编号",
+				Claimed: item.ArxivID + "（arXiv 官方库返回不存在）",
+				Actual:  "arXiv 无此编号",
 			})
 		}
 		if pageErr := detectInvertedPages(item.Pages); pageErr != "" {
@@ -2539,6 +3055,34 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 		return res
 	}
 
+	// Rule 3b: Chinese scholarly title-record hit via Baidu search — cross-check
+	// author, venue, and year against the returned scholarly record snippet so
+	// stitched citations ("real Chinese title + wrong author/year/journal") are caught.
+	if item.Lang == "zh" && baiduHit != nil && isScholarlyDomain(baiduHit.URL) {
+		diffs, confirmedFields := inspectChineseWebRecord(item, baiduEvidence, baiduHit)
+		if len(diffs) > 0 {
+			res.Verdict = verdictMetadataMismatch
+			res.VerdictLabel = verdictLabelFor(verdictMetadataMismatch)
+			res.Diffs = diffs
+			res.ReasonTag = summarizeDiffTag(diffs)
+			res.EvidenceSummary = fmt.Sprintf("百度题录检索在学术站点命中同名中文文献《%s》（%s），但公开题录摘要中的书目信息与引文所写存在 %d 处出入，详见下方对照。",
+				nonEmpty(baiduHit.Title, item.Title), baiduHit.URL, len(diffs))
+			return res
+		}
+		res.Verdict = verdictVerified
+		res.VerdictLabel = verdictLabelFor(verdictVerified)
+		if len(confirmedFields) >= 2 {
+			res.ReasonTag = "中文题录命中 · 字段吻合"
+			res.EvidenceSummary = fmt.Sprintf("百度题录检索在学术站点命中《%s》（%s），公开摘要中的%s均与引文吻合；卷期与起止页码可点开题录链接进一步确认。",
+				nonEmpty(baiduHit.Title, item.Title), baiduHit.URL, strings.Join(confirmedFields, "、"))
+		} else {
+			res.ReasonTag = "中文题录命中 · 百度搜索"
+			res.EvidenceSummary = fmt.Sprintf("百度题录检索在学术站点命中题目一致的公开题录页《%s》（%s）；公开摘要片段未完整呈现作者/刊期字段，建议点开题录链接核对作者与卷期页码。",
+				nonEmpty(baiduHit.Title, item.Title), baiduHit.URL)
+		}
+		return res
+	}
+
 	// Intrinsic metadata sanity checks (future year / inverted pages) before open-DB fallback.
 	currentYear := time.Now().In(aiprovider.Beijing).Year()
 	if item.Year > currentYear+1 {
@@ -2560,7 +3104,7 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 	// Rule 4: No high-confidence title match (< 0.82). Strictly enforce Fail-Safe boundaries.
 	// A pure-Chinese title intentionally skips Crossref/OpenAlex, so "no source
 	// answered" is not a network problem there — the Chinese branch below handles it.
-	if doiNetErr || (needTitleSearch && okSearchDBs == 0 && !skipLatinIndexes) {
+	if doiNetErr || (arxivNetErr && okSearchDBs == 0) || (needTitleSearch && okSearchDBs == 0 && !skipLatinIndexes) {
 		setManualCheck(&res, "外部学术库网络波动",
 			"本次连接外部开放学术数据库时全部请求均超时或受限，未能完成自动查证；未检出不代表文献有问题，建议稍后重试或点击下方学术检索链接核对。")
 		return res
@@ -2568,38 +3112,29 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 
 	if item.Lang == "zh" {
 		if baiduHit != nil {
-			if isScholarlyDomain(baiduHit.URL) {
-				res.Verdict = verdictVerified
-				res.VerdictLabel = verdictLabelFor(verdictVerified)
-				res.ReasonTag = "中文题录命中 · 百度搜索"
-				res.EvidenceSummary = fmt.Sprintf("国际开放库（%s）未收录该中文期刊，但百度全网搜索命中题目完全一致的公开题录页《%s》（%s）；因知网/万方不开放免登录接口，未逐字段比对卷期页码，建议点击题录链接确认卷期与页码。",
-					strings.Join(res.SourcesChecked, " / "), nonEmpty(baiduHit.Title, item.Title), baiduHit.URL)
-				return res
-			}
 			setManualCheck(&res, "公开网页题录吻合 · 建议核对原刊",
-				fmt.Sprintf("百度全网搜索命中题目一致的公开网页《%s》，但该页不属于知网/万方/维普等学术题录站，无法据此确认期刊卷期与页码，请对照原刊核对。", nonEmpty(baiduHit.Title, item.Title)))
+				fmt.Sprintf("百度搜索命中题目一致的公开网页《%s》，但该页不属于知网/万方/维普等学术题录站，无法据此确认期刊卷期与页码，请对照原刊核对。", nonEmpty(baiduHit.Title, item.Title)))
 			return res
 		}
 		if v.baiduKey != "" && v.baiduQuotaBlocked() {
 			setManualCheck(&res, "百度题录额度用尽 · 一键跳转核对",
-				fmt.Sprintf("本服务使用的百度联网题录检索今日免费额度（约 50 次/天）已用完，暂时无法自动做中文全网题录比对；已检索的国际开放库（%s）未命中该中文期刊。下方可直接一键到百度学术或万方核对，明日 00:00 额度自动恢复。",
+				fmt.Sprintf("本服务使用的百度联网题录检索今日免费额度（约 50 次/天）已用完，暂时无法自动做中文题录比对；已检索的国际开放库（%s）未命中该中文期刊。下方可直接一键到百度学术或万方核对，明日 00:00 额度自动恢复。",
 					strings.Join(res.SourcesChecked, " / ")))
 			return res
 		}
 		if baiduSearched {
-			// Two passes (open web, then 百度学术/万方/知网/维普 only) both came back
-			// without the title: report that as a finding instead of sending the
-			// teacher to redo the same search by hand.
-			if baiduHitCount >= 5 && utf8.RuneCountInString(strings.TrimSpace(item.Title)) >= 8 {
+			// Both passes (academic sites first, then open web) came back with
+			// plenty of results and zero title match: report that decisively.
+			if baiduPasses >= 2 && baiduHitCount >= 5 && utf8.RuneCountInString(strings.TrimSpace(item.Title)) >= 8 {
 				res.Verdict = verdictHighRisk
 				res.VerdictLabel = verdictLabelFor(verdictHighRisk)
 				res.ReasonTag = "全库题录未匹配 · 标题未检出"
-				res.EvidenceSummary = fmt.Sprintf("已检索国际开放库，并通过百度搜索做了两轮题录核对：第一轮按「标题 + 作者 + 期刊 + 年份」全网检索，第二轮把范围限定在百度学术 / 万方 / 知网 / 维普。两轮共返回 %d 条结果，均未出现与本条题目一致的题录页。正规收录的中文期刊论文通常至少有公开题录页，建议让学生提供原文 PDF 首页或数据库检索截图；若拿不出原文，可视为该标题无法核实。",
+				res.EvidenceSummary = fmt.Sprintf("已检索国际开放库，并通过百度搜索做了两轮题录核对：第一轮限定在百度学术 / 万方 / 知网 / 维普等学术站点按「标题 + 第一作者」检索，第二轮放开全网按标题检索。两轮共返回 %d 条结果，均未出现与本条题目一致的题录页。正规收录的中文期刊论文通常至少有公开题录页，建议让学生提供原文 PDF 首页或数据库检索截图；若拿不出原文，可视为该标题无法核实。",
 					baiduHitCount)
 				return res
 			}
 			setManualCheck(&res, "中文题录未命中 · 一键跳转核对",
-				fmt.Sprintf("已检索国际开放库（%s），并通过百度搜索两轮题录核对（全网 + 限定百度学术/万方/知网/维普），共返回 %d 条结果，均未出现与本条题目一致的题录页；因检索结果偏少不足以定论，仍建议人工核对一次。",
+				fmt.Sprintf("已检索国际开放库（%s），并通过百度搜索题录核对（限定百度学术/万方/知网/维普 + 全网兜底），共返回 %d 条结果，均未出现与本条题目一致的题录页；因检索返回结果偏少不足以定论，仍建议人工核对一次。",
 					strings.Join(res.SourcesChecked, " / "), baiduHitCount))
 			return res
 		}
@@ -2760,12 +3295,20 @@ func defaultTeacherQuestion(r *citationItemResult) string {
 				r.Marker)
 		}
 		if r.DOIActualWork != nil {
+			if r.Parsed.DOI == "" && r.Parsed.ArxivID != "" {
+				return fmt.Sprintf("第 %s 条参考文献所附 arXiv 编号（%s）实际指向 %d 年文献《%s》，且开放学术库未检索到所写标题；请核对引文来源并补充原文 PDF 首页或数据库检索截图。",
+					r.Marker, r.Parsed.ArxivID, r.DOIActualWork.Year, r.DOIActualWork.Title)
+			}
 			return fmt.Sprintf("第 %s 条参考文献所附 DOI（%s）实际指向 %d 年文献《%s》，且开放学术库未检索到所写标题；请核对引文来源并补充原文 PDF 首页或数据库检索截图。",
 				r.Marker, r.Parsed.DOI, r.DOIActualWork.Year, r.DOIActualWork.Title)
 		}
 		if r.Parsed.DOI != "" {
 			return fmt.Sprintf("第 %s 条参考文献所附 DOI（%s）在 DOI.org 返回不存在，且开放学术库未检索到对应标题；请核对引文信息并补充原文链接、PDF 首页或数据库检索截图。",
 				r.Marker, r.Parsed.DOI)
+		}
+		if r.Parsed.ArxivID != "" && strings.Contains(r.ReasonTag, "arXiv") {
+			return fmt.Sprintf("第 %s 条参考文献所附 arXiv 编号（%s）在 arXiv 官方库返回不存在，且开放学术库未检索到对应标题；请核对编号与标题并补充原文链接或 PDF 首页。",
+				r.Marker, r.Parsed.ArxivID)
 		}
 		return fmt.Sprintf("第 %s 条参考文献在 Crossref / OpenAlex 等开放学术库中暂未检索到对应记录；请核对标题、作者与刊物拼写，并补充原文 PDF 首页或检索截图。",
 			r.Marker)
@@ -2898,6 +3441,39 @@ func cleanDOI(raw string) string {
 		}
 	}
 	return match
+}
+
+var (
+	arxivModernIDRe   = regexp.MustCompile(`(?i)\b(\d{4}\.\d{4,5})(?:v\d+)?\b`)
+	arxivLegacyIDRe   = regexp.MustCompile(`(?i)\b([a-z-]+(?:\.[a-z]{2})?/\d{7})(?:v\d+)?\b`)
+	arxivExplicitCite = regexp.MustCompile(`(?i)(?:arxiv(?:\s*[:：]\s*|\.org/(?:abs|pdf)/)|10\.48550/arxiv\.)([a-z-]+(?:\.[a-z]{2})?/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?`)
+)
+
+func cleanArxivID(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if m := arxivExplicitCite.FindStringSubmatch(s); len(m) == 2 {
+		return strings.ToLower(m[1])
+	}
+	if m := arxivModernIDRe.FindStringSubmatch(s); len(m) == 2 {
+		return m[1]
+	}
+	if m := arxivLegacyIDRe.FindStringSubmatch(s); len(m) == 2 {
+		return strings.ToLower(m[1])
+	}
+	return ""
+}
+
+// extractArxivIDFromCitation pulls an arXiv ID from a raw citation line only
+// when an explicit "arXiv:" / "arxiv.org/abs/" / "10.48550/arXiv." prefix is present,
+// avoiding false matches on journal volume/issue numbers.
+func extractArxivIDFromCitation(raw string) string {
+	if m := arxivExplicitCite.FindStringSubmatch(raw); len(m) == 2 {
+		return strings.ToLower(m[1])
+	}
+	return ""
 }
 
 var docTypeTagRe = regexp.MustCompile(`\[(?:J|D|M|C|N|S|R|A|P|EB/OL|J/OL|DB/OL|CP/OL)\]`)
@@ -3221,9 +3797,6 @@ func buildBibliographicQuery(item extractedCitation) string {
 	return strings.Join(parts, " ")
 }
 
-// buildBaiduTitleQuery builds the web search query used for Chinese public
-// title-record verification: exact title first, plus author and venue as
-// disambiguating context.
 // isMostlyCJK reports whether a title is predominantly Chinese characters.
 func isMostlyCJK(title string) bool {
 	var cjk, other int
@@ -3239,24 +3812,6 @@ func isMostlyCJK(title string) bool {
 		return false
 	}
 	return cjk*2 > other*3
-}
-
-func buildBaiduTitleQuery(item extractedCitation) string {
-	title := strings.TrimSpace(item.Title)
-	if title == "" {
-		return ""
-	}
-	parts := []string{title}
-	if len(item.Authors) > 0 {
-		parts = append(parts, strings.TrimSpace(item.Authors[0]))
-	}
-	if item.Venue != "" {
-		parts = append(parts, strings.TrimSpace(item.Venue))
-	}
-	if item.Year > 0 {
-		parts = append(parts, strconv.Itoa(item.Year))
-	}
-	return strings.Join(parts, " ")
 }
 
 func buildSearchQuery(item extractedCitation) string {

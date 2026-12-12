@@ -24,6 +24,7 @@
     if (!s) return '';
     const allow = [
       'https://doi.org/',
+      'https://arxiv.org/',
       'https://openalex.org/',
       'https://pubmed.ncbi.nlm.nih.gov/',
     ];
@@ -295,12 +296,14 @@
 
     let evidenceHTML = '';
 
-    // 1. Hijacked / mismatched DOI comparison box
+    // 1. Hijacked / mismatched DOI or arXiv comparison box
     if (item.doiActualWork) {
       const actual = item.doiActualWork;
       const safeURL = safeAcademicURL(actual.url || (actual.doi ? 'https://doi.org/' + actual.doi : ''));
+      const isArxivTarget = !actual.doi && safeURL.startsWith('https://arxiv.org/');
+      const linkLabel = actual.doi || (isArxivTarget ? safeURL.replace('https://arxiv.org/abs/', 'arXiv:') : safeURL);
       const linkHTML = safeURL
-        ? `<br><a href="${escapeHTML(safeURL)}" target="_blank" rel="noopener noreferrer">${escapeHTML(actual.doi || safeURL)} ↗</a>`
+        ? `<br><a href="${escapeHTML(safeURL)}" target="_blank" rel="noopener noreferrer">${escapeHTML(linkLabel)} ↗</a>`
         : '';
       const claimedTitle = item.parsed?.title || item.rawCitation;
       const claimedVenue = [item.parsed?.venue, item.parsed?.year || ''].filter(Boolean).join(', ');
@@ -318,7 +321,7 @@
           </div>
           <div class="mid">${ARROW_SVG}</div>
           <div class="cell truth">
-            <h5>该 DOI 实际指向</h5>
+            <h5>${isArxivTarget ? '该 arXiv 编号实际指向' : '该 DOI 实际指向'}</h5>
             《${escapeHTML(actual.title)}》${actualMeta ? ' · ' + escapeHTML(actualMeta) : ''}${linkHTML}
           </div>
         </div>`;

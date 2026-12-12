@@ -257,6 +257,7 @@ async function waitHTTP(url, timeoutMs = 15000) {
       CITATION_CROSSREF_BASE: `${mockOrigin}/crossref`,
       CITATION_OPENALEX_BASE: `${mockOrigin}/openalex`,
       CITATION_DOI_BASE: `${mockOrigin}/doi`,
+      CITATION_ARXIV_BASE: `${mockOrigin}/arxiv`,
       CITATION_PUBMED_BASE: `${mockOrigin}/pubmed`,
       CITATION_EUROPEPMC_BASE: `${mockOrigin}/europepmc`,
     },
