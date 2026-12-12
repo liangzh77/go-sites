@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="fs-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#13786b"/>
+      <stop offset="55%" stop-color="#0d5950"/>
+      <stop offset="100%" stop-color="#083832"/>
+    </linearGradient>
+    <linearGradient id="fs-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5d380"/>
+      <stop offset="100%" stop-color="#c98e22"/>
+    </linearGradient>
+    <linearGradient id="fs-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#faf8f2"/>
+      <stop offset="100%" stop-color="#9fe5d8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded squircle badge -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#fs-bg)"/>
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="none" stroke="rgba(250,248,242,0.18)" stroke-width="1"/>
+
+  <!-- Precision microscope / cross-section outer ring (cleanly opened at top-right for drafting stylus) -->
+  <path d="M 38.5 16.7 A 17.5 17.5 0 1 0 45.2 40.8" fill="none" stroke="url(#fs-ring)" stroke-width="3.2" stroke-linecap="round"/>
+
+  <!-- Inner endothelial / lumen concentric ring -->
+  <circle cx="30" cy="32" r="10.2" fill="rgba(250,248,242,0.08)" stroke="rgba(159,229,216,0.55)" stroke-width="1.6" stroke-dasharray="3.5 2.5"/>
+
+  <!-- Warm amber-gold cellular nucleus / focal specimen dot -->
+  <circle cx="30" cy="32" r="4.4" fill="url(#fs-gold)"/>
+
+  <!-- Precision scientific drafting nib entering cleanly through the arc opening -->
+  <path d="M 36.2 25.8 L 49.5 12.5" stroke="#faf8f2" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M 43.5 18.5 L 51.8 10.2 L 54.0 12.4 L 45.7 20.7 Z" fill="url(#fs-gold)"/>
+
+  <!-- Crisp calibration tick marks (scientific instrument feel) -->
+  <line x1="12.5" y1="32" x2="16" y2="32" stroke="rgba(250,248,242,0.5)" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="30" y1="49.5" x2="30" y2="53" stroke="rgba(250,248,242,0.5)" stroke-width="1.5" stroke-linecap="round"/>
+</svg>
