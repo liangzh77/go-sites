@@ -676,7 +676,8 @@ func RunAgyPoster(ctx context.Context, cfg AgyRunConfig) (*AgyRunResult, error) 
 		return nil, err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("启动本机 agy 失败 (%s): %w", cfg.AgyBin, err)
+		log.Printf("[poster-worker] start agy (%s) failed: %v", cfg.AgyBin, err)
+		return nil, errors.New("启动海报排版引擎失败")
 	}
 
 	pgid := cmd.Process.Pid
@@ -725,7 +726,7 @@ func RunAgyPoster(ctx context.Context, cfg AgyRunConfig) (*AgyRunResult, error) 
 		}
 	}
 
-	emit(curStage, curPct, "", fmt.Sprintf("[agy] 已启动海报智能体（model=%s）", cfg.Model))
+	emit(curStage, curPct, "", "[engine] 已启动学术海报排版引擎，开始解析论文结构...")
 
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -757,11 +758,11 @@ func RunAgyPoster(ctx context.Context, cfg AgyRunConfig) (*AgyRunResult, error) 
 				toolCalls++
 				switch tool {
 				case "read_file":
-					emit("2/5 阅读论文结构与审查图表...", minInt(38, 22+toolCalls*2), cid, "[agy] 正在阅读文件与审视图表...")
+					emit("2/5 阅读论文结构与审查图表...", minInt(38, 22+toolCalls*2), cid, "[engine] 正在阅读论文结构与审视原图素材...")
 				case "write_file", "edit_file":
-					emit("3/5 编写与微调 LaTeX 海报排版源码...", minInt(66, 42+toolCalls*3), cid, "[agy] 正在编写/微调 poster.tex 源码...")
+					emit("3/5 编写与微调 LaTeX 海报排版源码...", minInt(66, 42+toolCalls*3), cid, "[engine] 正在编写与微调 poster.tex 排版源码...")
 				case "run_command":
-					emit("4/5 Tectonic 编译 PDF 与渲染高清预览...", minInt(86, 68+toolCalls*3), cid, "[agy] 正在执行编译与预览渲染命令...")
+					emit("4/5 Tectonic 编译 PDF 与渲染高清预览...", minInt(86, 68+toolCalls*3), cid, "[compile] 正在执行 LaTeX 编译与版面视觉校验...")
 				default:
 					emit("", minInt(85, curPct+1), cid, "")
 				}
@@ -829,7 +830,8 @@ func RunAgyPoster(ctx context.Context, cfg AgyRunConfig) (*AgyRunResult, error) 
 		stderrMu.Lock()
 		tail := strings.Join(stderrTail, " | ")
 		stderrMu.Unlock()
-		return res, fmt.Errorf("agy 退出异常 (%v): %s", waitErr, truncateStr(tail, 240))
+		log.Printf("[poster-worker] agy exited with error (%v): %s", waitErr, tail)
+		return res, fmt.Errorf("排版引擎执行异常 (%v)", waitErr)
 	}
 	return res, nil
 }
@@ -888,7 +890,7 @@ func FinalizePosterOutputs(ctx context.Context, jobDir, tectonicBin string, logF
 				out, cErr := cmd.CombinedOutput()
 				cancel()
 				if cErr != nil {
-					return nil, fmt.Errorf("LaTeX 编译失败: %v (%s)", cErr, truncateStr(string(out), 220))
+					return nil, fmt.Errorf("LaTeX 编译失败: %v (%s)", cErr, truncateStr(SanitizePublicText(string(out)), 220))
 				}
 				if _, sErr := os.Stat(candPDF); sErr == nil {
 					_ = copyFileAtomic(candPDF, outPDF)
@@ -916,7 +918,8 @@ func FinalizePosterOutputs(ctx context.Context, jobDir, tectonicBin string, logF
 
 	outZip := filepath.Join(outDir, "source.zip")
 	if err := packageLatexSourceZip(jobDir, texPath, outZip); err != nil {
-		logFn(fmt.Sprintf("[warn] 打包源码 ZIP 失败（不影响 PDF 交付）: %v", err))
+		log.Printf("[poster-worker] packageLatexSourceZip err: %v", err)
+		logFn("[warn] 打包源码 ZIP 失败（不影响 PDF 交付）")
 		outZip = ""
 	}
 
@@ -1189,7 +1192,7 @@ func (wr *WorkerRunner) executeJob(parentCtx context.Context, job *ClaimedJob) {
 	report := func(stage string, pct int, convID, line string) {
 		var lines []string
 		if line != "" {
-			lines = []string{line}
+			lines = []string{SanitizePublicText(line)}
 		}
 		pCtx, cancel := context.WithTimeout(parentCtx, 15*time.Second)
 		cancelReq, err := wr.Transport.ReportProgress(pCtx, wr.Cfg.WorkerID, job.JobID, stage, pct, convID, lines)
@@ -1206,13 +1209,14 @@ func (wr *WorkerRunner) executeJob(parentCtx context.Context, job *ClaimedJob) {
 		}
 		log.Printf("[poster-worker] 任务失败 job=%s: %s", job.JobID, msg)
 		fCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		_ = wr.Transport.FailJob(fCtx, job.JobID, msg)
+		_ = wr.Transport.FailJob(fCtx, job.JobID, SanitizePublicText(msg))
 		cancel()
 	}
 
 	jobDir, err := wr.Workspace.PrepareJobWorktree(jobCtx, job.ProjectID, job.VersionNum, job.BaseGitTag)
 	if err != nil {
-		fail("初始化本地工作区失败: " + err.Error())
+		log.Printf("[poster-worker] PrepareJobWorktree err: %v", err)
+		fail("初始化排版工作区失败")
 		return
 	}
 	defer wr.Workspace.CleanupJobWorktree(context.Background(), job.ProjectID, job.VersionNum)

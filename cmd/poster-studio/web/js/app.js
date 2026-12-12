@@ -2,8 +2,11 @@
   'use strict';
 
   const LS_DEVICE_TOKEN = 'ps_device_token_v1';
-  const LS_DEVICE_FP = 'ps_device_fp_v1';
+  const LS_DEVICE_FP = 'ps_device_fp_v2';
+  const LS_DEVICE_HW = 'ps_device_hw_v2';
   const LS_THEME = 'ps_theme_v1';
+  const IDB_NAME = 'ps_device_anchor_v1';
+  const IDB_STORE = 'anchors';
 
   const PALETTE_TOKENS = {
     'academic-blue': { main: '#2451B3', sub: '#6E96E8', card: '#F3F6FC', label: '学术深蓝' },
@@ -32,6 +35,7 @@
     lastCredits: null,
     deviceToken: localStorage.getItem(LS_DEVICE_TOKEN) || '',
     fpHash: '',
+    hwHash: '',
     worker: { online: false },
     showcase: [],
     projects: [],
@@ -105,48 +109,166 @@
     showToast._t = setTimeout(() => { el.hidden = true; }, ms);
   }
 
-  // ── Device Fingerprint (1-Machine-1-Account Backup Signal) ──
-  async function computeDeviceFP() {
-    const cached = localStorage.getItem(LS_DEVICE_FP);
-    if (cached && /^[0-9a-f]{64}$/.test(cached)) {
-      return cached;
-    }
-    const parts = [
-      navigator.platform || '',
-      String(navigator.hardwareConcurrency || ''),
-      String(navigator.deviceMemory || ''),
-      `${screen.width}x${screen.height}x${screen.colorDepth}`,
-      Intl.DateTimeFormat().resolvedOptions().timeZone || '',
-      navigator.language || '',
+  function sanitizeLogText(s) {
+    return String(s == null ? '' : s)
+      .replace(/\b[A-Za-z0-9][A-Za-z0-9_-]*\.(?:local|lan)\b/g, '算力节点')
+      .replace(/(?:\/private)?\/(?:Users|home)\/[A-Za-z0-9._-]+(?:\/[^\s:'")]+)*/g, '<workspace>')
+      .replace(/(?:\/private)?\/var\/folders\/[^\s:'")]+/g, '<temp>');
+  }
+
+  // ── Persistent Multi-Storage Device Token + Cross-Browser Hardware Anchors ──
+  function openAnchorIDB() {
+    return new Promise((resolve) => {
+      if (!window.indexedDB) { resolve(null); return; }
+      try {
+        const req = window.indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function readPersistedDeviceToken() {
+    let tok = '';
+    try { tok = localStorage.getItem(LS_DEVICE_TOKEN) || ''; } catch (_) {}
+    if (tok) return tok;
+    const db = await openAnchorIDB();
+    if (!db) return '';
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get('device_token');
+        req.onsuccess = () => {
+          const v = typeof req.result === 'string' ? req.result : '';
+          if (v) { try { localStorage.setItem(LS_DEVICE_TOKEN, v); } catch (_) {} }
+          resolve(v);
+        };
+        req.onerror = () => resolve('');
+      } catch (_) {
+        resolve('');
+      }
+    });
+  }
+
+  async function persistDeviceToken(tok) {
+    if (!tok) return;
+    state.deviceToken = tok;
+    try { localStorage.setItem(LS_DEVICE_TOKEN, tok); } catch (_) {}
+    const db = await openAnchorIDB();
+    if (!db) return;
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(tok, 'device_token');
+    } catch (_) {}
+  }
+
+  function detectOSFamily() {
+    const p = `${navigator.platform || ''} ${navigator.userAgent || ''}`.toLowerCase();
+    if (p.includes('iphone') || p.includes('ipad') || p.includes('ipod')) return 'ios';
+    if (p.includes('mac')) return 'mac';
+    if (p.includes('android')) return 'android';
+    if (p.includes('win')) return 'win';
+    if (p.includes('linux')) return 'linux';
+    return 'other';
+  }
+
+  function probeInstalledFontsBitmask() {
+    const probeFonts = [
+      'PingFang SC', 'Hiragino Sans GB', 'Songti SC', 'Kaiti SC', 'Heiti SC', 'STSong',
+      'SF Pro Text', 'Helvetica Neue', 'Menlo', 'Monaco', 'Apple Symbols', 'Geeza Pro',
+      'Microsoft YaHei', 'SimSun', 'SimHei', 'Consolas', 'Segoe UI', 'Calibri', 'Cambria',
+      'JetBrains Mono', 'Fira Code', 'Source Code Pro', 'Cascadia Code', 'Inter', 'Roboto',
+      'Latin Modern Roman', 'STIXGeneral', 'Times New Roman', 'Georgia', 'Courier New', 'Verdana', 'Trebuchet MS',
     ];
     try {
       const c = document.createElement('canvas');
-      c.width = 180;
-      c.height = 36;
       const ctx = c.getContext('2d');
-      if (ctx) {
-        ctx.textBaseline = 'top';
-        ctx.font = '14px Arial';
-        ctx.fillStyle = '#0f3460';
-        ctx.fillText('PosterStudio-FP-2026', 4, 4);
-        parts.push(c.toDataURL());
-      }
-    } catch (_) {}
-
-    const raw = new TextEncoder().encode(parts.join('|'));
-    if (window.crypto && window.crypto.subtle) {
-      const buf = await window.crypto.subtle.digest('SHA-256', raw);
-      const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
-      localStorage.setItem(LS_DEVICE_FP, hex);
-      return hex;
+      if (!ctx) return '';
+      const sample = 'mmmmmmmmmmlliWWW12345';
+      ctx.font = '72px monospace';
+      const wMono = ctx.measureText(sample).width;
+      ctx.font = '72px serif';
+      const wSerif = ctx.measureText(sample).width;
+      ctx.font = '72px sans-serif';
+      const wSans = ctx.measureText(sample).width;
+      return probeFonts.map((f) => {
+        ctx.font = `72px "${f}", monospace`;
+        const m1 = Math.abs(ctx.measureText(sample).width - wMono) > 0.15;
+        ctx.font = `72px "${f}", serif`;
+        const m2 = Math.abs(ctx.measureText(sample).width - wSerif) > 0.15;
+        ctx.font = `72px "${f}", sans-serif`;
+        const m3 = Math.abs(ctx.measureText(sample).width - wSans) > 0.15;
+        return (m1 && m2) || (m1 && m3) ? '1' : '0';
+      }).join('');
+    } catch (_) {
+      return '';
     }
-    return '';
+  }
+
+  async function sha256Hex(str) {
+    if (!window.crypto || !window.crypto.subtle) return '';
+    const raw = new TextEncoder().encode(str);
+    const buf = await window.crypto.subtle.digest('SHA-256', raw);
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function computeDeviceAnchors() {
+    let cachedFP = '';
+    let cachedHW = '';
+    try {
+      cachedFP = localStorage.getItem(LS_DEVICE_FP) || '';
+      cachedHW = localStorage.getItem(LS_DEVICE_HW) || '';
+    } catch (_) {}
+    if (/^[0-9a-f]{64}$/.test(cachedFP) && /^[0-9a-f]{64}$/.test(cachedHW)) {
+      return { fpHash: cachedFP, hwHash: cachedHW };
+    }
+
+    const sw = Math.max(screen.width || 0, screen.height || 0);
+    const sh = Math.min(screen.width || 0, screen.height || 0);
+    const aw = Math.max(screen.availWidth || 0, screen.availHeight || 0);
+    const ah = Math.min(screen.availWidth || 0, screen.availHeight || 0);
+    const dpr = Math.round((window.devicePixelRatio || 1) * 100);
+    const gamut = (window.matchMedia && window.matchMedia('(color-gamut: p3)').matches) ? 'p3' : 'srgb';
+    const hdr = (window.matchMedia && window.matchMedia('(dynamic-range: high)').matches) ? 'hdr' : 'sdr';
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+
+    const coarseParts = [
+      detectOSFamily(),
+      String(navigator.hardwareConcurrency || ''),
+      `${sw}x${sh}x${screen.colorDepth || 24}@${dpr}`,
+      gamut,
+      hdr,
+      String(navigator.maxTouchPoints || 0),
+      tz,
+    ];
+    const strictParts = [
+      ...coarseParts,
+      `${aw}x${ah}`,
+      probeInstalledFontsBitmask(),
+    ];
+
+    const [hwHash, fpHash] = await Promise.all([
+      sha256Hex(coarseParts.join('|')),
+      sha256Hex(strictParts.join('|')),
+    ]);
+    try {
+      if (fpHash) localStorage.setItem(LS_DEVICE_FP, fpHash);
+      if (hwHash) localStorage.setItem(LS_DEVICE_HW, hwHash);
+    } catch (_) {}
+    return { fpHash, hwHash };
   }
 
   async function apiFetch(path, opts = {}) {
     const headers = Object.assign({}, opts.headers || {});
     if (state.deviceToken) headers['X-Device-Token'] = state.deviceToken;
     if (state.fpHash) headers['X-Device-FP'] = state.fpHash;
+    if (state.hwHash) headers['X-Device-HW'] = state.hwHash;
     if (opts.json !== undefined) {
       headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(opts.json);
@@ -154,7 +276,7 @@
     const resp = await fetch(path, Object.assign({}, opts, { headers, credentials: 'same-origin' }));
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      const err = new Error(data.error || `请求失败 (${resp.status})`);
+      const err = new Error(sanitizeLogText(data.error || `请求失败 (${resp.status})`));
       err.status = resp.status;
       err.data = data;
       throw err;
@@ -407,7 +529,7 @@
         : '算力节点在线 · 空闲就绪';
     } else {
       badge.classList.remove('online');
-      txt.textContent = '本地节点待机（提交后自动排队）';
+      txt.textContent = '算力节点待机（提交后自动排队）';
     }
   }
 
@@ -889,6 +1011,7 @@
     const qs = new URLSearchParams();
     if (state.deviceToken) qs.set('dt', state.deviceToken);
     if (state.fpHash) qs.set('fp', state.fpHash);
+    if (state.hwHash) qs.set('hw', state.hwHash);
     const es = new EventSource(`./api/jobs/events?${qs.toString()}`);
     state.sse = es;
 
@@ -898,7 +1021,7 @@
         state.serverOffsetMs = d.serverNowUnix * 1000 - Date.now();
       }
       state.activeJobs = (d.jobs || []).map((j) => {
-        state.jobLogs[j.jobId] = j.logs || [];
+        state.jobLogs[j.jobId] = (j.logs || []).map(sanitizeLogText);
         if (!state.jobStartMs[j.jobId]) state.jobStartMs[j.jobId] = Date.now();
         return j;
       });
@@ -926,8 +1049,9 @@
     es.addEventListener('job_log', (e) => {
       const d = JSON.parse(e.data || '{}');
       if (!d.jobId || !d.line) return;
+      const cleanLine = sanitizeLogText(d.line);
       const arr = state.jobLogs[d.jobId] || (state.jobLogs[d.jobId] = []);
-      arr.push(d.line);
+      arr.push(cleanLine);
       if (arr.length > 90) arr.shift();
       const box = document.querySelector(`[data-log-box="${d.jobId}"]`);
       if (box) {
@@ -939,7 +1063,7 @@
     es.addEventListener('job_finished', async (e) => {
       const d = JSON.parse(e.data || '{}');
       const prevJob = state.activeJobs.find((x) => x.jobId === d.jobId);
-      const elapsedLabel = prevJob ? formatElapsedHuman(getJobElapsedSec(prevJob)) : '';
+      const fallbackDur = prevJob ? formatElapsedHuman(getJobElapsedSec(prevJob)) : '';
       state.activeJobs = state.activeJobs.filter((x) => x.jobId !== d.jobId);
       delete state.jobLogs[d.jobId];
       delete state.jobStartMs[d.jobId];
@@ -947,15 +1071,161 @@
       await Promise.all([refreshMe(), refreshProjects()]);
       if (d.status === 'succeeded' && d.projectId) {
         const verNum = d.version?.versionNum || 1;
+        const verDurSec = d.version?.durationSec || 0;
+        const durText = verDurSec > 0 ? formatElapsedHuman(verDurSec) : fallbackDur;
         selectItem({ type: 'project', id: d.projectId, verNum });
-        const durSuffix = elapsedLabel ? `（耗时 ${elapsedLabel}）` : '';
+        const durSuffix = durText ? `（耗时 ${durText}）` : '';
         showToast(`海报 v${verNum} 编译完成${durSuffix}，已载入高清审阅台！`);
       } else if (d.status === 'failed') {
-        showToast(`生成失败（10 积分已自动退回）：${d.errorMsg || ''}`, 5000);
+        showToast(`生成失败（10 积分已自动退回）：${sanitizeLogText(d.errorMsg || '')}`, 5000);
       } else if (d.status === 'canceled') {
         showToast('任务已取消，10 积分已全额退回');
       }
     });
+  }
+
+  function setTextIfChanged(el, nextText) {
+    if (el && el.textContent !== nextText) {
+      el.textContent = nextText;
+    }
+  }
+
+  function createPipelineCardElement(j) {
+    const card = document.createElement('div');
+    card.className = `pipeline-card${j.isDemo ? ' is-demo' : ''}`;
+    card.setAttribute('data-job-card', j.jobId);
+
+    const nodesHtml = PIPELINE_STAGES.map((label, idx) => `
+      <li class="pipe-node" data-stage-idx="${idx}">
+        <span class="pipe-dot">${idx + 1}</span>
+        <span class="pipe-label">${esc(label)}</span>
+      </li>
+    `).join('');
+
+    const actionHtml = j.isDemo
+      ? `<button type="button" class="ghost-btn" data-role="close-demo">关闭演示</button>`
+      : `<button type="button" class="ghost-btn" data-role="cancel-job">取消并退分</button>`;
+
+    card.innerHTML = `
+      <div class="pipe-head">
+        <div>
+          <div class="pipe-title-wrap">
+            <span class="pipe-title" data-role="title"></span>
+            <span class="pipe-badge ${j.isDemo ? 'demo-badge' : ''}" data-role="badge"></span>
+            <span class="pipe-timer-pill" title="当前海报任务实时已用时间">
+              <span class="pipe-timer-dot" aria-hidden="true"></span>
+              <span data-job-elapsed="${esc(j.jobId)}"></span>
+            </span>
+          </div>
+          <div class="pipe-sub" data-role="stage"></div>
+        </div>
+        ${actionHtml}
+      </div>
+
+      <ol class="pipe-track">${nodesHtml}</ol>
+      <div class="pipe-rail"><div class="pipe-fill" data-role="fill" style="width:8%"></div></div>
+
+      <div class="pipe-foot">
+        <button type="button" class="pipe-log-toggle" data-role="log-toggle" aria-expanded="true">
+          <span>终端编译日志</span>
+          <span data-role="log-arrow">▴</span>
+        </button>
+        <span class="pipe-progress-meta">
+          <span data-job-elapsed-foot="${esc(j.jobId)}"></span>
+          <span>·</span>
+          <strong data-role="pct"></strong>
+        </span>
+      </div>
+      <pre class="job-logs" data-log-box="${esc(j.jobId)}"></pre>
+    `;
+
+    const closeDemoBtn = card.querySelector('[data-role="close-demo"]');
+    if (closeDemoBtn) {
+      closeDemoBtn.addEventListener('click', () => {
+        clearDemoTimers();
+        state.demoJob = null;
+        renderActiveJobs();
+      });
+    }
+
+    const cancelBtn = card.querySelector('[data-role="cancel-job"]');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', async () => {
+        cancelBtn.disabled = true;
+        try {
+          const res = await apiFetch(`./api/jobs/${encodeURIComponent(j.jobId)}/cancel`, { method: 'POST' });
+          if (res.me) { state.me = res.me; renderMe(); }
+        } catch (err) {
+          showToast(err.message);
+          cancelBtn.disabled = false;
+        }
+      });
+    }
+
+    const logToggle = card.querySelector('[data-role="log-toggle"]');
+    if (logToggle) {
+      logToggle.addEventListener('click', () => {
+        const nextOpen = state.logOpenMap[j.jobId] === false;
+        state.logOpenMap[j.jobId] = nextOpen;
+        const logBox = card.querySelector(`[data-log-box="${j.jobId}"]`);
+        const arrow = card.querySelector('[data-role="log-arrow"]');
+        logToggle.setAttribute('aria-expanded', String(nextOpen));
+        setTextIfChanged(arrow, nextOpen ? '▴' : '▾');
+        if (logBox) logBox.hidden = !nextOpen;
+      });
+    }
+
+    return card;
+  }
+
+  function patchPipelineCardElement(card, j) {
+    const activeIdx = inferStageIndex(j);
+    const pct = clamp(j.pct || 10, 6, 99);
+    const elapsedClock = formatElapsedClock(getJobElapsedSec(j));
+    const elapsedPrefix = j.status === 'queued' ? '已等待' : '已生成';
+    const logsArr = j.isDemo ? (j.logs || []) : (state.jobLogs[j.jobId] || []);
+    const logsText = sanitizeLogText(logsArr.slice(-14).join('\n')) || '等待排版算力节点响应...';
+    const isOpen = state.logOpenMap[j.jobId] !== false;
+
+    setTextIfChanged(card.querySelector('[data-role="title"]'), `${j.projectTitle} · v${j.versionNum}`);
+    setTextIfChanged(card.querySelector('[data-role="badge"]'), j.isDemo ? '动效预览 · 不扣积分' : `实时编译 · ${pct}%`);
+    setTextIfChanged(card.querySelector('[data-role="stage"]'), sanitizeLogText(j.stage || '正在排队调度排版算力节点...'));
+    setTextIfChanged(card.querySelector('[data-role="pct"]'), `${pct}%`);
+    setTextIfChanged(card.querySelector(`[data-job-elapsed="${j.jobId}"]`), `${elapsedPrefix} ${elapsedClock}`);
+    setTextIfChanged(card.querySelector(`[data-job-elapsed-foot="${j.jobId}"]`), `实时耗时 ${elapsedClock}`);
+
+    const fillEl = card.querySelector('[data-role="fill"]');
+    const wantWidth = `${pct}%`;
+    if (fillEl && fillEl.style.width !== wantWidth) {
+      fillEl.style.width = wantWidth;
+    }
+
+    card.querySelectorAll('.pipe-node[data-stage-idx]').forEach((node) => {
+      const idx = Number(node.getAttribute('data-stage-idx'));
+      const wantState = idx < activeIdx ? 'done' : (idx === activeIdx ? 'active' : 'pending');
+      if (node.getAttribute('data-node-state') !== wantState) {
+        node.setAttribute('data-node-state', wantState);
+        node.classList.toggle('done', wantState === 'done');
+        node.classList.toggle('active', wantState === 'active');
+        if (wantState === 'active') node.setAttribute('aria-current', 'step');
+        else node.removeAttribute('aria-current');
+        setTextIfChanged(node.querySelector('.pipe-dot'), wantState === 'done' ? '✓' : String(idx + 1));
+      }
+    });
+
+    const logToggle = card.querySelector('[data-role="log-toggle"]');
+    const arrow = card.querySelector('[data-role="log-arrow"]');
+    if (logToggle) logToggle.setAttribute('aria-expanded', String(isOpen));
+    setTextIfChanged(arrow, isOpen ? '▴' : '▾');
+
+    const logBox = card.querySelector(`[data-log-box="${j.jobId}"]`);
+    if (logBox) {
+      if (logBox.hidden !== !isOpen) logBox.hidden = !isOpen;
+      if (logBox.textContent !== logsText) {
+        logBox.textContent = logsText;
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+    }
   }
 
   function renderActiveJobs() {
@@ -971,108 +1241,40 @@
     }
     wrap.hidden = false;
 
-    wrap.innerHTML = jobs.map((j) => {
-      const activeIdx = inferStageIndex(j);
-      const pct = clamp(j.pct || 10, 6, 99);
-      const elapsedClock = formatElapsedClock(getJobElapsedSec(j));
-      const elapsedPrefix = j.status === 'queued' ? '已等待' : '已生成';
-      const logsArr = j.isDemo ? (j.logs || []) : (state.jobLogs[j.jobId] || []);
-      const logsText = logsArr.slice(-14).join('\n') || '等待本机渲染节点响应...';
-      const isOpen = state.logOpenMap[j.jobId] !== false;
+    const activeIds = new Set(jobs.map((j) => String(j.jobId)));
+    Array.from(wrap.querySelectorAll('[data-job-card]')).forEach((el) => {
+      if (!activeIds.has(el.getAttribute('data-job-card'))) {
+        el.remove();
+      }
+    });
 
-      const nodesHtml = PIPELINE_STAGES.map((label, idx) => {
-        const cls = idx < activeIdx ? 'done' : (idx === activeIdx ? 'active' : '');
-        const mark = idx < activeIdx ? '✓' : String(idx + 1);
-        return `
-          <li class="pipe-node ${cls}" ${idx === activeIdx ? 'aria-current="step"' : ''}>
-            <span class="pipe-dot">${mark}</span>
-            <span class="pipe-label">${esc(label)}</span>
-          </li>
-        `;
-      }).join('');
-
-      const actionBtn = j.isDemo
-        ? `<button type="button" class="ghost-btn" data-close-demo="1">关闭演示</button>`
-        : `<button type="button" class="ghost-btn" data-cancel-job="${esc(j.jobId)}">取消并退分</button>`;
-
-      const badgeHtml = j.isDemo
-        ? `<span class="pipe-badge demo-badge">动效预览 · 不扣积分</span>`
-        : `<span class="pipe-badge">实时编译 · ${pct}%</span>`;
-
-      const timerPillHtml = `
-        <span class="pipe-timer-pill" title="当前海报任务实时已用时间">
-          <span class="pipe-timer-dot" aria-hidden="true"></span>
-          <span data-job-elapsed="${esc(j.jobId)}">${elapsedPrefix} ${elapsedClock}</span>
-        </span>
-      `;
-
-      return `
-        <div class="pipeline-card ${j.isDemo ? 'is-demo' : ''}">
-          <div class="pipe-head">
-            <div>
-              <div class="pipe-title-wrap">
-                <span class="pipe-title">${esc(j.projectTitle)} · v${j.versionNum}</span>
-                ${badgeHtml}
-                ${timerPillHtml}
-              </div>
-              <div class="pipe-sub">${esc(j.stage || '正在排队调度本机算力节点...')}</div>
-            </div>
-            ${actionBtn}
-          </div>
-
-          <ol class="pipe-track">${nodesHtml}</ol>
-          <div class="pipe-rail"><div class="pipe-fill" style="width:${pct}%"></div></div>
-
-          <div class="pipe-foot">
-            <button type="button" class="pipe-log-toggle" data-toggle-log="${esc(j.jobId)}" aria-expanded="${isOpen}">
-              <span>终端编译日志</span>
-              <span>${isOpen ? '▴' : '▾'}</span>
-            </button>
-            <span class="pipe-progress-meta">
-              <span data-job-elapsed-foot="${esc(j.jobId)}">实时耗时 ${elapsedClock}</span>
-              <span>·</span>
-              <strong>${pct}%</strong>
-            </span>
-          </div>
-          <pre class="job-logs" data-log-box="${esc(j.jobId)}" ${isOpen ? '' : 'hidden'}>${esc(logsText)}</pre>
-        </div>
-      `;
-    }).join('');
+    jobs.forEach((j, idx) => {
+      let card = Array.from(wrap.querySelectorAll('[data-job-card]'))
+        .find((el) => el.getAttribute('data-job-card') === String(j.jobId));
+      if (!card) {
+        card = createPipelineCardElement(j);
+        const refNode = wrap.children[idx] || null;
+        wrap.insertBefore(card, refNode);
+      }
+      patchPipelineCardElement(card, j);
+    });
 
     ensureElapsedTicker();
-
-    wrap.querySelectorAll('[data-close-demo]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        clearDemoTimers();
-        state.demoJob = null;
-        renderActiveJobs();
-      });
-    });
-
-    wrap.querySelectorAll('[data-toggle-log]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const jid = btn.getAttribute('data-toggle-log');
-        state.logOpenMap[jid] = state.logOpenMap[jid] === false;
-        renderActiveJobs();
-      });
-    });
-
-    wrap.querySelectorAll('[data-cancel-job]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const jid = btn.getAttribute('data-cancel-job');
-        btn.disabled = true;
-        try {
-          const res = await apiFetch(`./api/jobs/${encodeURIComponent(jid)}/cancel`, { method: 'POST' });
-          if (res.me) { state.me = res.me; renderMe(); }
-        } catch (err) {
-          showToast(err.message);
-          btn.disabled = false;
-        }
-      });
-    });
   }
 
   // ── Viewer, Revision Base Card & Gallery ────────────────────
+  function getVersionDurationSec(v) {
+    if (!v) return 0;
+    if (v.durationSec && v.durationSec > 0) return v.durationSec;
+    const start = v.startedAtUnix || v.createdAtUnix || 0;
+    if (v.finishedAtUnix > 0 && start > 0) return Math.max(1, v.finishedAtUnix - start);
+    return 0;
+  }
+
+  function formatVersionDurationTag(v) {
+    const d = getVersionDurationSec(v);
+    return d > 0 ? formatElapsedHuman(d) : '';
+  }
   function withAuthQuery(url) {
     if (!url || !url.startsWith('./media/output/')) return url;
     const sep = url.includes('?') ? '&' : '?';
@@ -1129,8 +1331,10 @@
     const specKey = `${o.paperSize || 'a0'}:${o.orientation || 'landscape'}`;
     const spec = PAPER_SPECS[specKey] || PAPER_SPECS['a0:landscape'];
 
+    const verDur = formatVersionDurationTag(ver);
+    const durSuffix = verDur ? ` · ⏱ 耗时 ${verDur}` : '';
     $('viewerTitle').textContent = `${proj.title} · v${ver.versionNum}`;
-    $('viewerSub').textContent = `${o.engine || 'tikzposter'} · ${(o.paperSize || 'a0').toUpperCase()} ${orientTxt} · ${o.columns || 3} 栏 · ${palTxt} · ${langTxt}`;
+    $('viewerSub').textContent = `${o.engine || 'tikzposter'} · ${(o.paperSize || 'a0').toUpperCase()} ${orientTxt} · ${o.columns || 3} 栏 · ${palTxt} · ${langTxt}${durSuffix}`;
     const nextSrc = withAuthQuery(ver.previewUrl);
     if ($('viewerImg').getAttribute('src') !== nextSrc) {
       $('viewerImg').src = nextSrc;
@@ -1149,11 +1353,14 @@
     syncStageRulers();
 
     const pills = $('viewerVerPills');
-    if (succeededVers.length > 1) {
+    if (succeededVers.length >= 1) {
       pills.hidden = false;
-      pills.innerHTML = succeededVers.map((v) =>
-        `<button type="button" class="ver-pill ${v.versionNum === ver.versionNum ? 'active' : ''}" data-ver="${v.versionNum}">v${v.versionNum}</button>`
-      ).join('');
+      pills.innerHTML = succeededVers.map((v) => {
+        const dTxt = formatVersionDurationTag(v);
+        const label = dTxt ? `v${v.versionNum} · ${dTxt}` : `v${v.versionNum}`;
+        const tip = dTxt ? `版本 v${v.versionNum} 生成耗时：${dTxt}` : `版本 v${v.versionNum}`;
+        return `<button type="button" class="ver-pill ${v.versionNum === ver.versionNum ? 'active' : ''}" data-ver="${v.versionNum}" title="${esc(tip)}">${esc(label)}</button>`;
+      }).join('');
       pills.querySelectorAll('[data-ver]').forEach((b) => {
         b.addEventListener('click', () => {
           selectItem({ type: 'project', id: proj.id, verNum: Number(b.getAttribute('data-ver')) });
@@ -1179,6 +1386,11 @@
         const isAct = state.selectedItem?.type === 'project' && state.selectedItem?.id === p.id;
         const o = latest.options || {};
         const orientTxt = o.orientation === 'portrait' ? '竖版' : '横版';
+        const verChipsHtml = okVers.map((v) => {
+          const dTxt = formatVersionDurationTag(v);
+          const isCur = isAct && (state.selectedItem?.verNum || latest.versionNum) === v.versionNum;
+          return `<span class="thumb-ver-chip ${isCur ? 'current' : ''}">v${v.versionNum}${dTxt ? ` · ${esc(dTxt)}` : ''}</span>`;
+        }).join('');
         cards.push(`
           <div class="poster-thumb ${isAct ? 'active' : ''}" data-kind="project" data-id="${esc(p.id)}" data-ver="${latest.versionNum}">
             <div class="thumb-img-box">
@@ -1188,6 +1400,7 @@
             <div class="thumb-info">
               <h4>${esc(p.title)}</h4>
               <p>${esc(`${o.engine || 'tikzposter'} · ${(o.paperSize || 'A0').toUpperCase()} ${orientTxt} · ${o.columns || 3}栏`)}</p>
+              <div class="thumb-ver-row">${verChipsHtml}</div>
               <div class="thumb-foot">
                 <span style="font-size:11px;color:var(--ink-3)">共 ${okVers.length} 个版本</span>
                 <button type="button" class="thumb-mini-btn edit-mini" data-quick-revise="${esc(p.id)}" data-ver="${latest.versionNum}">✎ 微调</button>
@@ -1293,10 +1506,11 @@
     const ver = target.versions.find((v) => v.versionNum === verNum) || target.versions[target.versions.length - 1];
     const nextVerNum = (target.versions[target.versions.length - 1]?.versionNum || 1) + 1;
     const o = ver?.options || {};
+    const dTxt = formatVersionDurationTag(ver);
     $('baseThumb').src = withAuthQuery(ver?.previewUrl || '');
     $('baseVerBadge').textContent = `v${ver?.versionNum || 1}`;
     $('baseTitle').textContent = target.title;
-    $('baseMeta').textContent = `${o.engine || 'tikzposter'} · ${(o.paperSize || 'A0').toUpperCase()} · ${o.columns || 3} 栏`;
+    $('baseMeta').textContent = `${o.engine || 'tikzposter'} · ${(o.paperSize || 'A0').toUpperCase()} · ${o.columns || 3} 栏${dTxt ? ` · 耗时 ${dTxt}` : ''}`;
     $('revSubmitLabel').textContent = `✎ 提交校订并编译 v${nextVerNum}`;
   }
 
@@ -1328,9 +1542,11 @@
     const updateVers = (preferVer) => {
       const p = allTargets.find((x) => x.id === pSel.value) || allTargets[0];
       const vSel = $('selectRevBaseVer');
-      vSel.innerHTML = p.versions.map((v) =>
-        `<option value="${v.versionNum}">${p.isShowcase ? '内置样片基准 (v1)' : `版本 v${v.versionNum}`}</option>`
-      ).join('');
+      vSel.innerHTML = p.versions.map((v) => {
+        if (p.isShowcase) return `<option value="${v.versionNum}">内置样片基准 (v1)</option>`;
+        const dTxt = formatVersionDurationTag(v);
+        return `<option value="${v.versionNum}">版本 v${v.versionNum}${dTxt ? `（耗时 ${esc(dTxt)}）` : ''}</option>`;
+      }).join('');
       if (preferVer && p.versions.some((v) => v.versionNum === preferVer)) {
         vSel.value = String(preferVer);
       } else if (p.versions.length) {
@@ -1524,7 +1740,7 @@
       if (state.me && !state.me.isAdmin && state.me.credits < 10) {
         if (!state.me.loggedIn) {
           showToast('当前体验积分不足 10 分，邮箱验证注册可再领 +20 积分！');
-          $('authModal').hidden = false;
+          openAuthModal();
           return;
         }
         showToast('可用积分不足 10 分，无法提交新任务');
@@ -1564,10 +1780,10 @@
         if (res.me) { state.me = res.me; renderMe(); }
         await refreshProjects();
         if (window.innerWidth <= 900) setMobilePane('stage');
-        showToast('海报任务已入队（预冻结 10 积分），本机渲染节点开始编译...');
+        showToast('海报任务已入队（预冻结 10 积分），排版算力节点开始编译...');
       } catch (err) {
         if (err.data?.code === 'INSUFFICIENT_CREDITS' && state.me && !state.me.loggedIn) {
-          $('authModal').hidden = false;
+          openAuthModal();
         }
         showToast(err.message, 4500);
       } finally {
@@ -1581,7 +1797,7 @@
       if (state.me && !state.me.isAdmin && state.me.credits < 10) {
         if (!state.me.loggedIn) {
           showToast('当前体验积分不足 10 分，邮箱验证注册可再领 +20 积分！');
-          $('authModal').hidden = false;
+          openAuthModal();
           return;
         }
         showToast('可用积分不足 10 分，无法提交微调任务');
@@ -1618,7 +1834,7 @@
         showToast('微调任务已提交（预冻结 10 积分），正在编译新版本...');
       } catch (err) {
         if (err.data?.code === 'INSUFFICIENT_CREDITS' && state.me && !state.me.loggedIn) {
-          $('authModal').hidden = false;
+          openAuthModal();
         }
         showToast(err.message, 4500);
       } finally {
@@ -1628,6 +1844,12 @@
   }
 
   // ── Modals: Auth, Credits Ledger, Admin & Lightbox ──────────
+  function openAuthModal() {
+    $('authCode').value = '';
+    $('authNotice').hidden = true;
+    $('authModal').hidden = false;
+    $('authEmail').focus();
+  }
   function bindModals() {
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1655,13 +1877,12 @@
         openCreditsModal();
         return;
       }
-      $('authNotice').hidden = true;
-      $('authModal').hidden = false;
-      $('authEmail').focus();
+      openAuthModal();
     });
 
     $('btnLogout').addEventListener('click', async () => {
       const res = await apiFetch('./api/auth/logout', { method: 'POST' });
+      $('authCode').value = '';
       state.me = res.me;
       renderMe();
       await refreshProjects();
@@ -1673,6 +1894,7 @@
       const email = $('authEmail').value.trim();
       const notice = $('authNotice');
       notice.hidden = true;
+      $('authCode').value = '';
       const btn = $('btnSendCode');
       btn.disabled = true;
       try {
@@ -1689,6 +1911,8 @@
           notice.className = 'notice-box ok';
           notice.textContent = '验证码已发送至您的邮箱，10 分钟内有效。';
           notice.hidden = false;
+          $('authCode').value = '';
+          $('authCode').focus();
         }
         let left = res.cooldownSec || 60;
         clearInterval(cooldownTimer);
@@ -1723,9 +1947,9 @@
           json: { email, code },
         });
         if (res.deviceToken) {
-          state.deviceToken = res.deviceToken;
-          localStorage.setItem(LS_DEVICE_TOKEN, res.deviceToken);
+          await persistDeviceToken(res.deviceToken);
         }
+        $('authCode').value = '';
         state.me = res.me;
         renderMe();
         $('authModal').hidden = true;
@@ -1869,8 +2093,7 @@
   async function refreshMe() {
     const res = await apiFetch('./api/me');
     if (res.deviceToken) {
-      state.deviceToken = res.deviceToken;
-      localStorage.setItem(LS_DEVICE_TOKEN, res.deviceToken);
+      await persistDeviceToken(res.deviceToken);
     }
     state.me = res.me;
     if (res.worker) state.worker = res.worker;
@@ -1898,7 +2121,11 @@
     bindModals();
     initStageInteractions();
 
-    state.fpHash = await computeDeviceFP();
+    const persistedTok = await readPersistedDeviceToken();
+    if (persistedTok) state.deviceToken = persistedTok;
+    const anchors = await computeDeviceAnchors();
+    state.fpHash = anchors.fpHash;
+    state.hwHash = anchors.hwHash;
     await refreshMe();
 
     const sc = await apiFetch('./api/showcase');

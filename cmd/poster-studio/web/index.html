@@ -40,7 +40,7 @@
         </span>
       </a>
 
-      <div id="workerBadge" class="worker-pill" title="本机海报算力节点连接状态">
+      <div id="workerBadge" class="worker-pill" title="海报排版算力节点连接状态">
         <span class="worker-dot" aria-hidden="true"></span>
         <span id="workerText">检测节点中...</span>
       </div>
@@ -74,18 +74,25 @@
     </div>
   </header>
 
-  <!-- ── Editorial Value Banner (Highlighted Key Points) ─────── -->
-  <section class="intro-ribbon" aria-label="工作台简介">
-    <div class="intro-copy">
-      <span class="intro-kicker">LATEX ACADEMIC POSTER STUDIO</span>
-      <p class="intro-lead">
-        面向<strong>国际顶会参展</strong>与<strong>课题组文献汇报</strong>：输入一篇 <mark class="hl-indigo">arXiv 论文链接</mark>（或上传 <mark class="hl-indigo">PDF / Overleaf 源码包</mark>），本机算力节点自动提取原论文<strong>高清架构图、核心公式与实验表格</strong>，编译输出 <mark class="hl-emerald">印刷级单页 PDF</mark> 与 <mark class="hl-amber">可二次编辑的 LaTeX 源码包</mark>，并经<strong>自动视觉校对</strong>确保各栏齐平无截断。
-      </p>
-    </div>
-    <div class="intro-badges">
-      <span class="spec-tag"><i>✓</i> 矢量无损公式</span>
-      <span class="spec-tag"><i>✓</i> 原图直提零重绘</span>
-      <span class="spec-tag"><i>✓</i> v1 → v2 连续微调</span>
+  <!-- ── 2x2 Four-Region Value Banner (2 Compact Rows) ──────── -->
+  <section class="intro-ribbon" aria-label="工作台核心能力概览">
+    <div class="intro-quad">
+      <div class="quad-cell">
+        <span class="quad-tag tag-slate">定位</span>
+        <span class="quad-text">面向<strong>学术会议参展</strong>与<strong>课题组文献汇报</strong></span>
+      </div>
+      <div class="quad-cell">
+        <span class="quad-tag tag-indigo">输入</span>
+        <span class="quad-text">输入 <mark class="hl-indigo">arXiv 论文链接</mark> <i class="quad-sep">/</i> <mark class="hl-indigo">PDF</mark> <i class="quad-sep">/</i> <mark class="hl-indigo">Overleaf 源码包</mark></span>
+      </div>
+      <div class="quad-cell">
+        <span class="quad-tag tag-teal">解析</span>
+        <span class="quad-text">自动提取<strong>论文架构图</strong> <i class="quad-sep">/</i> <strong>核心公式</strong> <i class="quad-sep">/</i> <strong>实验表格</strong></span>
+      </div>
+      <div class="quad-cell">
+        <span class="quad-tag tag-emerald">输出</span>
+        <span class="quad-text">输出 <mark class="hl-emerald">印刷级单页 PDF</mark> 与 <mark class="hl-amber">可二次编辑的 LaTeX 源码包</mark></span>
+      </div>
     </div>
   </section>
 
@@ -595,7 +602,7 @@
       </div>
 
       <label class="field-label" for="authCode">6 位数字验证码</label>
-      <input id="authCode" class="text-input mono-input" type="text" inputmode="numeric" maxlength="6" placeholder="输入邮件中的 6 位数字验证码">
+      <input id="authCode" class="text-input mono-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="输入邮件中的 6 位数字验证码">
 
       <button type="button" id="btnVerifyCode" class="submit-btn" style="margin-top:16px">
         <span>验证并登录账号</span>

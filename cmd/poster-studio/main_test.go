@@ -218,12 +218,36 @@ func TestDeviceTrialRegisterLockAndCredits(t *testing.T) {
 		t.Fatalf("expected 20 trial credits, got %v", me["credits"])
 	}
 
-	// 2. Clearing cookies with same (FP + IP) resolves same device without re-granting trial credits
+	// 2. Clearing cookies AND changing IP via VPN with same hardware FP still resolves the exact same device!
 	freshClient := &http.Client{}
-	_, data2 := doReq(http.MethodGet, "/api/me", nil, freshClient)
+	vpnReq, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/me", nil)
+	vpnReq.Header.Set("X-Device-FP", fpHash)
+	vpnReq.Header.Set("X-Real-IP", "198.51.100.99")
+	vpnResp, err := freshClient.Do(vpnReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var data2 map[string]any
+	_ = json.NewDecoder(vpnResp.Body).Decode(&data2)
+	vpnResp.Body.Close()
 	me2 := data2["me"].(map[string]any)
 	if me2["deviceId"].(string) != devID || int(me2["credits"].(float64)) != 20 {
-		t.Fatalf("expected fingerprint+IP recovery to return same device %s with 20 credits, got %+v", devID, me2)
+		t.Fatalf("expected VPN IP change + cleared cookies with same FP to return same device %s with 20 credits, got %+v", devID, me2)
+	}
+
+	// Verify SanitizePublicText & /healthz desensitization
+	scrubbed := SanitizePublicText("[worker] 节点 liangdeMac-mini.local 已接单 /Users/liang/.local/bin/agy")
+	if strings.Contains(scrubbed, "liangdeMac-mini") || strings.Contains(scrubbed, "/Users/liang") {
+		t.Fatalf("expected machine hostname and user path to be scrubbed, got %q", scrubbed)
+	}
+	hzResp, err := freshClient.Get(ts.URL + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hzBytes, _ := io.ReadAll(hzResp.Body)
+	hzResp.Body.Close()
+	if strings.Contains(string(hzBytes), "workerId") {
+		t.Fatalf("expected /healthz to omit workerId, got %s", string(hzBytes))
 	}
 
 	// 3. Register first email -> +20 bonus => total 40 credits

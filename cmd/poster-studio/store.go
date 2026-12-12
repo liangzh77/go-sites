@@ -121,6 +121,7 @@ type ResolveActorInput struct {
 	SessionToken     string
 	VerifiedDeviceID string
 	FPHash           string
+	HWHash           string
 	IP               string
 	UserAgent        string
 	IsAdmin          bool
@@ -213,7 +214,24 @@ type VersionDTO struct {
 	PreviewWidth   int           `json:"previewWidth,omitempty"`
 	PreviewHeight  int           `json:"previewHeight,omitempty"`
 	CreatedAtUnix  int64         `json:"createdAtUnix"`
+	StartedAtUnix  int64         `json:"startedAtUnix,omitempty"`
 	FinishedAtUnix int64         `json:"finishedAtUnix,omitempty"`
+	DurationSec    int64         `json:"durationSec,omitempty"`
+}
+
+func computeVersionDurationSec(createdAt, startedAt, finishedAt int64) int64 {
+	start := startedAt
+	if start <= 0 {
+		start = createdAt
+	}
+	if finishedAt <= 0 || start <= 0 {
+		return 0
+	}
+	d := finishedAt - start
+	if d < 1 {
+		d = 1
+	}
+	return d
 }
 
 type ActiveJob struct {
@@ -434,6 +452,10 @@ func OpenStore(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("init schema: %w", err)
 	}
+	// Backwards-compatible migration for coarse cross-browser hardware hash
+	_, _ = db.Exec(`ALTER TABLE devices ADD COLUMN hw_hash TEXT NOT NULL DEFAULT ''`)
+	_, _ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ps_devices_fp ON devices(fp_hash)`)
+	_, _ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ps_devices_hw_ip ON devices(hw_hash, last_ip)`)
 	return &Store{db: db, dbPath: path}, nil
 }
 
@@ -515,8 +537,10 @@ func (s *Store) ResolveOrCreateActor(ctx context.Context, in ResolveActorInput) 
 
 	now := time.Now().Unix()
 	fp := sanitizeFPHash(in.FPHash)
+	hw := sanitizeFPHash(in.HWHash)
 	ip := strings.TrimSpace(in.IP)
 	ua := truncateStr(strings.TrimSpace(in.UserAgent), 240)
+	isHeadless := strings.Contains(ua, "HeadlessChrome") || strings.Contains(ua, "Playwright") || strings.Contains(ua, "Puppeteer")
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -556,30 +580,60 @@ func (s *Store) ResolveOrCreateActor(ctx context.Context, in ResolveActorInput) 
 	var devID string
 	var devBoundUser sql.NullString
 	var anonCredits, anonFrozen, anonSpent int
-	var existingFP string
+	var existingFP, existingHW string
 
 	tryLoadDevice := func(candidateID string) bool {
 		if candidateID == "" {
 			return false
 		}
 		err := tx.QueryRowContext(ctx, `
-			SELECT id, fp_hash, bound_user_id, anon_credits, anon_frozen_credits, anon_spent_credits
+			SELECT id, fp_hash, COALESCE(hw_hash, ''), bound_user_id, anon_credits, anon_frozen_credits, anon_spent_credits
 			FROM devices WHERE id = ?`, candidateID).
-			Scan(&devID, &existingFP, &devBoundUser, &anonCredits, &anonFrozen, &anonSpent)
+			Scan(&devID, &existingFP, &existingHW, &devBoundUser, &anonCredits, &anonFrozen, &anonSpent)
 		return err == nil
 	}
 
+	// Layer 1: Signed Cookie / localStorage / IndexedDB cryptographic device token (VPN-immune)
 	found := tryLoadDevice(strings.TrimSpace(in.VerifiedDeviceID))
+	// Layer 2: Logged-in user session's bound device (VPN-immune)
+	if !found && sessUser != nil && sessUser.BoundDeviceID != "" {
+		found = tryLoadDevice(sessUser.BoundDeviceID)
+	}
 	if !found && sessDeviceID != "" {
 		found = tryLoadDevice(sessDeviceID)
 	}
-	if !found && len(fp) >= 16 && ip != "" {
+	// Layer 3: High-entropy cross-browser OS+hardware+font fingerprint (VPN-immune: matches even when IP changes)
+	if !found && len(fp) >= 32 {
 		var matchedID string
 		err := tx.QueryRowContext(ctx, `
 			SELECT id FROM devices
-			WHERE fp_hash = ? AND (last_ip = ? OR first_ip = ?)
+			WHERE fp_hash = ?
 			ORDER BY CASE WHEN bound_user_id IS NOT NULL THEN 0 ELSE 1 END, created_at ASC
-			LIMIT 1`, fp, ip, ip).Scan(&matchedID)
+			LIMIT 1`, fp).Scan(&matchedID)
+		if err == nil && matchedID != "" {
+			found = tryLoadDevice(matchedID)
+		}
+	}
+	// Layer 4: Coarse cross-browser hardware signature + same IP fallback (handles Dock resize + storage clear)
+	if !found && len(hw) >= 32 && ip != "" {
+		var matchedID string
+		err := tx.QueryRowContext(ctx, `
+			SELECT id FROM devices
+			WHERE hw_hash = ? AND (last_ip = ? OR first_ip = ?)
+			ORDER BY CASE WHEN bound_user_id IS NOT NULL THEN 0 ELSE 1 END, created_at ASC
+			LIMIT 1`, hw, ip, ip).Scan(&matchedID)
+		if err == nil && matchedID != "" {
+			found = tryLoadDevice(matchedID)
+		}
+	}
+	// Layer 5: Automated headless browsers from an IP that already has a device reuse it instead of minting duplicates
+	if !found && isHeadless && ip != "" {
+		var matchedID string
+		err := tx.QueryRowContext(ctx, `
+			SELECT id FROM devices
+			WHERE last_ip = ? OR first_ip = ?
+			ORDER BY CASE WHEN bound_user_id IS NOT NULL THEN 0 ELSE 1 END, created_at ASC
+			LIMIT 1`, ip, ip).Scan(&matchedID)
 		if err == nil && matchedID != "" {
 			found = tryLoadDevice(matchedID)
 		}
@@ -590,11 +644,11 @@ func (s *Store) ResolveOrCreateActor(ctx context.Context, in ResolveActorInput) 
 		anonCredits = TrialGiftCredits
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO devices (
-				id, fp_hash, first_ip, last_ip, user_agent,
+				id, fp_hash, hw_hash, first_ip, last_ip, user_agent,
 				anon_credits, anon_frozen_credits, anon_spent_credits,
 				trial_granted, last_seen_at, created_at
-			) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 1, ?, ?)`,
-			devID, fp, ip, ip, ua, TrialGiftCredits, now, now,
+			) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 1, ?, ?)`,
+			devID, fp, hw, ip, ip, ua, TrialGiftCredits, now, now,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("insert device: %w", err)
@@ -608,18 +662,28 @@ func (s *Store) ResolveOrCreateActor(ctx context.Context, in ResolveActorInput) 
 			return nil, fmt.Errorf("insert trial ledger: %w", err)
 		}
 	} else {
+		// Do not overwrite a real browser's fingerprint/UA when an automated headless check reuses the row
 		newFP := existingFP
-		if fp != "" {
+		if fp != "" && (!isHeadless || existingFP == "") {
 			newFP = fp
+		}
+		newHW := existingHW
+		if hw != "" && (!isHeadless || existingHW == "") {
+			newHW = hw
+		}
+		updateUA := ua
+		if isHeadless && existingFP != "" {
+			updateUA = ""
 		}
 		_, _ = tx.ExecContext(ctx, `
 			UPDATE devices
 			SET fp_hash = ?,
+			    hw_hash = ?,
 			    last_ip = CASE WHEN ? != '' THEN ? ELSE last_ip END,
 			    user_agent = CASE WHEN ? != '' THEN ? ELSE user_agent END,
 			    last_seen_at = ?
 			WHERE id = ?`,
-			newFP, ip, ip, ua, ua, now, devID,
+			newFP, newHW, ip, ip, updateUA, updateUA, now, devID,
 		)
 	}
 
@@ -1636,20 +1700,20 @@ func (s *Store) CompleteJob(ctx context.Context, jobID string, in CompleteJobInp
 	var verNum, reserved, settled, cancelReq int
 	var baseVer sql.NullInt64
 	var owUser, owDev sql.NullString
-	var createdAt int64
+	var createdAt, startedAt int64
 
 	err = tx.QueryRowContext(ctx, `
 		SELECT v.status, v.project_id, p.title, v.version_num, v.base_version_num,
 		       v.action_type, v.options_json, v.user_prompt,
 		       v.reserved_credits, v.credits_settled, v.cancel_requested,
-		       v.owner_user_id, v.owner_device_id, v.created_at
+		       v.owner_user_id, v.owner_device_id, v.created_at, v.started_at
 		FROM project_versions v
 		JOIN projects p ON p.id = v.project_id
 		WHERE v.job_id = ?`, jobID).Scan(
 		&status, &projID, &projTitle, &verNum, &baseVer,
 		&actionType, &optJSON, &userPrompt,
 		&reserved, &settled, &cancelReq,
-		&owUser, &owDev, &createdAt,
+		&owUser, &owDev, &createdAt, &startedAt,
 	)
 	if err == sql.ErrNoRows {
 		return nil, "", "", ErrNotFound
@@ -1725,7 +1789,9 @@ func (s *Store) CompleteJob(ctx context.Context, jobID string, in CompleteJobInp
 		PreviewWidth:   in.PreviewWidth,
 		PreviewHeight:  in.PreviewHeight,
 		CreatedAtUnix:  createdAt,
+		StartedAtUnix:  startedAt,
 		FinishedAtUnix: now,
+		DurationSec:    computeVersionDurationSec(createdAt, startedAt, now),
 	}
 	return ver, owUser.String, owDev.String, nil
 }
@@ -2032,7 +2098,7 @@ func (s *Store) ListProjectsForActor(ctx context.Context, actor ActorRef) ([]Pro
 		SELECT job_id, project_id, version_num, base_version_num, action_type,
 		       options_json, user_prompt, status, stage, pct, error_msg,
 		       pdf_file, preview_file, source_zip_file, pdf_size_bytes, preview_width, preview_height,
-		       created_at, finished_at
+		       created_at, started_at, finished_at
 		FROM project_versions
 		WHERE project_id IN (%s)
 		ORDER BY version_num ASC`, strings.Join(placeholders, ",")), ids...)
@@ -2048,9 +2114,10 @@ func (s *Store) ListProjectsForActor(ctx context.Context, actor ActorRef) ([]Pro
 		if err := vRows.Scan(&v.JobID, &v.ProjectID, &v.VersionNum, &baseVer, &v.ActionType,
 			&optJSON, &v.UserPrompt, &v.Status, &v.Stage, &v.Pct, &v.ErrorMsg,
 			&v.PDFFile, &v.PreviewFile, &v.SourceZipFile, &v.PDFSizeBytes, &v.PreviewWidth, &v.PreviewHeight,
-			&v.CreatedAtUnix, &v.FinishedAtUnix); err != nil {
+			&v.CreatedAtUnix, &v.StartedAtUnix, &v.FinishedAtUnix); err != nil {
 			return projects, err
 		}
+		v.DurationSec = computeVersionDurationSec(v.CreatedAtUnix, v.StartedAtUnix, v.FinishedAtUnix)
 		_ = json.Unmarshal([]byte(optJSON), &v.Options)
 		if baseVer.Valid {
 			bv := int(baseVer.Int64)

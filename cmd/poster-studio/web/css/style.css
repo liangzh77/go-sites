@@ -24,6 +24,13 @@
   --accent-soft-2: rgba(36, 81, 179, 0.18);
   --accent-ink: #FFFFFF;
 
+  /* Default Mode Tokens (so modals outside .config-panel also resolve --mode) */
+  --mode: var(--accent);
+  --mode-hover: var(--accent-hover);
+  --mode-soft: var(--accent-soft);
+  --mode-soft-2: var(--accent-soft-2);
+  --mode-ink: var(--accent-ink);
+
   /* Editorial Revision · Cinnabar */
   --edit: #B04A1F;
   --edit-hover: #943B15;
@@ -99,6 +106,12 @@
   --accent-soft: rgba(130, 170, 255, 0.14);
   --accent-soft-2: rgba(130, 170, 255, 0.24);
   --accent-ink: #0B111A;
+
+  --mode: var(--accent);
+  --mode-hover: var(--accent-hover);
+  --mode-soft: var(--accent-soft);
+  --mode-soft-2: var(--accent-soft-2);
+  --mode-ink: var(--accent-ink);
 
   --edit: #E59866;
   --edit-hover: #F0AE82;
@@ -429,91 +442,113 @@ textarea:focus-visible,
   font-weight: 600;
 }
 
-/* ── Editorial Value Banner ─────────────────────────────────────── */
+/* ── 2x2 Four-Region Value Banner (2 Compact Rows) ──────────────── */
 .intro-ribbon {
   max-width: 1520px;
-  margin: 12px auto 0;
-  padding: 12px 22px;
+  margin: 10px auto 0;
+  padding: 4px 22px 2px;
+}
+
+.intro-quad {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 12px;
+}
+
+.quad-cell {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 18px;
+  gap: 9px;
+  min-height: 34px;
+  padding: 5px 13px;
+  border-radius: var(--r-sm);
+  background: var(--paper-1);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-xs);
+  min-width: 0;
 }
 
-.intro-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-width: 1020px;
-}
-
-.intro-kicker {
+.quad-tag {
+  flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 5px;
+  line-height: 1.3;
+}
+
+.quad-tag.tag-slate {
+  background: var(--paper-2);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+}
+
+.quad-tag.tag-indigo {
+  background: var(--accent-soft);
   color: var(--accent);
 }
 
-.intro-lead {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: var(--ink-2);
+.quad-tag.tag-teal {
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 
-.intro-lead strong {
+.quad-tag.tag-emerald {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.quad-text {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quad-text strong {
   color: var(--ink-1);
   font-weight: 650;
 }
 
-.intro-lead mark {
+.quad-text mark {
   padding: 1px 6px;
   border-radius: 4px;
   font-weight: 600;
   color: var(--ink-1);
 }
 
-.intro-lead mark.hl-indigo {
+.quad-text mark.hl-indigo {
   background: var(--accent-soft);
   color: var(--accent);
 }
 
-.intro-lead mark.hl-emerald {
+.quad-text mark.hl-emerald {
   background: var(--ok-soft);
   color: var(--ok);
 }
 
-.intro-lead mark.hl-amber {
+.quad-text mark.hl-amber {
   background: var(--warn-soft);
   color: var(--warn);
 }
 
-.intro-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.spec-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: var(--r-pill);
-  background: var(--paper-1);
-  border: 1px solid var(--line);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-2);
-  box-shadow: var(--shadow-xs);
-}
-
-.spec-tag i {
+.quad-sep {
   font-style: normal;
-  font-weight: 700;
-  color: var(--ok);
+  color: var(--ink-3);
+  margin: 0 2px;
+}
+
+@media (max-width: 1060px) {
+  .intro-quad {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quad-text {
+    white-space: normal;
+  }
 }
 
 /* ── Mobile View Switcher (Hidden on Desktop) ───────────────────── */
@@ -2233,6 +2268,33 @@ textarea:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.thumb-ver-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.thumb-ver-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+
+.thumb-ver-chip.current {
+  background: var(--accent-soft);
+  border-color: var(--accent-soft-2);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .thumb-mini-btn {

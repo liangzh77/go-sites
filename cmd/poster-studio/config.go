@@ -94,11 +94,6 @@ func LoadConfig() Config {
 		maxConc = 12
 	}
 
-	host, _ := os.Hostname()
-	if host == "" {
-		host = "local-mac"
-	}
-
 	return Config{
 		Mode:          mode,
 		Addr:          addr,
@@ -112,7 +107,7 @@ func LoadConfig() Config {
 		WebDir:        strings.TrimSpace(os.Getenv("POSTER_WEB_DIR")),
 
 		ServerURL:     strings.TrimRight(strings.TrimSpace(os.Getenv("POSTER_SERVER_URL")), "/"),
-		WorkerID:      envOr("POSTER_WORKER_ID", host),
+		WorkerID:      envOr("POSTER_WORKER_ID", "poster-worker-01"),
 		WorkerToken:   strings.TrimSpace(os.Getenv("POSTER_WORKER_TOKEN")),
 		MaxConcurrent: maxConc,
 		JobTimeout:    envDuration("POSTER_JOB_TIMEOUT", 25*time.Minute),

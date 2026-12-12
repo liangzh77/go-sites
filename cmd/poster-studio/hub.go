@@ -5,9 +5,36 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"regexp"
+	"strings"
 	"sync"
 	"time"
 )
+
+var (
+	reSensitiveHomePath = regexp.MustCompile(`(?:/private)?/(?:Users|home)/[A-Za-z0-9._-]+(?:/[^\s:'")]+)*`)
+	reSensitiveTempPath = regexp.MustCompile(`(?:/private)?/var/folders/[^\s:'")]+`)
+	reMDNSHostname      = regexp.MustCompile(`\b[A-Za-z0-9][A-Za-z0-9_-]*\.(?:local|lan)\b`)
+)
+
+// SanitizePublicText strips machine-specific hostnames, local user home paths, and temp paths
+// before any log line or error string is stored or streamed to frontend clients.
+func SanitizePublicText(s string) string {
+	if s == "" {
+		return ""
+	}
+	if host, err := os.Hostname(); err == nil && len(host) >= 3 {
+		s = strings.ReplaceAll(s, host, "算力节点")
+		if short := strings.Split(host, ".")[0]; len(short) >= 4 {
+			s = strings.ReplaceAll(s, short, "算力节点")
+		}
+	}
+	s = reMDNSHostname.ReplaceAllString(s, "算力节点")
+	s = reSensitiveHomePath.ReplaceAllString(s, "<workspace>")
+	s = reSensitiveTempPath.ReplaceAllString(s, "<temp>")
+	return s
+}
 
 const maxLogRingSize = 400
 
@@ -88,7 +115,7 @@ func (b *Broker) BroadcastToOwner(ownerUserID, ownerDeviceID, event string, payl
 
 type WorkerStatus struct {
 	Online        bool   `json:"online"`
-	WorkerID      string `json:"workerId,omitempty"`
+	WorkerID      string `json:"-"`
 	MaxConcurrent int    `json:"maxConcurrent"`
 	RunningSlots  int    `json:"runningSlots"`
 	LastSeenUnix  int64  `json:"lastSeenUnix,omitempty"`
@@ -225,8 +252,18 @@ func (c *Coordinator) AppendLogs(jobID string, lines []string) {
 	if len(lines) == 0 {
 		return
 	}
+	cleanLines := make([]string, 0, len(lines))
+	for _, raw := range lines {
+		t := strings.TrimSpace(SanitizePublicText(raw))
+		if t != "" {
+			cleanLines = append(cleanLines, t)
+		}
+	}
+	if len(cleanLines) == 0 {
+		return
+	}
 	c.mu.Lock()
-	buf := append(c.logs[jobID], lines...)
+	buf := append(c.logs[jobID], cleanLines...)
 	if len(buf) > maxLogRingSize {
 		buf = buf[len(buf)-maxLogRingSize:]
 	}
@@ -237,7 +274,7 @@ func (c *Coordinator) AppendLogs(jobID string, lines []string) {
 	if !hasOw {
 		ow = c.resolveOwner(context.Background(), jobID)
 	}
-	for _, line := range lines {
+	for _, line := range cleanLines {
 		c.Broker.BroadcastToOwner(ow.userID, ow.deviceID, "job_log", map[string]any{
 			"jobId": jobID,
 			"line":  line,
@@ -305,7 +342,7 @@ func (c *Coordinator) PollForJob(ctx context.Context, workerID string, maxConc, 
 		}
 		if claimed != nil {
 			c.RecordWorkerHeartbeat(workerID, maxConc, runningSlots+1)
-			c.AppendLogs(claimed.JobID, []string{fmt.Sprintf("[worker] 节点 %s 已接单，开始生成海报...", workerID)})
+			c.AppendLogs(claimed.JobID, []string{"[worker] 排版算力节点已接单，开始编译生成海报..."})
 			if aj != nil {
 				c.Broker.BroadcastToOwner(aj.OwnerUserID, aj.OwnerDeviceID, "job_upsert", aj)
 			}
@@ -359,7 +396,8 @@ func (c *Coordinator) ReportComplete(ctx context.Context, jobID string, in Compl
 }
 
 func (c *Coordinator) ReportFail(ctx context.Context, jobID, errMsg string) error {
-	projID, owUser, owDev, err := c.Store.FailJob(ctx, jobID, errMsg)
+	cleanErr := SanitizePublicText(errMsg)
+	projID, owUser, owDev, err := c.Store.FailJob(ctx, jobID, cleanErr)
 	if err != nil {
 		return err
 	}
@@ -367,7 +405,7 @@ func (c *Coordinator) ReportFail(ctx context.Context, jobID, errMsg string) erro
 		"jobId":     jobID,
 		"projectId": projID,
 		"status":    "failed",
-		"errorMsg":  errMsg,
+		"errorMsg":  cleanErr,
 	})
 	c.clearLogs(jobID)
 	return nil

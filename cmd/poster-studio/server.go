@@ -178,12 +178,17 @@ func (s *Server) resolveActor(w http.ResponseWriter, r *http.Request) (*ActorPro
 	if fpHash == "" {
 		fpHash = strings.TrimSpace(r.URL.Query().Get("fp"))
 	}
+	hwHash := strings.TrimSpace(r.Header.Get("X-Device-HW"))
+	if hwHash == "" {
+		hwHash = strings.TrimSpace(r.URL.Query().Get("hw"))
+	}
 	isAdmin := s.Auth.IsAdminRequest(r)
 
 	prof, err := s.Store.ResolveOrCreateActor(r.Context(), ResolveActorInput{
 		SessionToken:     sessTok,
 		VerifiedDeviceID: verifiedDevID,
 		FPHash:           fpHash,
+		HWHash:           hwHash,
 		IP:               ClientIP(r),
 		UserAgent:        r.UserAgent(),
 		IsAdmin:          isAdmin,
