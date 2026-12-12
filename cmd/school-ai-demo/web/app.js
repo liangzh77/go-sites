@@ -466,7 +466,7 @@
     note: () => '示例：《雪夜访戴》', cta: '介绍与安装',
     open: () => { window.location.href = BASE + '/cases/ink-story-film/'; },
   }, {
-    key: 'guizang-ppt-skill', cat: 'production', cats: ['production', 'school', 'college'], cover: 'ppt', title: '网页 PPT',
+    key: 'guizang-ppt-skill', cat: 'production', cats: ['production', 'school'], cover: 'ppt', title: '网页 PPT',
     glyph: '演示', typeLabel: 'Agent Skill', keepTypeEnglish: true,
     desc: '把一篇内容做成能在浏览器里翻页的演示稿。单 HTML 文件，杂志风或瑞士风，自带演讲者模式和备注。',
     tags: () => ['单 HTML 文件', { text: '带演讲模式', outline: true }],
