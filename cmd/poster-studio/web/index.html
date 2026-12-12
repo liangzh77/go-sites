@@ -505,13 +505,13 @@
           <div class="stage-tools-left">
             <div class="zoom-seg" role="group" aria-label="缩放预设">
               <button type="button" class="zoom-preset active" data-zoom-preset="fit">适应</button>
-              <button type="button" class="zoom-preset" data-zoom-preset="1">100%</button>
               <button type="button" class="zoom-preset" data-zoom-preset="1.5">150%</button>
-              <button type="button" class="zoom-preset" data-zoom-preset="2.2">220%</button>
+              <button type="button" class="zoom-preset" data-zoom-preset="2.4">240%</button>
+              <button type="button" class="zoom-preset" data-zoom-preset="3.5">350%</button>
             </div>
 
             <div class="zoom-slider-wrap">
-              <input type="range" id="zoomSlider" class="zoom-slider" min="40" max="280" value="100" aria-label="无级缩放滑块">
+              <input type="range" id="zoomSlider" class="zoom-slider" min="40" max="380" value="100" aria-label="无级缩放滑块">
               <span id="zoomReadout" class="zoom-readout">100%</span>
             </div>
           </div>
@@ -526,7 +526,10 @@
             <button type="button" id="btnDemoPipeline" class="tool-chip demo-chip" title="演示 5 阶段实时编译流水线动效（不消耗积分）">
               ▶ 编译动效演示
             </button>
-            <button type="button" id="btnOpenLightbox" class="tool-chip" title="全屏灯箱检视海报细节">
+            <button type="button" id="btnTogglePdfView" class="tool-chip" aria-pressed="false" title="直接嵌入矢量 PDF 原稿（无限放大文字零失真）">
+              📄 矢量原稿
+            </button>
+            <button type="button" id="btnOpenLightbox" class="tool-chip" title="全屏灯箱检视海报超清原图">
               ⛶ 全屏
             </button>
             <span id="stageSizeChip" class="stage-size-chip">A0 · 1189 × 841 mm</span>
@@ -542,12 +545,14 @@
 
           <div id="stageCanvas" class="stage-canvas">
             <div class="poster-sheet">
-              <img id="viewerImg" class="poster-img" src="./showcase/attention-preview.png" alt="学术海报高清预览" draggable="false">
+              <img id="viewerImg" class="poster-img" src="./showcase/attention-preview.png" alt="学术海报 5.6K 超清原图预览" draggable="false">
             </div>
           </div>
 
+          <iframe id="viewerPdfFrame" class="stage-pdf-frame" title="海报矢量 PDF 原稿直览" hidden></iframe>
+
           <div class="stage-hud-hint" id="stageHudHint">
-            滚轮缩放 · 拖拽平移 · 双击切换局部放大
+            5.6K 超清原图画布 · 滚轮缩放 · 拖拽平移 · 双击放大检视公式（或点上方「矢量原稿」）
           </div>
         </div>
       </article>

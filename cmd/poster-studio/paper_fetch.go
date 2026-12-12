@@ -542,10 +542,13 @@ let cs = CGColorSpaceCreateDeviceRGB()
 for idx in 1...maxPages {
     guard let page = doc.page(at: idx) else { continue }
     let box = page.getBoxRect(.mediaBox)
-    let scale: CGFloat = 1600.0 / max(box.width, 1.0)
+    let scale: CGFloat = 3200.0 / max(box.width, 1.0)
     let w = max(Int(box.width * scale), 1)
     let h = max(Int(box.height * scale), 1)
     guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+    ctx.interpolationQuality = .high
+    ctx.setAllowsAntialiasing(true)
+    ctx.setShouldAntialias(true)
     ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
     ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
     ctx.scaleBy(x: scale, y: scale)

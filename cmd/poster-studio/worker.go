@@ -589,9 +589,9 @@ func BuildPosterExecutionPrompt(job *ClaimedJob, tectonicBin string, hasSeedPost
 
 	return fmt.Sprintf(`请先阅读 .agents/skills/latex-posters/SKILL.md，将当前目录 input/ 下的学术论文制作成一张高水准、印刷级的学术研究海报。
 
-【输入论文位置】：
-- 若 input/paper_src/ 存在，其中包含该论文的官方 LaTeX 源码（.tex）与高清/矢量原图素材，请优先直接引用其中的真实架构图、机制图与实验表数据！
-- 若只有 input/paper.pdf（以及已为你预渲染的页面高清图 input/pdf_pages/page_*.png），请仔细阅读论文内容；如需插入原论文架构图或实验图表，可从 input/pdf_pages/ 中精确裁剪原图保存到 figures/ 目录中引用，严禁捏造任何实验数值或伪造图表！
+【输入论文位置与原图保真铁律】：
+- 若 input/paper_src/ 存在，其中包含该论文的官方 LaTeX 源码（.tex）与高清/矢量原图素材：你必须使用 \includegraphics 直接引用原作者提供的矢量原图（.pdf / .eps）或原始最高清位图（.png / .jpg），严禁将矢量图二次截图转存为低清位图或缩小图片分辨率！
+- 若只有 input/paper.pdf（无 TeX 源码）：如需插入原论文架构图或实验图，优先使用 \includegraphics[page=页码, trim=左 下 右 上, clip]{input/paper.pdf} 直接做矢量级无损裁切引用，或从已为你预渲染的 3200px 超清页面图 input/pdf_pages/page_*.png 中原尺寸无损裁剪保存到 figures/ 目录引用，严禁降低分辨率或捏造任何实验图表！
 
 【海报设计规格】：
 - LaTeX 宏包/模板：%s
@@ -972,11 +972,15 @@ guard let doc = CGPDFDocument(URL(fileURLWithPath: args[1]) as CFURL), let page 
     fputs("cannot open pdf\n", stderr); exit(1)
 }
 let box = page.getBoxRect(.mediaBox)
-let scale: CGFloat = 2400.0 / max(box.width, 1.0)
+let targetLongEdge: CGFloat = 5600.0
+let scale: CGFloat = targetLongEdge / max(box.width, box.height, 1.0)
 let w = max(Int(box.width * scale), 1)
 let h = max(Int(box.height * scale), 1)
 let cs = CGColorSpaceCreateDeviceRGB()
 guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { exit(1) }
+ctx.interpolationQuality = .high
+ctx.setAllowsAntialiasing(true)
+ctx.setShouldAntialias(true)
 ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
 ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
 ctx.scaleBy(x: scale, y: scale)

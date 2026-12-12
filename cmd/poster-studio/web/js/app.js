@@ -59,16 +59,19 @@
     sse: null,
   };
 
-  // Pan & Zoom Stage State
+  // Pan & Zoom Stage State (native-width rendering: zero CSS scale() GPU texture blur)
   const stage = {
     x: 0,
     y: 0,
-    k: 1,
-    fitK: 1,
-    sheetW: 932,
-    sheetH: 662,
+    k: 0.2,
+    fitK: 0.2,
+    natW: 5600,
+    natH: 3960,
+    padPx: 6,
     showGrid: false,
     showRuler: true,
+    pdfMode: false,
+    inlinePdfUrl: './showcase/attention-poster.pdf',
     preset: 'fit',
     animId: 0,
     dragging: false,
@@ -419,56 +422,64 @@
     return getCurrentPaperSpec();
   }
 
-  function measurePosterSheet() {
-    const sheet = document.querySelector('.poster-sheet');
-    if (!sheet) return;
-    const w = sheet.offsetWidth;
-    const h = sheet.offsetHeight;
-    if (w > 40 && h > 40) {
-      stage.sheetW = w;
-      stage.sheetH = h;
+  function measurePosterNatural() {
+    const img = $('viewerImg');
+    if (img && img.naturalWidth > 64 && img.naturalHeight > 64) {
+      stage.natW = img.naturalWidth;
+      stage.natH = img.naturalHeight;
     }
   }
 
   function computeFitTransform() {
     const vp = $('stageViewport');
-    if (!vp) return { x: 0, y: 0, k: 1 };
-    measurePosterSheet();
+    if (!vp) return { x: 0, y: 0, k: 0.2 };
+    measurePosterNatural();
     const rulerOff = stage.showRuler ? 22 : 0;
-    const pad = 28;
-    const availW = Math.max(120, vp.clientWidth - rulerOff - pad * 2);
-    const availH = Math.max(120, vp.clientHeight - rulerOff - pad * 2);
-    const k = Math.min(availW / stage.sheetW, availH / stage.sheetH);
-    const x = rulerOff + (vp.clientWidth - rulerOff - stage.sheetW * k) / 2;
-    const y = rulerOff + (vp.clientHeight - rulerOff - stage.sheetH * k) / 2;
+    const margin = 26;
+    const borderTotal = stage.padPx * 2;
+    const availW = Math.max(120, vp.clientWidth - rulerOff - margin * 2 - borderTotal);
+    const availH = Math.max(120, vp.clientHeight - rulerOff - margin * 2 - borderTotal);
+    const k = Math.min(availW / stage.natW, availH / stage.natH);
+    const sheetW = stage.natW * k + borderTotal;
+    const sheetH = stage.natH * k + borderTotal;
+    const x = rulerOff + (vp.clientWidth - rulerOff - sheetW) / 2;
+    const y = rulerOff + (vp.clientHeight - rulerOff - sheetH) / 2;
     return { x, y, k };
   }
 
   function applyStageTransform() {
     const canvas = $('stageCanvas');
-    if (!canvas) return;
-    canvas.style.transform = `translate3d(${stage.x.toFixed(2)}px, ${stage.y.toFixed(2)}px, 0) scale(${stage.k.toFixed(4)})`;
+    const img = $('viewerImg');
+    if (!canvas || !img) return;
 
-    const relPct = Math.round((stage.k / (stage.fitK || 1)) * 100);
+    // Render <img> at exact target CSS pixel width with 2D integer-snapped translation
+    // so Chrome/Safari samples directly from the 5.6K original bitmap (zero GPU layer downsampling blur).
+    const imgW = Math.max(80, Math.round(stage.natW * stage.k));
+    img.style.width = `${imgW}px`;
+    const sx = Math.round(stage.x);
+    const sy = Math.round(stage.y);
+    canvas.style.transform = `translate(${sx}px, ${sy}px)`;
+
+    const relPct = Math.round((stage.k / (stage.fitK || 0.2)) * 100);
     const slider = $('zoomSlider');
     const readout = $('zoomReadout');
-    if (slider) slider.value = String(clamp(relPct, 40, 280));
+    if (slider) slider.value = String(clamp(relPct, 40, 380));
     if (readout) readout.textContent = `${relPct}%`;
 
     document.querySelectorAll('[data-zoom-preset]').forEach((btn) => {
       const p = btn.getAttribute('data-zoom-preset');
       let on = false;
       if (p === 'fit') on = stage.preset === 'fit' && Math.abs(relPct - 100) <= 3;
-      else on = stage.preset !== 'fit' && Math.abs(relPct - Math.round(Number(p) * 100)) <= 4;
+      else on = stage.preset !== 'fit' && Math.abs(relPct - Math.round(Number(p) * 100)) <= 5;
       btn.classList.toggle('active', on);
     });
 
     if (stage.showGrid) {
       const grid = $('stageGrid');
       if (grid) {
-        const step = clamp(28 * (stage.k / (stage.fitK || 1)), 14, 72);
+        const step = clamp(28 * (stage.k / (stage.fitK || 0.2)), 14, 84);
         grid.style.backgroundSize = `${step.toFixed(1)}px ${step.toFixed(1)}px`;
-        grid.style.backgroundPosition = `${stage.x.toFixed(1)}px ${stage.y.toFixed(1)}px`;
+        grid.style.backgroundPosition = `${sx}px ${sy}px`;
       }
     }
     syncStageRulers();
@@ -481,13 +492,13 @@
     if (!rx || !ry) return;
 
     const spec = getActiveRulerSpec();
-    const pxPerMmX = (stage.sheetW * stage.k) / spec.wMm;
-    const pxPerMmY = (stage.sheetH * stage.k) / spec.hMm;
+    const pxPerMmX = (stage.natW * stage.k) / spec.wMm;
+    const pxPerMmY = (stage.natH * stage.k) / spec.hMm;
     const stepMm = pxPerMmX * 100 < 36 ? 250 : 200;
 
     const xLabels = [];
     for (let mm = 0; mm <= spec.wMm; mm += stepMm) {
-      const leftPx = (stage.x - 22) + mm * pxPerMmX;
+      const leftPx = (stage.x + stage.padPx - 22) + mm * pxPerMmX;
       if (leftPx >= -24 && leftPx <= rx.clientWidth + 24) {
         xLabels.push(`<span class="ruler-tick-label" style="left:${leftPx.toFixed(1)}px">${mm}</span>`);
       }
@@ -496,7 +507,7 @@
 
     const yLabels = [];
     for (let mm = 0; mm <= spec.hMm; mm += stepMm) {
-      const topPx = (stage.y - 22) + mm * pxPerMmY;
+      const topPx = (stage.y + stage.padPx - 22) + mm * pxPerMmY;
       if (topPx >= -24 && topPx <= ry.clientHeight + 24) {
         yLabels.push(`<span class="ruler-tick-label" style="top:${topPx.toFixed(1)}px">${mm}</span>`);
       }
@@ -536,10 +547,12 @@
 
   function zoomAroundPoint(targetK, anchorX, anchorY, animate = false) {
     const minK = stage.fitK * 0.4;
-    const maxK = stage.fitK * 2.85;
+    const maxK = Math.max(stage.fitK * 3.8, 1.0);
     const k2 = clamp(targetK, minK, maxK);
-    const x2 = anchorX - (anchorX - stage.x) * (k2 / stage.k);
-    const y2 = anchorY - (anchorY - stage.y) * (k2 / stage.k);
+    const u = (anchorX - stage.x - stage.padPx) / stage.k;
+    const v = (anchorY - stage.y - stage.padPx) / stage.k;
+    const x2 = anchorX - stage.padPx - u * k2;
+    const y2 = anchorY - stage.padPx - v * k2;
     stage.preset = 'manual';
     if (animate) {
       animateStageTo({ x: x2, y: y2, k: k2 }, 220);
@@ -548,6 +561,20 @@
       stage.y = y2;
       stage.k = k2;
       applyStageTransform();
+    }
+  }
+
+  function syncPdfFrameIfActive() {
+    const frame = $('viewerPdfFrame');
+    if (!frame) return;
+    if (stage.pdfMode && stage.inlinePdfUrl) {
+      const target = `${stage.inlinePdfUrl}#view=Fit`;
+      if (frame.getAttribute('src') !== target) {
+        frame.setAttribute('src', target);
+      }
+      frame.hidden = false;
+    } else {
+      frame.hidden = true;
     }
   }
 
@@ -693,6 +720,19 @@
     });
 
     $('btnDemoPipeline').addEventListener('click', startDemoPipeline);
+
+    const pdfBtn = $('btnTogglePdfView');
+    if (pdfBtn) {
+      pdfBtn.addEventListener('click', () => {
+        stage.pdfMode = !stage.pdfMode;
+        pdfBtn.classList.toggle('active', stage.pdfMode);
+        pdfBtn.setAttribute('aria-pressed', String(stage.pdfMode));
+        syncPdfFrameIfActive();
+        showToast(stage.pdfMode
+          ? '已切换至矢量 PDF 原稿直览模式（支持浏览器原生无限矢量放大）'
+          : '已返回 5.6K 超清交互画布漫游模式');
+      });
+    }
   }
 
   // ── Interactive Highlight C: 5-Stage Live Pipeline & Demo ───
@@ -973,6 +1013,8 @@
       if ($('viewerImg').getAttribute('src') !== item.previewUrl) {
         $('viewerImg').src = item.previewUrl;
       }
+      stage.inlinePdfUrl = item.pdfUrl;
+      syncPdfFrameIfActive();
       $('linkDownloadPdf').href = item.pdfUrl;
       $('linkDownloadZip').href = item.sourceZipUrl;
       $('linkDownloadZip').hidden = !item.sourceZipUrl;
@@ -1005,6 +1047,8 @@
     if ($('viewerImg').getAttribute('src') !== nextSrc) {
       $('viewerImg').src = nextSrc;
     }
+    stage.inlinePdfUrl = withAuthQuery(ver.pdfUrl);
+    syncPdfFrameIfActive();
     $('linkDownloadPdf').href = withAuthQuery(ver.pdfUrl) + (ver.pdfUrl.includes('?') ? '&dl=1' : '?dl=1');
     if (ver.sourceZipUrl) {
       $('linkDownloadZip').href = withAuthQuery(ver.sourceZipUrl) + '&dl=1';
@@ -1670,9 +1714,9 @@
       }
     });
 
-    // Fullscreen Lightbox Zoom
+    // Fullscreen Lightbox Zoom (5.6K Ultra-HD source)
     const applyLightboxZoom = (pct) => {
-      state.lightboxZoomPct = clamp(pct, 40, 260);
+      state.lightboxZoomPct = clamp(pct, 50, 360);
       $('lightboxImg').style.width = `${state.lightboxZoomPct}%`;
       $('btnZoomReset').textContent = `${state.lightboxZoomPct}%`;
     };
