@@ -2587,6 +2587,166 @@
                 color: var(--text-color);
             }
         }
+
+        /* 编辑状态排序控制（类型内条目排序 & 类型顺序排序） */
+        .recommendation-editable th:nth-child(2),
+        .recommendation-editable td:nth-child(2) {
+            width: 24%;
+        }
+
+        .recommendation-editable th:nth-child(3),
+        .recommendation-editable td:nth-child(3) {
+            width: 17%;
+        }
+
+        .recommendation-editable th:nth-child(5),
+        .recommendation-editable td:nth-child(5) {
+            width: 32%;
+        }
+
+        .recommendation-editable .name-line a {
+            flex: 1 1 auto;
+        }
+
+        .drag-handle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            width: 16px;
+            height: 20px;
+            color: #8A8D91;
+            cursor: grab;
+            user-select: none;
+            font-size: 0.85rem;
+            line-height: 1;
+            letter-spacing: -1px;
+            border-radius: 4px;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .drag-handle:hover {
+            color: var(--primary-color);
+            background: var(--sage-pale);
+        }
+
+        .drag-handle:active {
+            cursor: grabbing;
+        }
+
+        .order-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+
+        .order-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            padding: 0;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background: var(--card-bg);
+            color: var(--ink-soft);
+            font-size: 0.68rem;
+            line-height: 1;
+            cursor: pointer;
+            transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .order-btn:hover:not(:disabled) {
+            border-color: var(--primary-color);
+            background: var(--sage-pale);
+            color: var(--primary-color);
+        }
+
+        .order-btn:disabled {
+            opacity: 0.28;
+            cursor: not-allowed;
+        }
+
+        .type-cell-inner {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+        }
+
+        .type-order-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .type-nav-item.is-reorderable {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            justify-content: space-between;
+            padding-right: 0.45rem;
+        }
+
+        .type-nav-label {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        tr.is-dragging,
+        .type-nav-item.is-dragging,
+        td.type-cell.is-dragging {
+            opacity: 0.42;
+        }
+
+        tr.is-drop-before td:not(.type-cell) {
+            box-shadow: inset 0 2px 0 0 var(--primary-color);
+        }
+
+        tr.is-drop-after td:not(.type-cell) {
+            box-shadow: inset 0 -2px 0 0 var(--primary-color);
+        }
+
+        .type-nav-item.is-drop-before {
+            box-shadow: inset 0 2px 0 0 var(--primary-color);
+        }
+
+        .type-nav-item.is-drop-after {
+            box-shadow: inset 0 -2px 0 0 var(--primary-color);
+        }
+
+        td.type-cell.is-drop-before {
+            box-shadow: inset 0 3px 0 0 var(--primary-color);
+        }
+
+        td.type-cell.is-drop-after {
+            box-shadow: inset 0 -3px 0 0 var(--primary-color);
+        }
+
+        .mobile-type-header.is-reorderable {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .mobile-card-tags .order-controls {
+            margin-left: auto;
+        }
+
+        @media (max-width: 768px) {
+            .order-btn {
+                width: 24px;
+                height: 24px;
+                font-size: 0.75rem;
+            }
+        }
     </style>
 </head>
 <body>
@@ -2715,6 +2875,10 @@
                 this.demoLockedOnly = false;
                 this.recommendationOverrides = {};
                 this.pendingRecommendationKeys = new Set();
+                this.orderOverrides = {};
+                this.orderSaveChain = Promise.resolve();
+                this.orderMutationSeq = 0;
+                this.dragState = null;
                 this.routePageName = this.getRoutePageName();
                 this.init();
             }
@@ -2729,6 +2893,7 @@
                 // private visibility. localStorage/sessionStorage never grants
                 // access by itself.
                 this.loadRecommendations();
+                this.loadOrder();
                 this.restoreAuthSession();
             }
 
@@ -2739,9 +2904,9 @@
                         return;
                     }
 
-                    pages[pageName] = pageData;
+                    pages[pageName] = this.applyPageOrder(pageName, pageData);
                     if (pageName === this.privatePageName && this.isAuthenticated) {
-                        pages[this.demoPageName] = this.buildDemoPage();
+                        pages[this.demoPageName] = this.applyPageOrder(this.demoPageName, this.buildDemoPage());
                     }
                 });
                 return pages;
@@ -3121,29 +3286,61 @@
                     table.classList.toggle('recommendation-editable', this.isEditingRecommendations);
                 }
 
-                pageData['类型'].forEach(categoryObj => {
+                const canReorderPage = this.isReorderablePage(pageName);
+                const categoryCount = pageData['类型'].length;
+
+                pageData['类型'].forEach((categoryObj, catIndex) => {
                     const categoryName = Object.keys(categoryObj)[0];
                     types.push(categoryName); // 添加到类型列表
                     const tools = categoryObj[categoryName];
+                    const canReorderType = canReorderPage && categoryCount > 1;
+                    const canReorderItems = canReorderPage && tools.length > 1;
 
                     tools.forEach((tool, index) => {
                         const row = document.createElement('tr');
+                        const itemKey = this.getOrderItemKey(tool);
                         if (pageName === this.demoPageName) row.dataset.demoRow = tool.demoSlug;
                         if (pageName === this.demoPageName && tool.disabled) {
                             row.classList.add('is-disabled-demo');
+                        }
+                        if (canReorderItems) {
+                            this.bindItemRowDragEvents(row, pageName, categoryName, itemKey);
                         }
 
                         // 类型列 - 第一行显示类型并设置rowspan，后续行不创建类型单元格
                         if (index === 0) {
                             const typeCell = document.createElement('td');
-                            const typeText = document.createElement('span');
-                            typeText.className = 'table-cell-text type-cell-text';
-                            typeText.textContent = categoryName;
-                            typeCell.appendChild(typeText);
                             typeCell.setAttribute('data-type', categoryName);
                             typeCell.rowSpan = tools.length; // 设置rowspan为工具数量
                             typeCell.classList.add('type-cell', 'merged'); // 添加合并样式
                             typeCell.classList.toggle('is-multi-row', tools.length > 1);
+                            if (canReorderType) {
+                                const typeInner = document.createElement('div');
+                                typeInner.className = 'type-cell-inner';
+                                const typeText = document.createElement('span');
+                                typeText.className = 'table-cell-text type-cell-text';
+                                typeText.textContent = categoryName;
+                                typeInner.appendChild(typeText);
+
+                                const controls = document.createElement('div');
+                                controls.className = 'type-order-controls';
+                                controls.appendChild(this.createDragHandle('拖动调整类型顺序'));
+                                controls.appendChild(this.createOrderControls({
+                                    index: catIndex,
+                                    total: categoryCount,
+                                    upLabel: `上移类型 ${categoryName}`,
+                                    downLabel: `下移类型 ${categoryName}`,
+                                    onMove: (delta) => this.moveCategory(pageName, categoryName, catIndex + delta)
+                                }));
+                                typeInner.appendChild(controls);
+                                typeCell.appendChild(typeInner);
+                                this.bindTypeDragEvents(typeCell, pageName, categoryName);
+                            } else {
+                                const typeText = document.createElement('span');
+                                typeText.className = 'table-cell-text type-cell-text';
+                                typeText.textContent = categoryName;
+                                typeCell.appendChild(typeText);
+                            }
                             row.appendChild(typeCell);
                         }
                         // 后续行的类型单元格不创建，因为被第一行的rowspan覆盖
@@ -3153,6 +3350,9 @@
                         nameCell.className = 'name-cell';
                         const nameLine = document.createElement('div');
                         nameLine.className = 'name-line';
+                        if (canReorderItems) {
+                            nameLine.appendChild(this.createDragHandle('拖动调整顺序'));
+                        }
                         if (pageName === this.demoPageName && this.isEditingRecommendations && tool.demoSlug) {
                             nameLine.appendChild(this.createDemoNameInput(tool));
                         } else {
@@ -3161,6 +3361,15 @@
                             nameLink.target = '_blank';
                             nameLink.textContent = tool['名称'];
                             nameLine.appendChild(nameLink);
+                        }
+                        if (canReorderItems) {
+                            nameLine.appendChild(this.createOrderControls({
+                                index,
+                                total: tools.length,
+                                upLabel: `上移 ${tool['名称'] || ''}`,
+                                downLabel: `下移 ${tool['名称'] || ''}`,
+                                onMove: (delta) => this.moveItem(pageName, categoryName, itemKey, index + delta)
+                            }));
                         }
                         if (this.isEditingRecommendations && pageName !== this.demoPageName) {
                             this.appendRecommendationControl(nameLine, tool);
@@ -3215,21 +3424,43 @@
                 });
 
                 // 生成类型导航
-                this.generateTypeNavigation(types, navListId, tableBodyId);
+                this.generateTypeNavigation(types, navListId, tableBodyId, pageName);
                 if (pageName === this.demoPageName) this.updateDemoLockView();
             }
 
             // 生成类型导航
-            generateTypeNavigation(types, navListId, tableBodyId) {
+            generateTypeNavigation(types, navListId, tableBodyId, pageName) {
                 const navList = document.getElementById(navListId);
                 if (!navList) return;
 
+                const canReorderType = this.isReorderablePage(pageName) && types.length > 1;
                 navList.innerHTML = '';
-                types.forEach(type => {
+                types.forEach((type, index) => {
                     const navItem = document.createElement('div');
                     navItem.className = 'type-nav-item';
-                    navItem.textContent = type;
-                    navItem.addEventListener('click', () => this.scrollToType(type, navListId, tableBodyId));
+                    navItem.dataset.type = type;
+                    if (canReorderType) {
+                        navItem.classList.add('is-reorderable');
+                        navItem.appendChild(this.createDragHandle('拖动调整类型顺序'));
+                        const label = document.createElement('span');
+                        label.className = 'type-nav-label';
+                        label.textContent = type;
+                        navItem.appendChild(label);
+                        navItem.appendChild(this.createOrderControls({
+                            index,
+                            total: types.length,
+                            upLabel: `上移类型 ${type}`,
+                            downLabel: `下移类型 ${type}`,
+                            onMove: (delta) => this.moveCategory(pageName, type, index + delta)
+                        }));
+                        this.bindTypeDragEvents(navItem, pageName, type);
+                    } else {
+                        navItem.textContent = type;
+                    }
+                    navItem.addEventListener('click', (event) => {
+                        if (event.target.closest('.order-btn')) return;
+                        this.scrollToType(type, navListId, tableBodyId);
+                    });
                     navList.appendChild(navItem);
                 });
             }
@@ -3249,20 +3480,44 @@
                 const mobileContainer = document.createElement('div');
                 mobileContainer.className = 'mobile-cards';
 
-                pageData['类型'].forEach(categoryObj => {
+                const canReorderPage = this.isReorderablePage(pageName);
+                const categoryCount = pageData['类型'].length;
+
+                pageData['类型'].forEach((categoryObj, catIndex) => {
                     const categoryName = Object.keys(categoryObj)[0];
                     const tools = categoryObj[categoryName];
+                    const canReorderType = canReorderPage && categoryCount > 1;
+                    const canReorderItems = canReorderPage && tools.length > 1;
 
                     // 添加类型分组标题
                     const typeHeader = document.createElement('div');
                     typeHeader.className = 'mobile-type-header';
-                    typeHeader.textContent = categoryName;
                     typeHeader.setAttribute('data-type', categoryName);
+                    if (canReorderType) {
+                        typeHeader.classList.add('is-reorderable');
+                        const titleSpan = document.createElement('span');
+                        titleSpan.textContent = categoryName;
+                        typeHeader.appendChild(titleSpan);
+                        typeHeader.appendChild(this.createOrderControls({
+                            index: catIndex,
+                            total: categoryCount,
+                            upLabel: `上移类型 ${categoryName}`,
+                            downLabel: `下移类型 ${categoryName}`,
+                            onMove: (delta) => this.moveCategory(pageName, categoryName, catIndex + delta)
+                        }));
+                    } else {
+                        typeHeader.textContent = categoryName;
+                    }
                     mobileContainer.appendChild(typeHeader);
 
                     // 为该类型下的每个工具创建卡片
-                    tools.forEach(tool => {
-                        const card = this.createMobileCard(tool, pageName);
+                    tools.forEach((tool, itemIndex) => {
+                        const card = this.createMobileCard(tool, pageName, {
+                            categoryName,
+                            itemIndex,
+                            itemTotal: tools.length,
+                            canReorder: canReorderItems
+                        });
                         mobileContainer.appendChild(card);
                     });
                 });
@@ -3271,7 +3526,7 @@
             }
 
             // 创建单个移动端工具卡片
-            createMobileCard(tool, pageName) {
+            createMobileCard(tool, pageName, orderMeta = {}) {
                 const card = document.createElement('div');
                 card.className = 'mobile-card';
                 if (pageName === this.demoPageName) card.dataset.demoRow = tool.demoSlug;
@@ -3315,28 +3570,29 @@
 
                 header.appendChild(summary);
 
-                if (tags.length > 0) {
-                    const tagsContainer = document.createElement('div');
-                    tagsContainer.className = 'mobile-card-tags';
-                    if (this.isEditingRecommendations && pageName !== this.demoPageName) {
-                        this.appendRecommendationControl(tagsContainer, tool, { mobile: true });
-                    }
-                    tags.forEach(tag => {
-                        const tagEl = document.createElement('span');
-                        tagEl.className = `mobile-tag ${tag.class}`;
-                        tagEl.textContent = tag.text;
-                        tagsContainer.appendChild(tagEl);
-                    });
+                const tagsContainer = document.createElement('div');
+                tagsContainer.className = 'mobile-card-tags';
+                if (this.isEditingRecommendations && pageName !== this.demoPageName) {
+                    this.appendRecommendationControl(tagsContainer, tool, { mobile: true });
+                }
+                tags.forEach(tag => {
+                    const tagEl = document.createElement('span');
+                    tagEl.className = `mobile-tag ${tag.class}`;
+                    tagEl.textContent = tag.text;
+                    tagsContainer.appendChild(tagEl);
+                });
+                if (orderMeta.canReorder) {
+                    const itemKey = this.getOrderItemKey(tool);
+                    tagsContainer.appendChild(this.createOrderControls({
+                        index: orderMeta.itemIndex,
+                        total: orderMeta.itemTotal,
+                        upLabel: `上移 ${tool['名称'] || ''}`,
+                        downLabel: `下移 ${tool['名称'] || ''}`,
+                        onMove: (delta) => this.moveItem(pageName, orderMeta.categoryName, itemKey, orderMeta.itemIndex + delta)
+                    }));
+                }
+                if (tagsContainer.childElementCount > 0) {
                     header.appendChild(tagsContainer);
-                } else {
-                    const tagsContainer = document.createElement('div');
-                    tagsContainer.className = 'mobile-card-tags';
-                    if (this.isEditingRecommendations && pageName !== this.demoPageName) {
-                        this.appendRecommendationControl(tagsContainer, tool, { mobile: true });
-                    }
-                    if (tagsContainer.childElementCount > 0) {
-                        header.appendChild(tagsContainer);
-                    }
                 }
 
                 if (tool.demoSlug) {
@@ -3598,7 +3854,10 @@
                     this.isAuthenticated = true;
                     this.updateAuthButton();
                     const preferredPage = this.routePageName || this.currentTab || this.privatePageName;
-                    await this.loadDemos({ render: false });
+                    await Promise.all([
+                        this.loadDemos({ render: false }),
+                        this.loadOrder({ render: false })
+                    ]);
                     this.renderVisiblePages(preferredPage);
                     this.syncUrlToCurrentTab({ replace: true, preserveHome: true });
                     return;
@@ -3625,6 +3884,7 @@
                 this.hasStoredAuthSession = false;
                 this.isEditingRecommendations = false;
                 this.demoItems = [];
+                this.stripPrivateOrderOverrides();
                 this.updateAuthButton();
                 const nextPage = [this.privatePageName, this.demoPageName].includes(this.currentTab)
                     ? this.recommendationPageName
@@ -4271,7 +4531,467 @@
                     });
                 }
 
-                return { "类型": groups };
+                return this.applyPageOrder(this.recommendationPageName, { "类型": groups });
+            }
+
+            isReorderablePage(pageName) {
+                return Boolean(this.isAuthenticated && this.isEditingRecommendations && pageName && pageName !== this.searchPageName);
+            }
+
+            getOrderItemKey(tool) {
+                if (tool && tool.demoSlug) {
+                    return `demo::${tool.demoSlug}`;
+                }
+                return this.getToolKey(tool || {});
+            }
+
+            stripPrivateOrderOverrides() {
+                delete this.orderOverrides[this.privatePageName];
+                delete this.orderOverrides[this.demoPageName];
+                const rec = this.orderOverrides[this.recommendationPageName];
+                if (rec) {
+                    if (Array.isArray(rec.types)) {
+                        rec.types = rec.types.filter(t => t !== this.privatePageName && t !== this.demoPageName);
+                    }
+                    if (rec.items && typeof rec.items === 'object') {
+                        delete rec.items[this.privatePageName];
+                        delete rec.items[this.demoPageName];
+                    }
+                }
+            }
+
+            applyPageOrder(pageName, pageData) {
+                if (!pageData || !Array.isArray(pageData['类型'])) {
+                    return pageData;
+                }
+                const pageRule = this.orderOverrides && this.orderOverrides[pageName];
+                const rawCategories = pageData['类型'];
+
+                let orderedCategories = rawCategories;
+                if (pageRule && Array.isArray(pageRule.types) && pageRule.types.length > 0) {
+                    const catMap = new Map();
+                    rawCategories.forEach(catObj => {
+                        const name = Object.keys(catObj)[0];
+                        if (name !== undefined && !catMap.has(name)) {
+                            catMap.set(name, catObj);
+                        }
+                    });
+                    const picked = [];
+                    const used = new Set();
+                    pageRule.types.forEach(name => {
+                        if (catMap.has(name) && !used.has(name)) {
+                            picked.push(catMap.get(name));
+                            used.add(name);
+                        }
+                    });
+                    rawCategories.forEach(catObj => {
+                        const name = Object.keys(catObj)[0];
+                        if (!used.has(name)) {
+                            picked.push(catObj);
+                            used.add(name);
+                        }
+                    });
+                    orderedCategories = picked;
+                }
+
+                const itemRules = pageRule && pageRule.items && typeof pageRule.items === 'object'
+                    ? pageRule.items
+                    : null;
+
+                const mappedCategories = orderedCategories.map(catObj => {
+                    const categoryName = Object.keys(catObj)[0];
+                    const tools = Array.isArray(catObj[categoryName]) ? catObj[categoryName] : [];
+                    const savedOrder = itemRules && Array.isArray(itemRules[categoryName]) ? itemRules[categoryName] : null;
+                    if (!savedOrder || savedOrder.length === 0 || tools.length <= 1) {
+                        return { [categoryName]: tools };
+                    }
+                    const byKey = new Map();
+                    tools.forEach((tool, idx) => {
+                        const key = this.getOrderItemKey(tool);
+                        if (!byKey.has(key)) {
+                            byKey.set(key, []);
+                        }
+                        byKey.get(key).push({ tool, idx });
+                    });
+                    const orderedTools = [];
+                    const usedIdx = new Set();
+                    savedOrder.forEach(key => {
+                        const matches = byKey.get(key);
+                        if (matches) {
+                            matches.forEach(({ tool, idx }) => {
+                                if (!usedIdx.has(idx)) {
+                                    orderedTools.push(tool);
+                                    usedIdx.add(idx);
+                                }
+                            });
+                        }
+                    });
+                    tools.forEach((tool, idx) => {
+                        if (!usedIdx.has(idx)) {
+                            orderedTools.push(tool);
+                        }
+                    });
+                    return { [categoryName]: orderedTools };
+                });
+
+                return { ...pageData, '类型': mappedCategories };
+            }
+
+            async loadOrder({ render = true } = {}) {
+                try {
+                    const response = await fetch('/api/demo/order', {
+                        credentials: 'same-origin',
+                        cache: 'no-store'
+                    });
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                    const payload = await response.json();
+                    const nextPages = payload && payload.pages && typeof payload.pages === 'object'
+                        ? payload.pages
+                        : {};
+                    const changed = JSON.stringify(this.orderOverrides) !== JSON.stringify(nextPages);
+                    this.orderOverrides = nextPages;
+
+                    if (render && changed) {
+                        const isSearchFocused = document.activeElement?.id === 'searchInput';
+                        if (isSearchFocused) {
+                            this.refreshRecommendationPageIfNeeded();
+                        } else {
+                            this.reRenderPreservingScroll();
+                        }
+                    }
+                } catch (error) {
+                    console.warn('Order config unavailable', error);
+                }
+            }
+
+            reRenderPreservingScroll() {
+                const tabId = this.getTabId(this.currentTab);
+                const activeContent = document.getElementById(tabId);
+                const tableScrollTop = activeContent?.querySelector('.table-scroll')?.scrollTop || 0;
+                const windowScrollX = window.scrollX;
+                const windowScrollY = window.scrollY;
+
+                this.renderVisiblePages(this.currentTab || this.routePageName);
+
+                const restoredContent = document.getElementById(tabId);
+                const restoredTableScroll = restoredContent?.querySelector('.table-scroll');
+                if (restoredTableScroll) {
+                    restoredTableScroll.scrollTop = tableScrollTop;
+                }
+                window.scrollTo(windowScrollX, windowScrollY);
+            }
+
+            refreshSinglePageView(pageName) {
+                const visiblePages = this.getVisiblePages();
+                const pageData = visiblePages[pageName];
+                if (!pageData) return;
+
+                const tabId = this.getTabId(pageName);
+                const tableBodyId = `${tabId}TableBody`;
+                const navListId = `${tabId}TypeNavList`;
+                const tableScroll = document.getElementById(tableBodyId)?.closest('.table-scroll');
+                const scrollTop = tableScroll?.scrollTop || 0;
+                const windowScrollX = window.scrollX;
+                const windowScrollY = window.scrollY;
+
+                this.generateTable(tableBodyId, navListId, pageData, pageName);
+
+                if (tableScroll) {
+                    tableScroll.scrollTop = scrollTop;
+                }
+                window.scrollTo(windowScrollX, windowScrollY);
+
+                if (pageName !== this.recommendationPageName) {
+                    this.refreshRecommendationPageIfNeeded();
+                }
+                if (this.currentTab === pageName) {
+                    this.checkFunctionCellTruncation();
+                    this.bindTableScrollEvents();
+                }
+            }
+
+            createDragHandle(title) {
+                const handle = document.createElement('span');
+                handle.className = 'drag-handle';
+                handle.textContent = '⋮⋮';
+                handle.title = title;
+                handle.setAttribute('aria-hidden', 'true');
+                return handle;
+            }
+
+            createOrderControls({ index, total, upLabel, downLabel, onMove }) {
+                const wrap = document.createElement('span');
+                wrap.className = 'order-controls';
+
+                const upBtn = document.createElement('button');
+                upBtn.type = 'button';
+                upBtn.className = 'order-btn';
+                upBtn.textContent = '↑';
+                upBtn.title = upLabel;
+                upBtn.setAttribute('aria-label', upLabel);
+                upBtn.disabled = index <= 0;
+                upBtn.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (index > 0) onMove(-1);
+                });
+
+                const downBtn = document.createElement('button');
+                downBtn.type = 'button';
+                downBtn.className = 'order-btn';
+                downBtn.textContent = '↓';
+                downBtn.title = downLabel;
+                downBtn.setAttribute('aria-label', downLabel);
+                downBtn.disabled = index >= total - 1;
+                downBtn.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (index < total - 1) onMove(1);
+                });
+
+                wrap.appendChild(upBtn);
+                wrap.appendChild(downBtn);
+                return wrap;
+            }
+
+            clearDragIndicators() {
+                document.querySelectorAll('.is-dragging, .is-drop-before, .is-drop-after').forEach(el => {
+                    el.classList.remove('is-dragging', 'is-drop-before', 'is-drop-after');
+                });
+            }
+
+            bindItemRowDragEvents(row, pageName, categoryName, itemKey) {
+                row.draggable = true;
+
+                row.addEventListener('dragstart', (event) => {
+                    if (event.target.closest('input, textarea, button, td.type-cell')) {
+                        if (!event.target.closest('td.type-cell')) {
+                            event.preventDefault();
+                        }
+                        return;
+                    }
+                    this.dragState = { kind: 'item', pageName, categoryName, key: itemKey };
+                    row.classList.add('is-dragging');
+                    event.dataTransfer.effectAllowed = 'move';
+                    try {
+                        event.dataTransfer.setData('text/plain', itemKey);
+                    } catch (_) {}
+                });
+
+                row.addEventListener('dragover', (event) => {
+                    const state = this.dragState;
+                    if (!state || state.kind !== 'item' || state.pageName !== pageName || state.categoryName !== categoryName || state.key === itemKey) {
+                        return;
+                    }
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    const rect = row.getBoundingClientRect();
+                    const after = (event.clientY - rect.top) > rect.height / 2;
+                    row.classList.toggle('is-drop-before', !after);
+                    row.classList.toggle('is-drop-after', after);
+                });
+
+                row.addEventListener('dragleave', (event) => {
+                    if (!row.contains(event.relatedTarget)) {
+                        row.classList.remove('is-drop-before', 'is-drop-after');
+                    }
+                });
+
+                row.addEventListener('drop', (event) => {
+                    const state = this.dragState;
+                    if (!state || state.kind !== 'item' || state.pageName !== pageName || state.categoryName !== categoryName || state.key === itemKey) {
+                        return;
+                    }
+                    event.preventDefault();
+                    const rect = row.getBoundingClientRect();
+                    const placeAfter = (event.clientY - rect.top) > rect.height / 2;
+                    const sourceKey = state.key;
+                    this.dragState = null;
+                    this.clearDragIndicators();
+                    this.reorderItemRelativeTo(pageName, categoryName, sourceKey, itemKey, placeAfter);
+                });
+
+                row.addEventListener('dragend', () => {
+                    this.dragState = null;
+                    this.clearDragIndicators();
+                });
+            }
+
+            bindTypeDragEvents(el, pageName, categoryName) {
+                el.draggable = true;
+
+                el.addEventListener('dragstart', (event) => {
+                    if (event.target.closest('button')) {
+                        event.preventDefault();
+                        return;
+                    }
+                    event.stopPropagation();
+                    this.dragState = { kind: 'type', pageName, key: categoryName };
+                    el.classList.add('is-dragging');
+                    event.dataTransfer.effectAllowed = 'move';
+                    try {
+                        event.dataTransfer.setData('text/plain', categoryName);
+                    } catch (_) {}
+                });
+
+                el.addEventListener('dragover', (event) => {
+                    const state = this.dragState;
+                    if (!state || state.kind !== 'type' || state.pageName !== pageName || state.key === categoryName) {
+                        return;
+                    }
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.dataTransfer.dropEffect = 'move';
+                    const rect = el.getBoundingClientRect();
+                    const after = (event.clientY - rect.top) > rect.height / 2;
+                    el.classList.toggle('is-drop-before', !after);
+                    el.classList.toggle('is-drop-after', after);
+                });
+
+                el.addEventListener('dragleave', (event) => {
+                    if (!el.contains(event.relatedTarget)) {
+                        el.classList.remove('is-drop-before', 'is-drop-after');
+                    }
+                });
+
+                el.addEventListener('drop', (event) => {
+                    const state = this.dragState;
+                    if (!state || state.kind !== 'type' || state.pageName !== pageName || state.key === categoryName) {
+                        return;
+                    }
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const rect = el.getBoundingClientRect();
+                    const placeAfter = (event.clientY - rect.top) > rect.height / 2;
+                    const sourceType = state.key;
+                    this.dragState = null;
+                    this.clearDragIndicators();
+                    this.reorderCategoryRelativeTo(pageName, sourceType, categoryName, placeAfter);
+                });
+
+                el.addEventListener('dragend', (event) => {
+                    event.stopPropagation();
+                    this.dragState = null;
+                    this.clearDragIndicators();
+                });
+            }
+
+            getCurrentCategoryNames(pageName) {
+                const pageData = this.getVisiblePages()[pageName];
+                if (!pageData || !Array.isArray(pageData['类型'])) return [];
+                return pageData['类型'].map(catObj => Object.keys(catObj)[0]);
+            }
+
+            getCurrentItemKeys(pageName, categoryName) {
+                const pageData = this.getVisiblePages()[pageName];
+                if (!pageData || !Array.isArray(pageData['类型'])) return [];
+                const found = pageData['类型'].find(catObj => Object.keys(catObj)[0] === categoryName);
+                if (!found) return [];
+                return (found[categoryName] || []).map(tool => this.getOrderItemKey(tool));
+            }
+
+            moveCategory(pageName, categoryName, targetIndex) {
+                if (!this.isReorderablePage(pageName)) return;
+                const current = this.getCurrentCategoryNames(pageName);
+                const fromIndex = current.indexOf(categoryName);
+                if (fromIndex < 0 || targetIndex < 0 || targetIndex >= current.length || fromIndex === targetIndex) return;
+                const next = [...current];
+                const [moved] = next.splice(fromIndex, 1);
+                next.splice(targetIndex, 0, moved);
+                this.commitCategoryOrder(pageName, next);
+            }
+
+            reorderCategoryRelativeTo(pageName, sourceType, targetType, placeAfter) {
+                if (!this.isReorderablePage(pageName)) return;
+                const current = this.getCurrentCategoryNames(pageName);
+                if (!current.includes(sourceType) || !current.includes(targetType) || sourceType === targetType) return;
+                const remaining = current.filter(t => t !== sourceType);
+                const targetIdx = remaining.indexOf(targetType);
+                if (targetIdx < 0) return;
+                remaining.splice(placeAfter ? targetIdx + 1 : targetIdx, 0, sourceType);
+                if (JSON.stringify(remaining) === JSON.stringify(current)) return;
+                this.commitCategoryOrder(pageName, remaining);
+            }
+
+            moveItem(pageName, categoryName, itemKey, targetIndex) {
+                if (!this.isReorderablePage(pageName)) return;
+                const current = this.getCurrentItemKeys(pageName, categoryName);
+                const fromIndex = current.indexOf(itemKey);
+                if (fromIndex < 0 || targetIndex < 0 || targetIndex >= current.length || fromIndex === targetIndex) return;
+                const next = [...current];
+                const [moved] = next.splice(fromIndex, 1);
+                next.splice(targetIndex, 0, moved);
+                this.commitItemOrder(pageName, categoryName, next);
+            }
+
+            reorderItemRelativeTo(pageName, categoryName, sourceKey, targetKey, placeAfter) {
+                if (!this.isReorderablePage(pageName)) return;
+                const current = this.getCurrentItemKeys(pageName, categoryName);
+                if (!current.includes(sourceKey) || !current.includes(targetKey) || sourceKey === targetKey) return;
+                const remaining = current.filter(k => k !== sourceKey);
+                const targetIdx = remaining.indexOf(targetKey);
+                if (targetIdx < 0) return;
+                remaining.splice(placeAfter ? targetIdx + 1 : targetIdx, 0, sourceKey);
+                if (JSON.stringify(remaining) === JSON.stringify(current)) return;
+                this.commitItemOrder(pageName, categoryName, remaining);
+            }
+
+            commitCategoryOrder(pageName, nextTypes) {
+                const rollback = JSON.parse(JSON.stringify(this.orderOverrides));
+                if (!this.orderOverrides[pageName]) {
+                    this.orderOverrides[pageName] = {};
+                }
+                this.orderOverrides[pageName].types = nextTypes;
+                this.refreshSinglePageView(pageName);
+                this.enqueueOrderPatch({ page: pageName, types: nextTypes }, rollback);
+            }
+
+            commitItemOrder(pageName, categoryName, nextItems) {
+                const rollback = JSON.parse(JSON.stringify(this.orderOverrides));
+                if (!this.orderOverrides[pageName]) {
+                    this.orderOverrides[pageName] = {};
+                }
+                if (!this.orderOverrides[pageName].items) {
+                    this.orderOverrides[pageName].items = {};
+                }
+                this.orderOverrides[pageName].items[categoryName] = nextItems;
+                this.refreshSinglePageView(pageName);
+                this.enqueueOrderPatch({ page: pageName, type: categoryName, items: nextItems }, rollback);
+            }
+
+            enqueueOrderPatch(body, rollbackSnapshot) {
+                const seq = ++this.orderMutationSeq;
+                this.orderSaveChain = this.orderSaveChain.then(async () => {
+                    try {
+                        const response = await fetch('/api/demo/order', {
+                            method: 'PATCH',
+                            credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(body)
+                        });
+                        if (response.status === 401) {
+                            this.orderOverrides = rollbackSnapshot;
+                            this.handleAuthExpired();
+                            return;
+                        }
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
+                        const payload = await response.json();
+                        if (seq === this.orderMutationSeq && payload && payload.pages && typeof payload.pages === 'object') {
+                            this.orderOverrides = payload.pages;
+                        }
+                    } catch (error) {
+                        console.error('Failed to save order', error);
+                        if (seq === this.orderMutationSeq) {
+                            this.orderOverrides = rollbackSnapshot;
+                            this.reRenderPreservingScroll();
+                        }
+                        alert('保存顺序失败，请稍后重试。');
+                    }
+                });
             }
 
             async loadRecommendations({ render = true } = {}) {
@@ -4523,7 +5243,7 @@
                 if (!navList) return;
 
                 navList.querySelectorAll('.type-nav-item').forEach(item => {
-                    item.classList.toggle('active', item.textContent === activeType);
+                    item.classList.toggle('active', (item.dataset.type || item.textContent) === activeType);
                 });
             }
 
@@ -4580,7 +5300,10 @@
 
                 const enteringEditMode = !this.isEditingRecommendations;
                 if (enteringEditMode) {
-                    await this.loadRecommendations({ render: false });
+                    await Promise.all([
+                        this.loadRecommendations({ render: false }),
+                        this.loadOrder({ render: false })
+                    ]);
                 }
 
                 this.isEditingRecommendations = enteringEditMode;
@@ -4630,7 +5353,10 @@
                 this.isAuthenticated = true;
                 this.hasStoredAuthSession = true;
                 this.isEditingRecommendations = false;
-                await this.loadDemos();
+                await Promise.all([
+                    this.loadDemos({ render: false }),
+                    this.loadOrder({ render: false })
+                ]);
                 this.closeLogin();
                 this.updateAuthButton();
                 const visiblePages = this.getVisiblePages();
@@ -4646,6 +5372,7 @@
                 this.hasStoredAuthSession = false;
                 this.isEditingRecommendations = false;
                 this.demoItems = [];
+                this.stripPrivateOrderOverrides();
                 this.updateAuthButton();
                 const nextPage = [this.privatePageName, this.demoPageName].includes(this.currentTab)
                     ? this.recommendationPageName
