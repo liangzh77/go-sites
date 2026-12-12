@@ -1,0 +1,23 @@
+[Unit]
+Description=Figure Studio Academic Biomedical Illustration Hub (Go + SQLite WAL)
+After=network.target
+
+[Service]
+Type=simple
+User=figure-studio
+Group=figure-studio
+WorkingDirectory=/srv/apps/figure-studio/shared
+EnvironmentFile=/srv/apps/figure-studio/shared/config.env
+ExecStart=/srv/apps/figure-studio/current/figure-studio --mode=server --addr=127.0.0.1:9030
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/apps/figure-studio/shared
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

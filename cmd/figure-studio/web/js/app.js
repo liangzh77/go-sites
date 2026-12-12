@@ -1,0 +1,883 @@
+(function () {
+  "use strict";
+
+  const SKILLS = window.FIGURE_SKILLS || [];
+  const state = {
+    me: null,
+    workerOnline: false,
+    workerCount: 0,
+    projects: [],
+    selectedSkillId: SKILLS[0]?.id || "medical-illustration",
+    aspectRatio: "4:3",
+    labelLang: "en",
+    wallMode: "showcase", // showcase | history | both
+    reviseTarget: null,   // { projectId, versionNum, title, skillId }
+    deviceFP: "",
+    deviceToken: localStorage.getItem("figure_device_token") || "",
+    sse: null,
+    cooldownTimer: null,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  // ── 1. Stable Device Fingerprint (for 1-machine-1-account lock) ───────────
+  async function computeDeviceFP() {
+    try {
+      const parts = [
+        navigator.platform || "",
+        navigator.hardwareConcurrency || "",
+        navigator.language || "",
+        Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+        `${screen.width}x${screen.height}x${screen.colorDepth}@${window.devicePixelRatio || 1}`,
+      ];
+      try {
+        const c = document.createElement("canvas");
+        const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+        if (gl) {
+          const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+          if (dbg) {
+            parts.push(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) || "");
+            parts.push(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "");
+          }
+        }
+      } catch (_) {}
+      const raw = parts.join("|");
+      if (crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      return raw.replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
+    } catch (_) {
+      return "";
+    }
+  }
+
+  async function apiFetch(url, opts = {}) {
+    const headers = Object.assign({}, opts.headers || {});
+    if (state.deviceFP) headers["X-Device-FP"] = state.deviceFP;
+    if (state.deviceToken) headers["X-Device-Token"] = state.deviceToken;
+    const res = await fetch(url, Object.assign({ credentials: "same-origin" }, opts, { headers }));
+    const data = await res.json().catch(() => ({}));
+    if (data.deviceToken) {
+      state.deviceToken = data.deviceToken;
+      try { localStorage.setItem("figure_device_token", data.deviceToken); } catch (_) {}
+    }
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  function toast(msg) {
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = msg;
+    $("toast-region").appendChild(el);
+    setTimeout(() => el.remove(), 3400);
+  }
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function skillById(id) {
+    return SKILLS.find((s) => s.id === id) || SKILLS[0];
+  }
+
+  // ── 2. Render Skill Cards & Dynamic Options ───────────────────────────────
+  function renderSkillList() {
+    const wrap = $("skill-list");
+    wrap.innerHTML = SKILLS.map((s) => `
+      <button type="button" class="skill-card ${s.id === state.selectedSkillId ? "is-selected" : ""}" data-skill="${s.id}">
+        <div class="skill-card-head">
+          <span class="skill-card-title">${esc(s.name)}</span>
+          <span class="skill-badge">${esc(s.badge)}</span>
+        </div>
+        <div class="skill-card-desc">${esc(s.bestFor)}</div>
+      </button>
+    `).join("");
+
+    wrap.querySelectorAll(".skill-card").forEach((btn) => {
+      btn.onclick = () => {
+        if (state.reviseTarget) return; // locked while revising
+        state.selectedSkillId = btn.dataset.skill;
+        const sk = skillById(state.selectedSkillId);
+        if (sk && sk.defaultAspect) setAspect(sk.defaultAspect);
+        renderSkillList();
+        renderSkillOptions();
+        renderInspirations();
+      };
+    });
+  }
+
+  function renderSkillOptions() {
+    const box = $("skill-options-container");
+    const id = state.selectedSkillId;
+    if (id === "medical-illustration") {
+      box.innerHTML = `
+        <div class="opt-grid">
+          <div>
+            <label class="field-label">解剖切面视角</label>
+            <select id="opt-viewPlane" class="select">
+              <option value="三维斜切剖面">三维斜切剖面</option>
+              <option value="横切面 (Transverse)">横切面 (Transverse)</option>
+              <option value="纵切面 (Longitudinal)">纵切面 (Longitudinal)</option>
+              <option value="局部超微结构放大">局部超微结构放大</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">组织状态</label>
+            <select id="opt-state" class="select">
+              <option value="正常解剖结构">正常解剖结构</option>
+              <option value="病理改变示意">病理改变示意</option>
+              <option value="正常 vs 病变对照">正常 vs 病变对照</option>
+            </select>
+          </div>
+        </div>`;
+    } else if (id === "stem-illustration") {
+      box.innerHTML = `
+        <div class="opt-grid">
+          <div>
+            <label class="field-label">STEM 场景模板</label>
+            <select id="opt-templateId" class="select">
+              <option value="09-cross-section">09 · 截面/剖视图</option>
+              <option value="03-cell-structure">03 · 细胞/解剖结构</option>
+              <option value="01-signaling-pathway">01 · 信号通路/分子机制</option>
+              <option value="13-multi-panel-figure">13 · 多子图对比 (A/B)</option>
+              <option value="19-graphical-abstract">19 · 论文图文摘要</option>
+              <option value="14-plasmid-map">14 · 质粒/分子结构</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">视觉画风</label>
+            <select id="opt-styleVariant" class="select">
+              <option value="3d-render">3D 立体剖切渲染</option>
+              <option value="textbook">医学教材自然风</option>
+              <option value="academic">Nature 期刊线稿风</option>
+              <option value="infographic">极简色块信息图</option>
+            </select>
+          </div>
+        </div>`;
+    } else if (id === "happy-figure-skill") {
+      box.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div>
+            <label class="field-label">生物医学布局原型</label>
+            <select id="opt-layoutType" class="select">
+              <option value="Anatomical/Spatial Zoom">跨尺度缩放（器官→组织→细胞→分子）</option>
+              <option value="Signaling Pathway">上下/左右级联信号通路</option>
+              <option value="Comparative/Parallel Groups">对照组 vs 治疗组平行对比</option>
+              <option value="Cyclic/Regulatory Loop">反馈调节 / 代谢循环</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">可选：上传论文文档 (.pdf / .docx / .tex / .md)</label>
+            <input id="opt-docFile" class="input" type="file" accept=".pdf,.docx,.tex,.md,.txt" />
+          </div>
+        </div>`;
+    } else if (id === "biorender-mechanism") {
+      box.innerHTML = `
+        <div>
+          <label class="field-label">矢量面板版式（100% 原生可编辑 SVG）</label>
+          <select id="opt-layoutType" class="select">
+            <option value="3-panel mechanism flow">三面板分阶段机制流 (Panel A / B / C)</option>
+            <option value="2-panel comparison">双面板机制对照 (Panel A / B)</option>
+            <option value="single-panel graphical abstract">单面板 Graphical Abstract</option>
+          </select>
+        </div>`;
+    } else {
+      box.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div>
+            <label class="field-label">封面可编辑主标题（自动写入 .pptx 独立文字层）</label>
+            <input id="opt-coverTitle" class="input" type="text" placeholder="例：TARGETED NANOCARRIERS IN VASCULATURE" />
+          </div>
+          <div>
+            <label class="field-label">可编辑标注标签（逗号分隔，自动置入 .pptx 顶层）</label>
+            <input id="opt-coverLabels" class="input" type="text" placeholder="例：Nanocarrier, Endothelium, Erythrocyte, Transmembrane Receptor" />
+          </div>
+        </div>`;
+    }
+  }
+
+  function renderInspirations() {
+    const sk = skillById(state.selectedSkillId);
+    const wrap = $("inspiration-chips");
+    wrap.innerHTML = (sk.inspirations || []).map((ins, idx) =>
+      `<button type="button" class="chip-btn" data-idx="${idx}">💡 ${esc(ins.label)}</button>`
+    ).join("");
+    wrap.querySelectorAll(".chip-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const ins = sk.inspirations[Number(btn.dataset.idx)];
+        if (ins) $("user-prompt").value = ins.prompt;
+      };
+    });
+  }
+
+  function setAspect(val) {
+    state.aspectRatio = val;
+    $("aspect-group").querySelectorAll(".seg-pill").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.aspect === val);
+    });
+  }
+
+  function setLang(val) {
+    state.labelLang = val;
+    $("lang-group").querySelectorAll(".seg-pill").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.lang === val);
+    });
+  }
+
+  // ── 3. Render Topbar, Billing Bar, Showcase & History ─────────────────────
+  function renderProfile() {
+    const me = state.me;
+    const pill = $("worker-pill");
+    pill.classList.toggle("is-online", state.workerOnline);
+    $("worker-pill-text").textContent = state.workerOnline ? `算力节点在线 (${state.workerCount})` : "算力节点离线（可排队）";
+
+    if (!me) return;
+    $("points-num").textContent = String(me.credits || 0);
+    $("lp-balance").textContent = String(me.credits || 0);
+
+    const frozenWrap = $("points-frozen-wrap");
+    if (me.frozenCredits > 0) {
+      frozenWrap.hidden = false;
+      $("points-frozen-num").textContent = String(me.frozenCredits);
+    } else {
+      frozenWrap.hidden = true;
+    }
+
+    if (me.loggedIn && me.user) {
+      $("open-auth-btn").hidden = true;
+      $("user-mail-badge").hidden = false;
+      $("user-mail-badge").textContent = me.user.maskedEmail || me.user.email;
+      $("btn-logout").hidden = false;
+    } else {
+      $("open-auth-btn").hidden = false;
+      $("open-auth-btn").innerHTML = me.deviceBoundEmail ? "登录原账号" : "邮箱注册 <b>+50</b>";
+      $("user-mail-badge").hidden = true;
+      $("btn-logout").hidden = true;
+    }
+
+    // Billing bar
+    const bar = $("billing-bar");
+    if (!me.loggedIn) {
+      bar.dataset.state = "insufficient";
+      $("billing-text").innerHTML = `<b>需先邮箱注册</b> · 首次验证立赠 <b>✦50</b>（免费生 5 张图）`;
+      $("billing-sub").textContent = "10 积分/张";
+    } else if (me.credits < 10) {
+      bar.dataset.state = "insufficient";
+      $("billing-text").innerHTML = `<b>积分不足（余 ✦${me.credits}）</b> · 请联系管理员补充额度`;
+      $("billing-sub").textContent = "需 ✦10";
+    } else {
+      bar.dataset.state = "ok";
+      $("billing-text").innerHTML = `<b>一口价 ✦10 积分</b> · 失败或取消全额退回`;
+      $("billing-sub").textContent = `当前余 ✦${me.credits}`;
+    }
+
+    // Ledger popover list
+    const list = $("lp-list");
+    const kindNames = {
+      register_gift: "注册赠送",
+      job_hold: "任务冻结",
+      job_settle: "成品结算",
+      job_refund: "失败退回",
+      admin_adjust: "管理员调整",
+    };
+    const items = me.recentLedger || [];
+    if (!items.length) {
+      list.innerHTML = `<li style="padding:14px 0;text-align:center;color:var(--fg-2);font-size:12px;">暂无积分流水，邮箱注册即可获赠 50 积分</li>`;
+    } else {
+      list.innerHTML = items.map((e) => {
+        const sign = e.delta > 0 ? `+${e.delta}` : String(e.delta);
+        const cls = e.delta > 0 ? "plus" : (e.delta < 0 ? "minus" : "");
+        return `<li class="lp-item">
+          <span class="mini-tag">${esc(kindNames[e.kind] || e.kind)}</span>
+          <span style="color:var(--fg-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(e.note)}">${esc(e.note)}</span>
+          <span class="lp-delta ${cls}">${sign}</span>
+        </li>`;
+      }).join("");
+    }
+  }
+
+  function renderShowcaseWall() {
+    const grid = $("showcase-grid");
+    grid.innerHTML = SKILLS.map((s) => `
+      <article class="fig-card" data-showcase="${s.id}">
+        <div class="fig-thumb-wrap">
+          <img src="${esc(s.showcaseImage)}" alt="${esc(s.showcaseTitle)}" loading="lazy" />
+          <span class="fig-tag-float">${esc(s.name)}</span>
+          <span class="fig-score-float">${esc(s.showcaseScore)}</span>
+        </div>
+        <div class="fig-body">
+          <h4 class="fig-title">${esc(s.showcaseTitle)}</h4>
+          <p class="fig-desc">${esc(s.accuracyMechanism)}</p>
+          <div class="fig-foot">
+            <div class="badge-row"><span class="mini-tag">${esc(s.badge)}</span></div>
+            <span style="color:var(--brand);font-weight:600;">查看准确性报告 →</span>
+          </div>
+        </div>
+      </article>
+    `).join("");
+
+    grid.querySelectorAll(".fig-card").forEach((card) => {
+      card.onclick = () => openShowcaseLightbox(card.dataset.showcase);
+    });
+  }
+
+  function renderHistoryAndActiveJobs() {
+    const activeWrap = $("active-jobs-box");
+    const histGrid = $("history-grid");
+    const activeJobs = [];
+    const doneProjects = [];
+
+    for (const p of state.projects) {
+      const vers = p.versions || [];
+      for (const v of vers) {
+        if (v.status === "queued" || v.status === "running") {
+          activeJobs.push({ project: p, ver: v });
+        }
+      }
+      doneProjects.push(p);
+    }
+
+    $("hist-count-badge").textContent = String(doneProjects.length);
+
+    if (activeJobs.length > 0) {
+      activeWrap.hidden = false;
+      activeWrap.innerHTML = activeJobs.map(({ project, ver }) => `
+        <div class="job-card">
+          <div class="job-card-head">
+            <div>
+              <strong>${esc(project.title)} (v${ver.versionNum})</strong>
+              <span class="mini-tag" style="margin-left:6px;">${esc(skillById(ver.skillId).name)}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="job-stage">${esc(ver.stage || "排队中")} · ${ver.pct || 5}%</span>
+              <button type="button" class="btn btn-sm btn-danger" data-cancel-job="${ver.jobId}">取消并退分</button>
+            </div>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${Math.max(5, ver.pct || 5)}%"></div></div>
+          <div class="job-logs">${(ver.logs || []).slice(-4).map((l) => `<div>${esc(l)}</div>`).join("")}</div>
+        </div>
+      `).join("");
+      activeWrap.querySelectorAll("[data-cancel-job]").forEach((btn) => {
+        btn.onclick = async () => {
+          const r = await apiFetch(`./api/jobs/${encodeURIComponent(btn.dataset.cancelJob)}/cancel`, { method: "POST" });
+          if (r.ok) {
+            toast("已取消任务，10 积分已全额退回");
+            refreshAll();
+          } else {
+            toast(r.data.error || "取消失败");
+          }
+        };
+      });
+    } else {
+      activeWrap.hidden = true;
+    }
+
+    if (!doneProjects.length) {
+      histGrid.innerHTML = `<div style="grid-column:1/-1;padding:36px;text-align:center;color:var(--fg-2);background:var(--bg-1);border:1px dashed var(--border);border-radius:14px;">
+        还没有生成记录。请先在左侧选择 Skill 并提交科研绘图需求。
+      </div>`;
+      return;
+    }
+
+    histGrid.innerHTML = doneProjects.map((p) => {
+      const latest = (p.versions && p.versions[0]) || {};
+      const statusBadge = latest.status === "succeeded"
+        ? `<span class="mini-tag ok">v${latest.versionNum} 已完成</span>`
+        : latest.status === "failed"
+          ? `<span class="mini-tag fail">失败已退分</span>`
+          : latest.status === "canceled"
+            ? `<span class="mini-tag">已取消</span>`
+            : `<span class="mini-tag">生成中 ${latest.pct || 5}%</span>`;
+      const imgHtml = latest.thumbUrl
+        ? `<img src="${esc(latest.thumbUrl)}" alt="${esc(p.title)}" loading="lazy" />`
+        : `<div style="color:var(--fg-2);font-size:12.5px;padding:16px;text-align:center;">${esc(latest.stage || latest.errorMsg || "准备中")}</div>`;
+      return `
+        <article class="fig-card" data-proj="${p.id}">
+          <div class="fig-thumb-wrap">
+            ${imgHtml}
+            <span class="fig-tag-float">${esc(skillById(p.skillId).name)}</span>
+          </div>
+          <div class="fig-body">
+            <h4 class="fig-title">${esc(p.title)}</h4>
+            <p class="fig-desc">${esc(latest.userPrompt || "")}</p>
+            <div class="fig-foot">
+              <div class="badge-row">
+                ${statusBadge}
+                ${latest.svgUrl ? `<span class="mini-tag">SVG</span>` : ""}
+                ${latest.pptxUrl ? `<span class="mini-tag">PPTX</span>` : ""}
+              </div>
+              <span style="color:var(--brand);font-weight:600;">查看详情 →</span>
+            </div>
+          </div>
+        </article>`;
+    }).join("");
+
+    histGrid.querySelectorAll(".fig-card").forEach((card) => {
+      card.onclick = () => openProjectLightbox(card.dataset.proj);
+    });
+  }
+
+  function applyWallMode() {
+    document.querySelectorAll(".wall-tab").forEach((t) => {
+      t.setAttribute("aria-selected", String(t.dataset.wall === state.wallMode));
+    });
+    $("showcase-wall-section").hidden = state.wallMode === "history";
+    $("history-wall-section").hidden = state.wallMode === "showcase";
+  }
+
+  // ── 4. Lightboxes ─────────────────────────────────────────────────────────
+  function openShowcaseLightbox(skillId) {
+    const s = skillById(skillId);
+    const qa = s.showcaseQA || {};
+    $("lightbox-content").innerHTML = `
+      <div class="lightbox-grid">
+        <div class="lightbox-img-box"><img src="${esc(s.showcaseImage)}" alt="${esc(s.showcaseTitle)}" /></div>
+        <div>
+          <span class="mini-tag ok">${esc(s.name)} · 实测评分 ${esc(qa.score || s.showcaseScore)}</span>
+          <h2 style="margin:8px 0 6px;font-size:18px;">${esc(s.showcaseTitle)}</h2>
+          <p style="margin:0 0 10px;font-size:13px;color:var(--fg-1);">${esc(qa.summary || s.accuracyMechanism)}</p>
+          <div class="qa-box">
+            <strong>准确性保障机制与核查记录</strong>
+            <ul>${(qa.checks || []).map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+            ${(qa.caveats || []).length ? `<div style="margin-top:8px;color:var(--accent);"><b>提示：</b>${esc(qa.caveats.join("；"))}</div>` : ""}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
+            <button type="button" id="lb-use-skill" class="btn btn-primary">用此 Skill 同款开画 →</button>
+            ${s.showcaseSVG ? `<a class="btn" href="${esc(s.showcaseSVG)}" download>下载原生矢量 .svg</a>` : ""}
+          </div>
+        </div>
+      </div>`;
+    $("lightbox-overlay").hidden = false;
+    $("lb-use-skill").onclick = () => {
+      $("lightbox-overlay").hidden = true;
+      exitReviseMode();
+      state.selectedSkillId = s.id;
+      setAspect(s.defaultAspect || "16:9");
+      renderSkillList();
+      renderSkillOptions();
+      renderInspirations();
+      if (s.inspirations && s.inspirations[0]) {
+        $("user-prompt").value = s.inspirations[0].prompt;
+      }
+      toast(`已切换到「${s.name}」并填入示范描述`);
+    };
+  }
+
+  function openProjectLightbox(projectId) {
+    const p = state.projects.find((x) => x.id === projectId);
+    if (!p || !p.versions || !p.versions.length) return;
+    let activeVer = p.versions[0];
+
+    const render = () => {
+      let qa = null;
+      if (activeVer.qaReport) {
+        qa = typeof activeVer.qaReport === "string" ? JSON.parse(activeVer.qaReport) : activeVer.qaReport;
+      }
+      $("lightbox-content").innerHTML = `
+        <div class="lightbox-grid">
+          <div class="lightbox-img-box">
+            ${activeVer.mainImageUrl ? `<img src="${esc(activeVer.mainImageUrl)}" alt="${esc(p.title)}" />` : `<div style="padding:40px;text-align:center;color:var(--fg-2);">${esc(activeVer.errorMsg || activeVer.stage)}</div>`}
+          </div>
+          <div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              ${p.versions.map((v) => `<button type="button" class="btn btn-sm ${v.versionNum === activeVer.versionNum ? "btn-primary" : ""}" data-ver="${v.versionNum}">v${v.versionNum} (${esc(v.status)})</button>`).join("")}
+            </div>
+            <h2 style="margin:4px 0 6px;font-size:18px;">${esc(p.title)}</h2>
+            <p style="margin:0 0 10px;font-size:12.5px;color:var(--fg-2);">${esc(activeVer.userPrompt)}</p>
+            ${qa ? `<div class="qa-box">
+              <strong>准确性自检报告 ${qa.score ? `(${esc(qa.score)})` : ""}</strong>
+              <p style="margin:4px 0;">${esc(qa.summary || "")}</p>
+              <ul>${(qa.checks || []).map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+              ${(qa.caveats || []).length ? `<div style="margin-top:6px;color:var(--accent);"><b>复核建议：</b>${esc(qa.caveats.join("；"))}</div>` : ""}
+            </div>` : ""}
+            ${activeVer.compiledPrompt ? `<details style="margin:8px 0;"><summary style="cursor:pointer;font-size:12.5px;font-weight:600;">查看编译后的科研绘图 Prompt</summary><pre class="prompt-pre">${esc(activeVer.compiledPrompt)}</pre></details>` : ""}
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
+              ${activeVer.mainImageUrl ? `<a class="btn btn-primary" href="${esc(activeVer.mainImageUrl)}?download=1" download>下载高清原图</a>` : ""}
+              ${activeVer.svgUrl ? `<a class="btn" href="${esc(activeVer.svgUrl)}?download=1" download>下载可编辑 .svg</a>` : ""}
+              ${activeVer.pptxUrl ? `<a class="btn" href="${esc(activeVer.pptxUrl)}?download=1" download>下载分层 .pptx</a>` : ""}
+              ${activeVer.status === "succeeded" ? `<button type="button" id="lb-revise-btn" class="btn">基于 v${activeVer.versionNum} 继续微调 (✦10)</button>` : ""}
+            </div>
+          </div>
+        </div>`;
+
+      $("lightbox-content").querySelectorAll("[data-ver]").forEach((b) => {
+        b.onclick = () => {
+          activeVer = p.versions.find((v) => v.versionNum === Number(b.dataset.ver)) || activeVer;
+          render();
+        };
+      });
+      const revBtn = $("lb-revise-btn");
+      if (revBtn) {
+        revBtn.onclick = () => {
+          $("lightbox-overlay").hidden = true;
+          enterReviseMode(p, activeVer);
+        };
+      }
+    };
+
+    render();
+    $("lightbox-overlay").hidden = false;
+  }
+
+  function enterReviseMode(proj, ver) {
+    state.reviseTarget = { projectId: proj.id, versionNum: ver.versionNum, title: proj.title, skillId: proj.skillId };
+    state.selectedSkillId = proj.skillId;
+    renderSkillList();
+    renderSkillOptions();
+    $("workbench-heading").textContent = `微调修订 · ${proj.title}`;
+    $("prompt-step-label").textContent = `STEP 03 · 基于 v${ver.versionNum} 的修改意见`;
+    $("user-prompt").value = "";
+    $("user-prompt").placeholder = "写清需要修改的细节，例如：把内弹性膜线条加粗一点、去掉右上角标签、调整细胞比例...";
+    $("revise-banner").hidden = false;
+    $("revise-banner-text").textContent = `正在基于「${proj.title}」v${ver.versionNum} 迭代生成新版本`;
+    $("reset-new-btn").hidden = false;
+    $("submit-label").textContent = `生成修订版 v${proj.latestVersion + 1}`;
+  }
+
+  function exitReviseMode() {
+    state.reviseTarget = null;
+    $("workbench-heading").textContent = "新建科研插画";
+    $("prompt-step-label").textContent = "STEP 03 · 科研结构 / 机制描述";
+    $("revise-banner").hidden = true;
+    $("reset-new-btn").hidden = true;
+    $("submit-label").textContent = "开始生成论文插画";
+  }
+
+  // ── 5. Submit Job ─────────────────────────────────────────────────────────
+  async function handleSubmit() {
+    if (!state.me || !state.me.loggedIn) {
+      openAuthModal();
+      return;
+    }
+    if (state.me.credits < 10) {
+      toast("当前积分不足（需 10 积分），请联系管理员补充科研绘图额度");
+      return;
+    }
+    const promptText = $("user-prompt").value.trim();
+    const docInput = $("opt-docFile");
+    const hasDoc = docInput && docInput.files && docInput.files.length > 0;
+    if (!promptText && !hasDoc) {
+      toast("请填写科研插画结构描述或点击下方灵感标签试填");
+      return;
+    }
+
+    const params = {
+      aspectRatio: state.aspectRatio,
+      labelLang: state.labelLang,
+      viewPlane: $("opt-viewPlane")?.value || "",
+      state: $("opt-state")?.value || "",
+      templateId: $("opt-templateId")?.value || "",
+      styleVariant: $("opt-styleVariant")?.value || "",
+      layoutType: $("opt-layoutType")?.value || "",
+      coverTitle: $("opt-coverTitle")?.value?.trim() || "",
+      labels: ($("opt-coverLabels")?.value || "").split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+    };
+
+    $("submit-btn").disabled = true;
+    try {
+      let resp;
+      if (state.reviseTarget) {
+        resp = await apiFetch(`./api/projects/${encodeURIComponent(state.reviseTarget.projectId)}/revise`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            baseVersionNum: state.reviseTarget.versionNum,
+            userPrompt: promptText,
+            params,
+          }),
+        });
+      } else if (hasDoc) {
+        const fd = new FormData();
+        fd.append("skillId", state.selectedSkillId);
+        fd.append("userPrompt", promptText);
+        fd.append("params", JSON.stringify(params));
+        fd.append("document", docInput.files[0]);
+        resp = await apiFetch("./api/projects", { method: "POST", body: fd });
+      } else {
+        resp = await apiFetch("./api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            skillId: state.selectedSkillId,
+            userPrompt: promptText,
+            params,
+          }),
+        });
+      }
+
+      if (!resp.ok) {
+        if (resp.data.code === "AUTH_REQUIRED") openAuthModal();
+        toast(resp.data.error || "提交失败");
+        return;
+      }
+      toast("任务已提交（已预冻结 10 积分），本机算力节点开始绘图...");
+      exitReviseMode();
+      state.wallMode = "history";
+      applyWallMode();
+      await refreshAll();
+    } finally {
+      $("submit-btn").disabled = false;
+    }
+  }
+
+  // ── 6. Auth Modal (Email OTP + 1-Machine-1-Account) ───────────────────────
+  function openAuthModal() {
+    $("auth-error").hidden = true;
+    $("auth-dev-code").hidden = true;
+    $("auth-overlay").hidden = false;
+    $("auth-email").focus();
+  }
+
+  async function sendEmailCode() {
+    const email = $("auth-email").value.trim();
+    if (!email) { toast("请输入邮箱地址"); return; }
+    $("auth-error").hidden = true;
+    $("btn-send-code").disabled = true;
+    const r = await apiFetch("./api/auth/send-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    if (!r.ok) {
+      $("btn-send-code").disabled = false;
+      $("auth-error").textContent = r.data.error || "发送验证码失败";
+      $("auth-error").hidden = false;
+      return;
+    }
+    toast("验证码已发送至邮箱，请查收（10 分钟内有效）");
+    if (r.data.devCode) {
+      $("auth-dev-code").textContent = `本地开发态免 SMTP 验证码：${r.data.devCode}`;
+      $("auth-dev-code").hidden = false;
+      $("auth-code").value = r.data.devCode;
+    }
+    let sec = r.data.cooldownSec || 60;
+    clearInterval(state.cooldownTimer);
+    state.cooldownTimer = setInterval(() => {
+      sec--;
+      if (sec <= 0) {
+        clearInterval(state.cooldownTimer);
+        $("btn-send-code").disabled = false;
+        $("btn-send-code").textContent = "重新发送";
+      } else {
+        $("btn-send-code").textContent = `${sec}s`;
+      }
+    }, 1000);
+  }
+
+  async function verifyEmailCode() {
+    const email = $("auth-email").value.trim();
+    const code = $("auth-code").value.trim();
+    $("auth-error").hidden = true;
+    const r = await apiFetch("./api/auth/verify-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, code }),
+    });
+    if (!r.ok) {
+      $("auth-error").textContent = r.data.error || "验证失败";
+      $("auth-error").hidden = false;
+      return;
+    }
+    $("auth-overlay").hidden = true;
+    if (r.data.bonusGranted > 0) {
+      toast(`注册成功！已获赠 ✦${r.data.bonusGranted} 积分（可生成 5 张论文插画）`);
+    } else {
+      toast("登录成功");
+    }
+    await refreshAll();
+    connectSSE();
+  }
+
+  // ── 7. Admin Portal ───────────────────────────────────────────────────────
+  async function loadAdminPortal() {
+    const r = await apiFetch("./api/admin/overview");
+    if (!r.ok) {
+      $("admin-gate-overlay").hidden = false;
+      return;
+    }
+    $("studio-topbar").hidden = true;
+    $("studio-shell").hidden = true;
+    $("admin-portal").hidden = false;
+
+    const ov = r.data.overview;
+    $("admin-stats").innerHTML = `
+      <div class="stat-card"><small>注册科研用户</small><strong>${ov.totalUsers}</strong></div>
+      <div class="stat-card"><small>识别设备总数</small><strong>${ov.totalDevices}</strong></div>
+      <div class="stat-card"><small>累计生图 / 成功</small><strong>${ov.totalJobs} / ${ov.succeededJobs}</strong></div>
+      <div class="stat-card"><small>本机算力节点</small><strong style="color:${r.data.workerOnline ? "var(--ok)" : "var(--danger)"}">${r.data.workerOnline ? "在线" : "离线"}</strong></div>
+    `;
+    $("admin-users-tbody").innerHTML = (ov.users || []).map((u) => `
+      <tr>
+        <td>${esc(u.email)}</td>
+        <td style="font-family:var(--font-mono)">✦${u.credits} / ❄${u.frozenCredits}</td>
+        <td style="font-family:var(--font-mono)">✦${u.totalSpentCredits} / ${u.totalGeneratedCount} 张</td>
+        <td style="font-family:var(--font-mono)">${esc(u.boundDeviceId || "未绑定")}</td>
+        <td>${esc(u.registerIp || "-")}</td>
+        <td>
+          <button type="button" class="btn btn-sm" data-adj="${u.id}" data-delta="50">+50 积分</button>
+          <button type="button" class="btn btn-sm" data-adj="${u.id}" data-delta="-10">-10</button>
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--fg-2)">暂无注册用户</td></tr>`;
+
+    $("admin-devices-tbody").innerHTML = (ov.devices || []).map((d) => `
+      <tr>
+        <td style="font-family:var(--font-mono)">${esc(d.id)}</td>
+        <td style="font-family:var(--font-mono)">${esc(d.fpHashPrefix || "-")}</td>
+        <td>${esc(d.firstIp)} / ${esc(d.lastIp)}</td>
+        <td>${esc(d.boundUserEmail || "未绑定")}</td>
+        <td>${d.boundUserId ? `<button type="button" class="btn btn-sm btn-danger" data-unbind="${d.id}">解除绑定</button>` : "-"}</td>
+      </tr>
+    `).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--fg-2)">暂无设备</td></tr>`;
+
+    $("admin-users-tbody").querySelectorAll("[data-adj]").forEach((btn) => {
+      btn.onclick = async () => {
+        const res = await apiFetch(`./api/admin/users/${encodeURIComponent(btn.dataset.adj)}/credits`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ delta: Number(btn.dataset.delta), note: "管理员后台手动调整" }),
+        });
+        if (res.ok) { toast("积分已更新"); loadAdminPortal(); }
+      };
+    });
+    $("admin-devices-tbody").querySelectorAll("[data-unbind]").forEach((btn) => {
+      btn.onclick = async () => {
+        const res = await apiFetch(`./api/admin/devices/${encodeURIComponent(btn.dataset.unbind)}/unbind`, { method: "POST" });
+        if (res.ok) { toast("已解除该设备绑定"); loadAdminPortal(); }
+      };
+    });
+  }
+
+  // ── 8. SSE & Data Refresh ─────────────────────────────────────────────────
+  function connectSSE() {
+    if (state.sse) { state.sse.close(); state.sse = null; }
+    if (!state.me || !state.me.loggedIn) return;
+    const es = new EventSource("./api/events");
+    es.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "job_complete") {
+          toast("科研插画生成完成！已通过视觉准确性自检");
+          refreshAll();
+        } else if (msg.type === "job_failed") {
+          toast("任务生成失败，10 积分已全额退回");
+          refreshAll();
+        } else if (msg.type === "job_progress" || msg.type === "job_canceled") {
+          refreshProjects();
+        }
+      } catch (_) {}
+    };
+    state.sse = es;
+  }
+
+  async function refreshProjects() {
+    const r = await apiFetch("./api/projects");
+    if (r.ok) {
+      state.projects = r.data.projects || [];
+      renderHistoryAndActiveJobs();
+    }
+  }
+
+  async function refreshAll() {
+    const r = await apiFetch("./api/me");
+    if (r.ok) {
+      state.me = r.data.me;
+      state.workerOnline = Boolean(r.data.workerOnline);
+      state.workerCount = r.data.workerCount || 0;
+      renderProfile();
+    }
+    await refreshProjects();
+  }
+
+  // ── 9. Wire Events & Boot ─────────────────────────────────────────────────
+  function wireUI() {
+    document.querySelectorAll(".wall-tab").forEach((t) => {
+      t.onclick = () => { state.wallMode = t.dataset.wall; applyWallMode(); };
+    });
+    $("aspect-group").querySelectorAll(".seg-pill").forEach((b) => {
+      b.onclick = () => setAspect(b.dataset.aspect);
+    });
+    $("lang-group").querySelectorAll(".seg-pill").forEach((b) => {
+      b.onclick = () => setLang(b.dataset.lang);
+    });
+    $("submit-btn").onclick = handleSubmit;
+    $("open-auth-btn").onclick = openAuthModal;
+    $("btn-send-code").onclick = sendEmailCode;
+    $("btn-verify-code").onclick = verifyEmailCode;
+    $("cancel-revise-btn").onclick = exitReviseMode;
+    $("reset-new-btn").onclick = exitReviseMode;
+
+    $("points-balance-btn").onclick = () => {
+      const pop = $("ledger-popover");
+      const rect = $("points-capsule").getBoundingClientRect();
+      pop.style.top = `${rect.bottom + 8}px`;
+      pop.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
+      pop.hidden = !pop.hidden;
+    };
+    $("lp-close").onclick = () => { $("ledger-popover").hidden = true; };
+    $("btn-logout").onclick = async () => {
+      await apiFetch("./api/auth/logout", { method: "POST" });
+      $("ledger-popover").hidden = true;
+      if (state.sse) { state.sse.close(); state.sse = null; }
+      toast("已退出登录");
+      refreshAll();
+    };
+
+    $("theme-cycle-btn").onclick = () => {
+      const order = ["system", "light", "dark"];
+      const cur = document.documentElement.dataset.themePref || "system";
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      localStorage.setItem("figure_studio_theme", next);
+      const sysDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.themePref = next;
+      document.documentElement.dataset.resolvedTheme = next === "system" ? (sysDark ? "dark" : "light") : next;
+      toast(`主题已切换为：${next === "system" ? "跟随系统" : next === "light" ? "亮色" : "暗色"}`);
+    };
+
+    $("open-admin-btn").onclick = loadAdminPortal;
+    $("btn-admin-back").onclick = () => {
+      $("admin-portal").hidden = true;
+      $("studio-topbar").hidden = false;
+      $("studio-shell").hidden = false;
+      refreshAll();
+    };
+    $("btn-admin-refresh").onclick = loadAdminPortal;
+    $("btn-admin-login").onclick = async () => {
+      $("admin-gate-err").hidden = true;
+      const r = await apiFetch("./api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: $("admin-password-input").value }),
+      });
+      if (!r.ok) {
+        $("admin-gate-err").textContent = r.data.error || "密码错误";
+        $("admin-gate-err").hidden = false;
+        return;
+      }
+      $("admin-gate-overlay").hidden = true;
+      loadAdminPortal();
+    };
+
+    document.querySelectorAll("[data-close]").forEach((b) => {
+      b.onclick = () => { $(b.dataset.close).hidden = true; };
+    });
+    document.querySelectorAll(".modal-overlay").forEach((ov) => {
+      ov.onclick = (e) => { if (e.target === ov) ov.hidden = true; };
+    });
+  }
+
+  async function boot() {
+    state.deviceFP = await computeDeviceFP();
+    renderSkillList();
+    renderSkillOptions();
+    renderInspirations();
+    renderShowcaseWall();
+    wireUI();
+    await refreshAll();
+    connectSSE();
+    setInterval(() => refreshAll(), 30000);
+  }
+
+  boot();
+})();

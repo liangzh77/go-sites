@@ -409,6 +409,13 @@
 
   DEMOS.unshift(...FDE_CASES);
   DEMOS.push(...TRADE_CASES, ...ACCOUNTING_CASES, {
+    key: 'figure-studio', cat: 'production', cover: 'figure', title: 'Figure Studio · 科研插画',
+    glyph: '插画', typeLabel: '在线工作台',
+    desc: '内置 5 大专业生物医学绘图 Skill（解剖剖面、3D 剖切对照、跨尺度机制图、BioRender 原生可编辑 SVG、顶刊 3D 封面与分层 PPTX），附准确性自检报告。',
+    tags: () => ['5 大专业 Skill', { text: '原生 SVG / 分层 PPTX', outline: true }],
+    note: () => '邮箱注册立赠 50 积分（10 分/张）', cta: '介绍与体验',
+    open: () => { window.location.href = BASE + '/production/figure-studio/'; },
+  }, {
     key: 'motion-studio', cat: 'production', cover: 'motion', title: 'Motion Studio · 动态视频',
     glyph: '动效', typeLabel: '在线工作台',
     desc: '从 24 款参考动效里挑一种风格，定好主题、时长与横竖画幅，在线渲染 1080p 动态视频；还能对着成品按版本继续改细节，直接下载 MP4。',
@@ -479,7 +486,9 @@
       const t = typeof raw === 'string' ? { text: raw } : raw;
       return `<span class="tg${t.outline ? ' o' : ''}">${escapeHTML(t.text)}</span>`;
     }).join('');
-    const cover = d.cover === 'motion'
+    const cover = d.cover === 'figure'
+      ? '<img class="shot" src="production/figure-studio/poster.jpg" alt="" width="190" height="107" loading="lazy">'
+      : d.cover === 'motion'
       ? '<img class="shot" src="production/motion-studio/poster.jpg" alt="" width="190" height="107" loading="lazy">'
       : d.cover === 'ink'
       ? '<img class="shot" src="production/ink-story-film/snow-night-visit/poster.jpg" alt="" width="190" height="107" loading="lazy">'

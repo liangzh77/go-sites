@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme-pref="system">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Figure Studio · 学术论文生物医学插画工作台</title>
+  <meta name="description" content="内置 5 大专业生物医学科研绘图 Skill（医学解剖剖面、STEM 3D 剖切、跨尺度机制图、BioRender 原生可编辑 SVG、顶刊 3D 封面与分层 PPTX），邮箱注册送 50 积分，10 积分/张。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='18' fill='%23ffffff'%3EF%3C/text%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var pref = localStorage.getItem("figure_studio_theme") || "system";
+        var sysDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.themePref = pref;
+        document.documentElement.dataset.resolvedTheme = pref === "system" ? (sysDark ? "dark" : "light") : pref;
+      } catch (e) {
+        document.documentElement.dataset.resolvedTheme = "light";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/studio.css" />
+</head>
+<body>
+  <!-- ═══════════════ 顶栏 ═══════════════ -->
+  <header id="studio-topbar" class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">F</div>
+      <div>
+        <span class="brand-title">Figure Studio</span>
+        <span class="brand-sub">学术论文科研插画工作台</span>
+      </div>
+      <span id="worker-pill" class="worker-pill" title="本机 Mac 算力节点心跳状态">
+        <span class="worker-dot"></span>
+        <span id="worker-pill-text">检测算力节点...</span>
+      </span>
+    </div>
+
+    <nav class="wall-tabs" role="tablist" aria-label="画廊视图切换">
+      <button type="button" class="wall-tab" role="tab" data-wall="showcase" aria-selected="true">
+        <span>5 大 Skill 范例</span>
+        <span class="tab-count">5</span>
+      </button>
+      <button type="button" class="wall-tab" role="tab" data-wall="history" aria-selected="false">
+        <span>我的作品</span>
+        <span id="hist-count-badge" class="tab-count">0</span>
+      </button>
+      <button type="button" class="wall-tab" role="tab" data-wall="both" aria-selected="false">
+        <span>同屏对照</span>
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <div id="points-capsule" class="points-capsule">
+        <button type="button" id="points-balance-btn" class="pc-balance" title="查看积分明细与规则">
+          <span class="pc-star">✦</span>
+          <span id="points-num" class="pc-num">0</span>
+          <span class="pc-unit">积分</span>
+          <span id="points-frozen-wrap" class="pc-freeze" hidden>❄<span id="points-frozen-num">0</span></span>
+        </button>
+        <button type="button" id="open-auth-btn" class="pc-cta">邮箱注册 <b>+50</b></button>
+        <span id="user-mail-badge" class="pc-mail" hidden></span>
+      </div>
+
+      <button type="button" id="theme-cycle-btn" class="icon-btn" title="切换界面主题">◐ 主题</button>
+      <button type="button" id="open-admin-btn" class="icon-btn" title="管理员后台">⚙ 管理</button>
+    </div>
+  </header>
+
+  <!-- ═══════════════ 主工作台 ═══════════════ -->
+  <main id="studio-shell" class="workspace-shell">
+    <aside class="workbench-aside">
+      <div class="workbench-scroll">
+        <div class="workbench-header">
+          <div>
+            <h2 id="workbench-heading">新建科研插画</h2>
+            <div id="workbench-sub" class="workbench-sub">选定 5 大专业 Skill 之一，由本机算力节点生成并做准确性自检</div>
+          </div>
+          <button type="button" id="reset-new-btn" class="btn btn-sm" hidden>＋ 全新新建</button>
+        </div>
+
+        <div id="revise-banner" class="edit-banner" hidden>
+          <div class="edit-banner-text" id="revise-banner-text"></div>
+          <button type="button" id="cancel-revise-btn" class="btn btn-sm">退出微调</button>
+        </div>
+
+        <!-- STEP 01: 选择 Skill -->
+        <section class="step-block">
+          <div class="step-label"><span>STEP 01 · 选择专业绘图 SKILL</span><span>5 选 1</span></div>
+          <div id="skill-list" class="skill-list"></div>
+        </section>
+
+        <!-- STEP 02: Skill 专属参数 -->
+        <section class="step-block" id="skill-options-block">
+          <div class="step-label"><span>STEP 02 · 专业参数配置</span></div>
+          <div id="skill-options-container"></div>
+        </section>
+
+        <!-- STEP 03: 课题描述 -->
+        <section class="step-block">
+          <div class="step-label">
+            <span id="prompt-step-label">STEP 03 · 科研结构 / 机制描述</span>
+            <span>点击下方灵感可一键试填</span>
+          </div>
+          <textarea id="user-prompt" class="textarea" placeholder="例：小鼠肌性动脉三维横切剖面图，清晰呈现内膜单层内皮细胞、波浪状内弹性膜、环形平滑肌中膜、外膜胶原纤维，管腔内含红细胞与白细胞..."></textarea>
+          <div id="inspiration-chips" class="chips-row"></div>
+        </section>
+
+        <!-- STEP 04: 画幅与语言 -->
+        <section class="step-block">
+          <div class="step-label"><span>STEP 04 · 画幅比例与图中标注</span></div>
+          <div class="seg-row" id="aspect-group" style="margin-bottom:8px;">
+            <button type="button" class="seg-pill is-active" data-aspect="4:3">4:3 单栏</button>
+            <button type="button" class="seg-pill" data-aspect="16:9">16:9 宽屏</button>
+            <button type="button" class="seg-pill" data-aspect="3:4">3:4 封面</button>
+            <button type="button" class="seg-pill" data-aspect="1:1">1:1 摘要</button>
+          </div>
+          <div class="seg-row" id="lang-group">
+            <button type="button" class="seg-pill is-active" data-lang="en">SCI 英文标注</button>
+            <button type="button" class="seg-pill" data-lang="zh-en">中英双语</button>
+            <button type="button" class="seg-pill" data-lang="unlabeled">纯无字底图</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- STEP 05: 计费与提交 -->
+      <div class="submit-zone">
+        <div id="billing-bar" class="billing-bar" data-state="ok">
+          <span id="billing-text"><b>一口价 ✦10 积分</b> · 失败/取消全额退回</span>
+          <span id="billing-sub" style="color:var(--fg-2)">注册送 ✦50</span>
+        </div>
+        <button type="button" id="submit-btn" class="btn-submit">
+          <span id="submit-label">开始生成论文插画</span>
+          <span class="bs-cost">✦10</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ═══════════════ 右侧画廊与实时进度 ═══════════════ -->
+    <div class="walls-stage">
+      <section id="active-jobs-box" class="active-jobs-box" hidden></section>
+
+      <section id="history-wall-section" hidden>
+        <div class="section-head">
+          <h3>我的生成历史</h3>
+          <span>点击卡片查看高精度大图、准确性自检报告、下载 SVG/PPTX 或继续微调</span>
+        </div>
+        <div id="history-grid" class="cards-grid"></div>
+      </section>
+
+      <section id="showcase-wall-section">
+        <div class="section-head">
+          <h3>5 大专业 Skill 实测范例画廊</h3>
+          <span>真实实测产出，点击卡片可查看各 Skill 的科学准确性核查报告或一键套用同款配置</span>
+        </div>
+        <div id="showcase-grid" class="cards-grid"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ═══════════════ 积分流水浮层 ═══════════════ -->
+  <div id="ledger-popover" class="popover" hidden>
+    <div class="lp-head">
+      <div>
+        <div style="font-size:12px;color:var(--fg-2)">当前可用积分</div>
+        <strong style="font-size:20px;font-family:var(--font-mono);color:var(--accent)">✦ <span id="lp-balance">0</span></strong>
+      </div>
+      <button type="button" id="lp-close" class="btn btn-sm">关闭</button>
+    </div>
+    <ul id="lp-list" class="lp-list"></ul>
+    <div class="lp-foot">
+      <span>10 积分/张 · 注册赠 50 分</span>
+      <button type="button" id="btn-logout" class="btn btn-sm" hidden>退出登录</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════ 邮箱验证码注册/登录弹窗 ═══════════════ -->
+  <div id="auth-overlay" class="modal-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close" data-close="auth-overlay">×</button>
+      <span class="am-badge">✦ 首次注册立赠 50 积分（可生 5 张图）</span>
+      <h2 style="margin:0 0 6px;font-size:19px;">邮箱验证注册 / 登录</h2>
+      <p style="margin:0 0 14px;font-size:12.5px;color:var(--fg-2);">
+        每台设备仅限绑定一个邮箱账号（防刷机制）。已有账号请输入原绑定邮箱登录。
+      </p>
+      <div id="auth-error" class="am-error" hidden></div>
+      <div id="auth-dev-code" class="dev-code-box" hidden></div>
+
+      <div style="margin-bottom:12px;">
+        <label class="field-label" for="auth-email">邮箱地址</label>
+        <div class="field-row">
+          <input id="auth-email" class="input" type="email" placeholder="researcher@university.edu.cn" autocomplete="email" />
+          <button type="button" id="btn-send-code" class="btn" style="white-space:nowrap;">发送验证码</button>
+        </div>
+      </div>
+      <div style="margin-bottom:16px;">
+        <label class="field-label" for="auth-code">6 位数字验证码</label>
+        <input id="auth-code" class="input" type="text" maxlength="6" inputmode="numeric" placeholder="请输入邮件中的 6 位数字" style="font-family:var(--font-mono);letter-spacing:0.25em;font-size:16px;text-align:center;" />
+      </div>
+      <button type="button" id="btn-verify-code" class="btn btn-primary" style="width:100%;padding:10px;">验证并领取 50 积分</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════ 详情与准确性自检灯箱 ═══════════════ -->
+  <div id="lightbox-overlay" class="modal-overlay" hidden>
+    <div class="modal modal-lg" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close" data-close="lightbox-overlay">×</button>
+      <div id="lightbox-content"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ 管理员验证弹窗 ═══════════════ -->
+  <div id="admin-gate-overlay" class="modal-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close" data-close="admin-gate-overlay">×</button>
+      <h2 style="margin:0 0 8px;font-size:18px;">管理员后台验证</h2>
+      <p style="margin:0 0 14px;font-size:12.5px;color:var(--fg-2);">用于查看用户与一机一号绑定状态、手动赠分或为换机用户解绑设备。</p>
+      <div id="admin-gate-err" class="am-error" hidden></div>
+      <input id="admin-password-input" class="input" type="password" placeholder="输入 FIGURE_ADMIN_PASSWORD" style="margin-bottom:14px;" />
+      <button type="button" id="btn-admin-login" class="btn btn-primary" style="width:100%;">进入管理后台</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════ 独立管理员视图 ═══════════════ -->
+  <section id="admin-portal" class="admin-portal" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <h1 style="margin:0;font-size:22px;">Figure Studio · 管理员后台</h1>
+        <span style="font-size:13px;color:var(--fg-2);">无付费模块 · 支持查看算力状态、手动加减积分与设备解绑</span>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="btn-admin-refresh" class="btn">刷新数据</button>
+        <button type="button" id="btn-admin-back" class="btn btn-primary">← 返回创作工作台</button>
+      </div>
+    </div>
+    <div id="admin-stats" class="admin-stats"></div>
+    <h3 style="margin:0 0 10px;">注册用户与积分管理</h3>
+    <table class="admin-table">
+      <thead><tr><th>邮箱</th><th>可用 / 冻结</th><th>已消耗 / 成图数</th><th>绑定设备</th><th>注册 IP</th><th>操作</th></tr></thead>
+      <tbody id="admin-users-tbody"></tbody>
+    </table>
+    <h3 style="margin:0 0 10px;">设备指纹与一机一号绑定列表</h3>
+    <table class="admin-table">
+      <thead><tr><th>设备 ID</th><th>指纹前缀</th><th>首访 / 最近 IP</th><th>绑定账号</th><th>操作</th></tr></thead>
+      <tbody id="admin-devices-tbody"></tbody>
+    </table>
+  </section>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <script src="./js/showcase-data.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.liang.figure-worker</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/liang/Desktop/github_projects/go-sites/figure-studio</string>
+    <string>--mode=worker</string>
+    <string>--server=https://liangz77.cn/figure-studio</string>
+    <string>--max-concurrent=3</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/liang/Desktop/github_projects/go-sites</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/Users/liang/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>FIGURE_SHARED_DIR</key>
+    <string>/Users/liang/.config/figure-studio/worker-data</string>
+    <key>FIGURE_SKILLS_DIR</key>
+    <string>/Users/liang/Desktop/github_projects/go-sites/cmd/figure-studio/skills</string>
+    <!-- 部署到本机 ~/Library/LaunchAgents/ 前请填入与云端一致的 FIGURE_WORKER_TOKEN -->
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/Users/liang/Library/Logs/figure-worker.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/liang/Library/Logs/figure-worker.err.log</string>
+</dict>
+</plist>

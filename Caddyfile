@@ -198,6 +198,19 @@ https://liangz77.cn {
             flush_interval -1
         }
     }
+    redir /poster-studio /poster-studio/ 308
+    handle_path /poster-studio/* {
+        reverse_proxy 127.0.0.1:9048 {
+            flush_interval -1
+            header_up X-Real-IP {remote_host}
+        }
+    }
+    redir /figure-studio /figure-studio/ 308
+    handle_path /figure-studio/* {
+        reverse_proxy 127.0.0.1:9030 {
+            flush_interval -1
+        }
+    }
     # Paseo 0.17.4 fixes the WebSocket path at /ws; separate from /relay/.
     @paseo_relay_ws {
         path /ws
