@@ -108,7 +108,9 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("POST /api/admin/devices/unbind", s.requireAdmin(http.HandlerFunc(s.handleAdminUnbindDevice)))
 
 	// Poster Studio workspace endpoints
+	s.mux.HandleFunc("GET /favicon.ico", s.handleFavicon)
 	s.mux.HandleFunc("GET /api/showcase", s.handleListShowcase)
+	s.mux.HandleFunc("POST /api/showcase/{id}/revisions", s.handleCreateShowcaseRevision)
 	s.mux.HandleFunc("GET /api/projects", s.handleListProjects)
 	s.mux.HandleFunc("POST /api/projects", s.handleCreateProject)
 	s.mux.HandleFunc("POST /api/projects/{id}/revisions", s.handleCreateRevision)
@@ -469,6 +471,18 @@ func (s *Server) handleAdminUnbindDevice(w http.ResponseWriter, r *http.Request)
 
 // ── Showcase, Projects & Queue Handlers ───────────────────────────────────────
 
+func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
+	if s.WebFS != nil {
+		if b, err := fs.ReadFile(s.WebFS, "web/favicon.svg"); err == nil {
+			w.Header().Set("Content-Type", "image/svg+xml")
+			w.Header().Set("Cache-Control", "public, max-age=86400")
+			_, _ = w.Write(b)
+			return
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) handleListShowcase(w http.ResponseWriter, r *http.Request) {
 	items := []map[string]any{
 		{
@@ -486,6 +500,109 @@ func (s *Server) handleListShowcase(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"showcase": items})
+}
+
+func (s *Server) handleCreateShowcaseRevision(w http.ResponseWriter, r *http.Request) {
+	if !s.Auth.CheckSameOrigin(r) {
+		writeErr(w, http.StatusForbidden, "跨站请求被拒绝")
+		return
+	}
+	_, actor, _, err := s.resolveActor(w, r)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "识别访客状态失败")
+		return
+	}
+
+	showcaseID := strings.TrimSpace(r.PathValue("id"))
+	if showcaseID != "showcase_attention" {
+		writeErr(w, http.StatusNotFound, "未找到该内置示范样片")
+		return
+	}
+
+	var req struct {
+		UserPrompt string         `json:"userPrompt"`
+		Options    *PosterOptions `json:"options,omitempty"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "无效的 JSON 请求")
+		return
+	}
+	prompt := strings.TrimSpace(req.UserPrompt)
+	if prompt == "" {
+		writeErr(w, http.StatusBadRequest, "请填写具体的修改意见")
+		return
+	}
+
+	var zipBytes []byte
+	if s.Cfg.WebDir != "" {
+		zipBytes, err = os.ReadFile(filepath.Join(s.Cfg.WebDir, "showcase", "attention-source.zip"))
+	} else if s.WebFS != nil {
+		zipBytes, err = fs.ReadFile(s.WebFS, "web/showcase/attention-source.zip")
+	}
+	if err != nil || len(zipBytes) == 0 {
+		writeErr(w, http.StatusInternalServerError, "读取内置示范样片源码包失败")
+		return
+	}
+
+	savedKind, savedRel, origName, saveErr := s.saveUploadedPaper(bytes.NewReader(zipBytes), "attention-poster-seed.zip")
+	if saveErr != nil {
+		writeErr(w, http.StatusInternalServerError, saveErr.Error())
+		return
+	}
+
+	opts := PosterOptions{
+		Engine:      "tikzposter",
+		PaperSize:   "a0",
+		Orientation: "landscape",
+		Columns:     3,
+		Palette:     "academic-blue",
+		Language:    "zh",
+		Density:     "balanced",
+		ExtraNotes:  prompt,
+	}
+	if req.Options != nil {
+		opts = *req.Options
+		opts.ExtraNotes = prompt
+	}
+
+	proj, aj, err := s.Store.CreateProjectAndQueueJob(r.Context(), CreateProjectInput{
+		Title:        "Attention Is All You Need（微调定制版）",
+		InputKind:    savedKind,
+		ArxivID:      "1706.03762",
+		PaperURL:     "https://arxiv.org/abs/1706.03762",
+		InputFileRel: savedRel,
+		UploadedName: origName,
+		Options:      opts,
+		Actor:        actor,
+	})
+	if err != nil {
+		_ = os.Remove(filepath.Join(s.Cfg.InputsDir, filepath.FromSlash(savedRel)))
+		var insErr *InsufficientCreditsError
+		if errors.As(err, &insErr) {
+			writeJSON(w, http.StatusPaymentRequired, map[string]any{
+				"error":     insErr.Error(),
+				"code":      "INSUFFICIENT_CREDITS",
+				"required":  insErr.Required,
+				"available": insErr.Available,
+			})
+			return
+		}
+		if errors.Is(err, ErrTooManyActiveJobs) {
+			writeErr(w, http.StatusTooManyRequests, "您当前已有 3 个任务正在进行中，请稍候再试")
+			return
+		}
+		writeErr(w, http.StatusInternalServerError, "创建微调任务失败: "+err.Error())
+		return
+	}
+
+	s.Hub.OnJobQueued(aj)
+	prof, _, _, _ := s.resolveActor(nil, r)
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"ok":      true,
+		"project": proj,
+		"job":     aj,
+		"me":      prof,
+	})
 }
 
 func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request) {

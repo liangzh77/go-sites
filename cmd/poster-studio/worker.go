@@ -460,7 +460,35 @@ func (wm *WorkspaceManager) runGit(ctx context.Context, dir string, args ...stri
 
 // ── Prompt Builder ────────────────────────────────────────────────────────────
 
-func BuildPosterExecutionPrompt(job *ClaimedJob, tectonicBin string) string {
+// promoteSeedPosterIfPresent checks if input/paper_src/poster.tex already exists (e.g. when revising from a showcase seed bundle)
+// and promotes its files to jobDir root so the agent edits the existing poster directly instead of starting from scratch.
+func promoteSeedPosterIfPresent(jobDir string) bool {
+	seedTex := filepath.Join(jobDir, "input", "paper_src", "poster.tex")
+	rootTex := filepath.Join(jobDir, "poster.tex")
+	if _, err := os.Stat(rootTex); err == nil {
+		return true
+	}
+	if st, err := os.Stat(seedTex); err != nil || st.IsDir() {
+		return false
+	}
+	srcRoot := filepath.Join(jobDir, "input", "paper_src")
+	_ = filepath.WalkDir(srcRoot, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		rel, rErr := filepath.Rel(srcRoot, path)
+		if rErr != nil {
+			return nil
+		}
+		dst := filepath.Join(jobDir, rel)
+		_ = copyFileAtomic(path, dst)
+		return nil
+	})
+	_, err := os.Stat(rootTex)
+	return err == nil
+}
+
+func BuildPosterExecutionPrompt(job *ClaimedJob, tectonicBin string, hasSeedPoster bool) string {
 	o := NormalizePosterOptions(job.Options)
 
 	var sizeSpec string
@@ -519,10 +547,14 @@ func BuildPosterExecutionPrompt(job *ClaimedJob, tectonicBin string) string {
 		tectonicCmd = "tectonic"
 	}
 
-	if job.ActionType == "revise" {
+	if job.ActionType == "revise" || (hasSeedPoster && strings.TrimSpace(o.ExtraNotes) != "") {
 		baseVer := 1
 		if job.BaseVersionNum != nil {
 			baseVer = *job.BaseVersionNum
+		}
+		revText := strings.TrimSpace(job.UserPrompt)
+		if revText == "" {
+			revText = strings.TrimSpace(o.ExtraNotes)
 		}
 		return fmt.Sprintf(`请阅读并遵循 .agents/skills/latex-posters/SKILL.md 的质量规范，在当前工作目录已有的海报源码（poster.tex，基准版本 v%d）基础上进行修改。
 
@@ -1191,6 +1223,8 @@ func (wr *WorkerRunner) executeJob(parentCtx context.Context, job *ClaimedJob) {
 		return
 	}
 
+	hasSeed := promoteSeedPosterIfPresent(jobDir)
+
 	var convID string
 	if wr.CustomExecHook != nil {
 		cid, hErr := wr.CustomExecHook(jobCtx, job, jobDir, func(stage string, pct int, line string) {
@@ -1202,7 +1236,7 @@ func (wr *WorkerRunner) executeJob(parentCtx context.Context, job *ClaimedJob) {
 		}
 		convID = cid
 	} else {
-		prompt := BuildPosterExecutionPrompt(job, wr.Cfg.TectonicBin)
+		prompt := BuildPosterExecutionPrompt(job, wr.Cfg.TectonicBin, hasSeed)
 		agyRes, aErr := RunAgyPoster(jobCtx, AgyRunConfig{
 			AgyBin:     wr.Cfg.AgyBin,
 			Model:      wr.Cfg.AgyModel,

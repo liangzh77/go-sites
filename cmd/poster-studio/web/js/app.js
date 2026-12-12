@@ -291,7 +291,8 @@
       $('linkDownloadZip').href = item.sourceZipUrl;
       $('linkDownloadZip').hidden = !item.sourceZipUrl;
       $('viewerVerPills').hidden = true;
-      $('btnReviseThis').hidden = true;
+      $('btnReviseThis').hidden = false;
+      $('btnReviseThis').onclick = () => switchToRevise(`showcase:${item.id}`, 1);
       return;
     }
 
@@ -387,10 +388,18 @@
 
   function populateRevisionSelects(targetProjId, targetVerNum) {
     const okProjects = state.projects.filter((p) => (p.versions || []).some((v) => v.status === 'succeeded'));
+    const showcaseItems = (state.showcase || []).map((s) => ({
+      id: `showcase:${s.id}`,
+      title: `[内置样片] ${s.title}`,
+      isShowcase: true,
+      versions: [{ versionNum: 1, status: 'succeeded' }],
+    }));
+    const allTargets = [...okProjects, ...showcaseItems];
+
     const emptyHint = $('reviseEmptyHint');
     const ctrls = $('reviseControls');
     const btn = $('btnSubmitRevise');
-    if (!okProjects.length) {
+    if (!allTargets.length) {
       emptyHint.hidden = false;
       ctrls.hidden = true;
       btn.disabled = true;
@@ -401,16 +410,18 @@
     btn.disabled = false;
 
     const pSel = $('selectRevProject');
-    pSel.innerHTML = okProjects.map((p) => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('');
-    if (targetProjId && okProjects.some((p) => p.id === targetProjId)) {
+    pSel.innerHTML = allTargets.map((p) => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('');
+    if (targetProjId && allTargets.some((p) => p.id === targetProjId)) {
       pSel.value = targetProjId;
     }
 
     const updateVers = (preferVer) => {
-      const p = okProjects.find((x) => x.id === pSel.value) || okProjects[0];
+      const p = allTargets.find((x) => x.id === pSel.value) || allTargets[0];
       const okVers = (p.versions || []).filter((v) => v.status === 'succeeded');
       const vSel = $('selectRevBaseVer');
-      vSel.innerHTML = okVers.map((v) => `<option value="${v.versionNum}">版本 v${v.versionNum}</option>`).join('');
+      vSel.innerHTML = okVers.map((v) =>
+        `<option value="${v.versionNum}">${p.isShowcase ? '内置样片基准版 (v1)' : `版本 v${v.versionNum}`}</option>`
+      ).join('');
       if (preferVer && okVers.some((v) => v.versionNum === preferVer)) {
         vSel.value = String(preferVer);
       } else if (okVers.length) {
@@ -427,7 +438,13 @@
     $('createForm').hidden = true;
     $('reviseForm').hidden = false;
     populateRevisionSelects(projId, verNum);
-    $('inputRevPrompt').focus();
+    const input = $('inputRevPrompt');
+    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    input.focus();
+    input.classList.remove('flash-focus');
+    void input.offsetWidth;
+    input.classList.add('flash-focus');
+    showToast('已切换至微调模式，请在左侧输入修改意见后提交');
   }
 
   // ── Forms & Option Interactions ─────────────────────────────
@@ -439,7 +456,10 @@
       $('reviseForm').hidden = true;
     });
     $('tabModeRevise').addEventListener('click', () => {
-      switchToRevise(state.selectedItem?.type === 'project' ? state.selectedItem.id : '', state.selectedItem?.verNum);
+      const targetId = state.selectedItem?.type === 'project'
+        ? state.selectedItem.id
+        : (state.selectedItem?.type === 'showcase' ? `showcase:${state.selectedItem.id}` : '');
+      switchToRevise(targetId, state.selectedItem?.verNum || 1);
     });
 
     $('srcTabLink').addEventListener('click', () => {
@@ -566,23 +586,43 @@
     // Submit Revision
     $('reviseForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (state.me && !state.me.isAdmin && state.me.credits < 10) {
+        if (!state.me.loggedIn) {
+          showToast('当前体验积分不足 10 分，邮箱验证注册可再领 +20 积分！');
+          $('authModal').hidden = false;
+          return;
+        }
+        showToast('可用积分不足 10 分，无法提交微调任务');
+        return;
+      }
       const projId = $('selectRevProject').value;
       const baseVersionNum = Number($('selectRevBaseVer').value || 1);
       const userPrompt = $('inputRevPrompt').value.trim();
       if (!projId || !userPrompt) {
         showToast('请填写具体的修改意见');
+        $('inputRevPrompt').focus();
         return;
       }
       const btn = $('btnSubmitRevise');
       btn.disabled = true;
       try {
-        const res = await apiFetch(`./api/projects/${encodeURIComponent(projId)}/revisions`, {
-          method: 'POST',
-          json: { baseVersionNum, userPrompt },
-        });
+        let res;
+        if (projId.startsWith('showcase:')) {
+          const scId = projId.slice('showcase:'.length);
+          res = await apiFetch(`./api/showcase/${encodeURIComponent(scId)}/revisions`, {
+            method: 'POST',
+            json: { userPrompt },
+          });
+        } else {
+          res = await apiFetch(`./api/projects/${encodeURIComponent(projId)}/revisions`, {
+            method: 'POST',
+            json: { baseVersionNum, userPrompt },
+          });
+        }
         if (res.me) { state.me = res.me; renderMe(); }
         $('inputRevPrompt').value = '';
-        showToast('微调任务已提交（预冻结 10 积分）');
+        await refreshProjects();
+        showToast('微调任务已提交（预冻结 10 积分），正在编译新版本...');
       } catch (err) {
         if (err.data?.code === 'INSUFFICIENT_CREDITS' && state.me && !state.me.loggedIn) {
           $('authModal').hidden = false;
@@ -712,7 +752,8 @@
       }
     });
 
-    $('btnAdminLoginSubmit').addEventListener('click', async () => {
+    $('adminLoginPane').addEventListener('submit', async (e) => {
+      e.preventDefault();
       try {
         await apiFetch('./api/admin/login', {
           method: 'POST',

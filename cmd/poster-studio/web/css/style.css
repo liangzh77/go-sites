@@ -83,6 +83,21 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+@keyframes pulseFocusRing {
+  0% { box-shadow: 0 0 0 0 rgba(31, 111, 178, 0.55); }
+  70% { box-shadow: 0 0 0 8px rgba(31, 111, 178, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(31, 111, 178, 0); }
+}
+
+.flash-focus {
+  animation: pulseFocusRing 0.9s ease-out;
+  border-color: var(--accent-2) !important;
+}
+
 html, body {
   margin: 0;
   padding: 0;

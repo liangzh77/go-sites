@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Poster Studio · 学术研究海报在线工作台</title>
   <meta name="description" content="输入 arXiv 论文链接或上传 PDF / LaTeX 源码，一键编排印刷级学术研究海报（PDF + 可编辑 LaTeX 源码包），支持多版本微调。">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
@@ -343,13 +344,13 @@
         <button type="button" class="close-btn" data-close="adminModal">×</button>
       </div>
 
-      <div id="adminLoginPane">
+      <form id="adminLoginPane">
         <label class="field-label" for="adminPwd">管理员密码</label>
         <div class="code-row">
-          <input id="adminPwd" class="text-input" type="password" placeholder="输入 POSTER_ADMIN_PASSWORD">
-          <button type="button" id="btnAdminLoginSubmit" class="primary-sm-btn">登录</button>
+          <input id="adminPwd" class="text-input" type="password" autocomplete="current-password" placeholder="输入 POSTER_ADMIN_PASSWORD">
+          <button type="submit" id="btnAdminLoginSubmit" class="primary-sm-btn">登录</button>
         </div>
-      </div>
+      </form>
 
       <div id="adminDashPane" hidden>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:flex-end">

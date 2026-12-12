@@ -353,6 +353,69 @@ func TestRemoteWorkerEndToEndAndRevision(t *testing.T) {
 	}
 }
 
+func TestShowcaseDirectRevisionFlow(t *testing.T) {
+	srv, _, _, cfg := newTestPosterEnv(t)
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+
+	cfg.ServerURL = ts.URL
+	tr := NewHTTPTransport(ts.URL, cfg.WorkerToken, 120*time.Millisecond)
+	runner := NewWorkerRunner(cfg, tr)
+
+	var sawPromotedTex bool
+	runner.CustomExecHook = func(ctx context.Context, job *ClaimedJob, jobDir string, report func(stage string, pct int, line string)) (string, error) {
+		if _, err := os.Stat(filepath.Join(jobDir, "poster.tex")); err == nil {
+			sawPromotedTex = true
+		}
+		outDir := filepath.Join(jobDir, "out")
+		_ = os.MkdirAll(outDir, 0o755)
+		_ = os.WriteFile(filepath.Join(outDir, "poster.pdf"), minimalValidPDFBytes(), 0o644)
+		_ = writeDummyPNG(filepath.Join(outDir, "preview.png"), 400, 280)
+		return "conv_showcase_rev", nil
+	}
+
+	wCtx, stop := context.WithCancel(context.Background())
+	defer stop()
+	go runner.Start(wCtx)
+
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+
+	body, _ := json.Marshal(map[string]any{"userPrompt": "把内置样片配色换成学院酒红色"})
+	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/showcase/showcase_attention/revisions", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", ts.URL)
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("showcase revision expected 201, got %d", resp.StatusCode)
+	}
+
+	deadline := time.Now().Add(10 * time.Second)
+	done := false
+	for time.Now().Before(deadline) {
+		r, err := client.Get(ts.URL + "/api/projects")
+		if err == nil {
+			var pList struct {
+				Projects []ProjectDTO `json:"projects"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&pList)
+			r.Body.Close()
+			if len(pList.Projects) == 1 && len(pList.Projects[0].Versions) == 1 && pList.Projects[0].Versions[0].Status == "succeeded" {
+				done = true
+				break
+			}
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if !done || !sawPromotedTex {
+		t.Fatalf("showcase revision did not complete or seed poster.tex was not promoted (done=%v promoted=%v)", done, sawPromotedTex)
+	}
+}
+
 func minimalValidPDFBytes() []byte {
 	// Valid 1-page minimal PDF (> 512 bytes) renderable by CoreGraphics / PDF readers
 	pdf := `%PDF-1.4
