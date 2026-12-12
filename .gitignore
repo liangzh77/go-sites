@@ -1,3 +1,6 @@
+# macOS Finder metadata
+.DS_Store
+
 site-config.js
 .playwright-mcp
 demo-data
@@ -11,7 +14,8 @@ node_modules/
 /sources/*/dist/
 
 # Go build output must never be committed: `go build ./cmd/x` drops a
-# binary next to its sources in cmd/x/x.
+# binary next to its sources in cmd/x/x, or in the repo root.
+/school-ai-demo
 cmd/school-ai-demo/school-ai-demo
 cmd/school-ai-demo/school-ai-demo-data/
 
