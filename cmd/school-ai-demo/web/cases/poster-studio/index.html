@@ -9,7 +9,7 @@
   <link rel="icon" href="../../favicon.svg?v=mark-1">
   <link rel="stylesheet" href="../../app.css">
   <link rel="stylesheet" href="../../case-nav.css">
-  <link rel="stylesheet" href="poster.css?v=2">
+  <link rel="stylesheet" href="poster.css?v=3">
 </head>
 <body>
   <header class="nav case-nav"><a class="brand" href="../../#production"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../../#production">← 全部案例</a></header>
@@ -57,7 +57,9 @@
       <div class="ps-anatomy-grid">
         <figure class="ps-frame" id="posterFrame" tabindex="0" aria-label="学术海报交互热点画框，支持左右方向键切换热点">
           <img src="poster.jpg" width="1400" height="990" alt="Attention Is All You Need 论文生成的 A0 横版三栏学术研究海报样张">
-          <div class="ps-spotlight" id="spotlight" hidden></div>
+          <div class="ps-spotlight-mask" aria-hidden="true">
+            <div class="ps-spotlight" id="spotlight" hidden></div>
+          </div>
         </figure>
 
         <article class="ps-anatomy-card" id="anatomyCard" aria-live="polite">
@@ -194,7 +196,7 @@
     </section>
   </main>
 
-  <script src="poster.js?v=2" defer></script>
+  <script src="poster.js?v=3" defer></script>
   <script>
     if (typeof navigator.sendBeacon === 'function' && /^https?:/.test(location.protocol)) {
       try { navigator.sendBeacon('../../api/visit', location.pathname); } catch (_) {}

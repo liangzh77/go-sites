@@ -67,7 +67,7 @@
     SPOTS.forEach(function (s, idx) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'ps-hotspot';
+      btn.className = 'ps-hotspot' + (s.x < 28 ? ' ps-hotspot--edge-l' : (s.x > 72 ? ' ps-hotspot--edge-r' : ''));
       btn.style.left = s.x + '%';
       btn.style.top = s.y + '%';
       btn.setAttribute('aria-label', '查看排版热点 ' + s.n + '：' + s.name);

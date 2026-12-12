@@ -287,14 +287,24 @@
 
 .ps-frame {
   position: relative;
+  z-index: 4;
   margin: 0;
   background: #ffffff;
   padding: 10px;
   border-radius: var(--ps-r-m);
   border: 1px solid var(--ps-line);
   box-shadow: var(--ps-shadow-card);
-  overflow: hidden;
+  overflow: visible;
   outline: none;
+}
+
+.ps-spotlight-mask {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
 }
 
 .ps-frame:focus-visible {
@@ -378,24 +388,64 @@
 
 .ps-hotspot .ps-tip {
   position: absolute;
-  bottom: calc(100% + 9px);
+  bottom: calc(100% + 10px);
   left: 50%;
   transform: translateX(-50%) translateY(4px);
+  z-index: 10;
   white-space: nowrap;
   background: var(--ps-navy-deep);
   color: #ffffff;
-  font: 600 12px/1.2 var(--ps-f-body);
-  padding: 6px 10px;
-  border-radius: 7px;
+  font: 600 12.5px/1.25 var(--ps-f-body);
+  padding: 7px 12px;
+  border-radius: 8px;
+  box-shadow: 0 8px 22px rgba(9, 34, 65, 0.32);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.18s, transform 0.18s;
+}
+
+.ps-hotspot .ps-tip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--ps-navy-deep);
 }
 
 .ps-hotspot:hover .ps-tip,
 .ps-hotspot:focus-visible .ps-tip {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+@media (max-width: 768px) {
+  .ps-hotspot--edge-l .ps-tip {
+    left: -6px;
+    transform: translateY(4px);
+  }
+  .ps-hotspot--edge-l .ps-tip::after {
+    left: 20px;
+  }
+  .ps-hotspot--edge-l:hover .ps-tip,
+  .ps-hotspot--edge-l:focus-visible .ps-tip {
+    transform: translateY(0);
+  }
+  .ps-hotspot--edge-r .ps-tip {
+    left: auto;
+    right: -6px;
+    transform: translateY(4px);
+  }
+  .ps-hotspot--edge-r .ps-tip::after {
+    left: auto;
+    right: 16px;
+    margin-left: 0;
+  }
+  .ps-hotspot--edge-r:hover .ps-tip,
+  .ps-hotspot--edge-r:focus-visible .ps-tip {
+    transform: translateY(0);
+  }
 }
 
 .ps-anatomy-card {
