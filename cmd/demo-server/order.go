@@ -32,10 +32,6 @@ func (a *app) orderFilePath() string {
 	return filepath.Join(a.dataDir, "order.json")
 }
 
-func isPrivateOrderPage(pageName string) bool {
-	return pageName == "我的" || pageName == "演示"
-}
-
 func sanitizeOrderKeys(raw []string, maxCount int) ([]string, bool) {
 	if len(raw) > maxCount {
 		return nil, false
@@ -88,17 +84,43 @@ func sanitizePageOrder(po pageOrder) (pageOrder, bool) {
 	return cleaned, true
 }
 
-func filterOrderForPublic(pages map[string]pageOrder) map[string]pageOrder {
+func filterOrderForPublic(pages map[string]pageOrder, recommendations map[string]bool) map[string]pageOrder {
 	filtered := make(map[string]pageOrder, len(pages))
 	for pageName, po := range pages {
-		if isPrivateOrderPage(pageName) {
+		if pageName == "演示" {
+			continue
+		}
+		if pageName == "我的" {
+			// Public visitors see recommended items from "我的" on the "推荐" tab,
+			// so only expose the ordering of items explicitly marked recommended.
+			var pubPrivate pageOrder
+			if len(po.Items) > 0 {
+				items := make(map[string][]string)
+				for typeName, list := range po.Items {
+					var kept []string
+					for _, key := range list {
+						if recommendations[key] {
+							kept = append(kept, key)
+						}
+					}
+					if len(kept) > 0 {
+						items[typeName] = kept
+					}
+				}
+				if len(items) > 0 {
+					pubPrivate.Items = items
+				}
+			}
+			if len(pubPrivate.Items) > 0 {
+				filtered[pageName] = pubPrivate
+			}
 			continue
 		}
 		if pageName == "推荐" {
 			var pubPO pageOrder
 			if len(po.Types) > 0 {
 				for _, t := range po.Types {
-					if !isPrivateOrderPage(t) {
+					if t != "演示" {
 						pubPO.Types = append(pubPO.Types, t)
 					}
 				}
@@ -106,7 +128,7 @@ func filterOrderForPublic(pages map[string]pageOrder) map[string]pageOrder {
 			if len(po.Items) > 0 {
 				items := make(map[string][]string, len(po.Items))
 				for t, list := range po.Items {
-					if !isPrivateOrderPage(t) {
+					if t != "演示" {
 						items[t] = append([]string(nil), list...)
 					}
 				}
@@ -177,16 +199,22 @@ func (a *app) saveOrderLocked(pages map[string]pageOrder) error {
 }
 
 func (a *app) handleGetOrder(w http.ResponseWriter, r *http.Request) {
+	authenticated := a.isAuthenticated(r)
+
 	a.mu.Lock()
 	pages, err := a.loadOrderLocked()
+	var recommendations map[string]bool
+	if err == nil && !authenticated {
+		recommendations, err = a.loadRecommendationsLocked()
+	}
 	a.mu.Unlock()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "READ_FAILED", "Unable to read order.")
 		return
 	}
 
-	if !a.isAuthenticated(r) {
-		pages = filterOrderForPublic(pages)
+	if !authenticated {
+		pages = filterOrderForPublic(pages, recommendations)
 	}
 
 	w.Header().Set("Cache-Control", "no-store")

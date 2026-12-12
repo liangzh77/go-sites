@@ -2912,11 +2912,22 @@
                 return pages;
             }
 
+            getRecommendationSourcePages() {
+                const pages = {};
+                Object.entries(WEBPAGES_DATA.pages).forEach(([pageName, pageData]) => {
+                    if (pageName === '张牧作品') {
+                        return;
+                    }
+                    pages[pageName] = this.applyPageOrder(pageName, pageData);
+                });
+                return pages;
+            }
+
             getVisiblePages() {
                 const sourcePages = this.getVisibleSourcePages();
                 const visiblePages = {
                     [this.searchPageName]: this.buildSearchPage(this.getSearchSourcePages(sourcePages), this.searchQuery),
-                    [this.recommendationPageName]: this.buildRecommendationPage(sourcePages),
+                    [this.recommendationPageName]: this.buildRecommendationPage(this.getRecommendationSourcePages()),
                     ...sourcePages
                 };
                 delete visiblePages['张牧作品'];
@@ -3880,11 +3891,14 @@
             }
 
             handleAuthExpired() {
+                const wasAuthenticated = this.isAuthenticated;
                 this.isAuthenticated = false;
                 this.hasStoredAuthSession = false;
                 this.isEditingRecommendations = false;
                 this.demoItems = [];
-                this.stripPrivateOrderOverrides();
+                if (wasAuthenticated) {
+                    this.stripPrivateOrderOverrides();
+                }
                 this.updateAuthButton();
                 const nextPage = [this.privatePageName, this.demoPageName].includes(this.currentTab)
                     ? this.recommendationPageName
@@ -4546,15 +4560,30 @@
             }
 
             stripPrivateOrderOverrides() {
-                delete this.orderOverrides[this.privatePageName];
                 delete this.orderOverrides[this.demoPageName];
+                const priv = this.orderOverrides[this.privatePageName];
+                if (priv && priv.items && typeof priv.items === 'object') {
+                    const keptItems = {};
+                    Object.entries(priv.items).forEach(([typeName, list]) => {
+                        const kept = (Array.isArray(list) ? list : []).filter(key => this.recommendationOverrides[key] === true);
+                        if (kept.length > 0) {
+                            keptItems[typeName] = kept;
+                        }
+                    });
+                    if (Object.keys(keptItems).length > 0) {
+                        this.orderOverrides[this.privatePageName] = { items: keptItems };
+                    } else {
+                        delete this.orderOverrides[this.privatePageName];
+                    }
+                } else {
+                    delete this.orderOverrides[this.privatePageName];
+                }
                 const rec = this.orderOverrides[this.recommendationPageName];
                 if (rec) {
                     if (Array.isArray(rec.types)) {
-                        rec.types = rec.types.filter(t => t !== this.privatePageName && t !== this.demoPageName);
+                        rec.types = rec.types.filter(t => t !== this.demoPageName);
                     }
                     if (rec.items && typeof rec.items === 'object') {
-                        delete rec.items[this.privatePageName];
                         delete rec.items[this.demoPageName];
                     }
                 }
@@ -5126,7 +5155,7 @@
                 this.generateTable(
                     tableBodyId,
                     navListId,
-                    this.buildRecommendationPage(this.getVisibleSourcePages()),
+                    this.buildRecommendationPage(this.getRecommendationSourcePages()),
                     this.recommendationPageName
                 );
 

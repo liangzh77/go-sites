@@ -61,6 +61,15 @@ func TestOrderPublicReadAuthWriteAndPrivacyFilter(t *testing.T) {
 		t.Fatalf("PATCH 2 status = %d, body = %s", rec2.Code, rec2.Body.String())
 	}
 
+	// Mark only Motion Studio as recommended; AI 雷达 stays unrecommended private.
+	recPatch := httptest.NewRequest(http.MethodPatch, "/api/demo/recommendations", strings.NewReader(`{"key":"Motion Studio::https://liangz77.cn/motion-studio/","recommended":true}`))
+	recPatch.AddCookie(sessionCookie)
+	recPatchRec := httptest.NewRecorder()
+	handler.ServeHTTP(recPatchRec, recPatch)
+	if recPatchRec.Code != http.StatusOK {
+		t.Fatalf("recommendations PATCH status = %d, body = %s", recPatchRec.Code, recPatchRec.Body.String())
+	}
+
 	patchPrivate := httptest.NewRequest(http.MethodPatch, "/api/demo/order", strings.NewReader(`{"page":"我的","type":"应用","items":["Motion Studio::https://liangz77.cn/motion-studio/","AI 雷达::https://liangz77.cn/ai-radar/"]}`))
 	patchPrivate.AddCookie(sessionCookie)
 	recPrivate := httptest.NewRecorder()
@@ -69,7 +78,15 @@ func TestOrderPublicReadAuthWriteAndPrivacyFilter(t *testing.T) {
 		t.Fatalf("PATCH private status = %d, body = %s", recPrivate.Code, recPrivate.Body.String())
 	}
 
-	patchRecPage := httptest.NewRequest(http.MethodPatch, "/api/demo/order", strings.NewReader(`{"page":"推荐","types":["我的","AI工具"],"type":"我的","items":["Secret::https://secret.test"]}`))
+	patchDemo := httptest.NewRequest(http.MethodPatch, "/api/demo/order", strings.NewReader(`{"page":"演示","type":"演示","items":["demo::secret-demo"]}`))
+	patchDemo.AddCookie(sessionCookie)
+	recDemo := httptest.NewRecorder()
+	handler.ServeHTTP(recDemo, patchDemo)
+	if recDemo.Code != http.StatusOK {
+		t.Fatalf("PATCH demo status = %d, body = %s", recDemo.Code, recDemo.Body.String())
+	}
+
+	patchRecPage := httptest.NewRequest(http.MethodPatch, "/api/demo/order", strings.NewReader(`{"page":"推荐","types":["我的","演示","AI工具"],"type":"我的","items":["Motion Studio::https://liangz77.cn/motion-studio/"]}`))
 	patchRecPage.AddCookie(sessionCookie)
 	recRecPage := httptest.NewRecorder()
 	handler.ServeHTTP(recRecPage, patchRecPage)
@@ -77,7 +94,8 @@ func TestOrderPublicReadAuthWriteAndPrivacyFilter(t *testing.T) {
 		t.Fatalf("PATCH rec page status = %d, body = %s", recRecPage.Code, recRecPage.Body.String())
 	}
 
-	// 4. Unauthenticated GET across fresh app instance sees public order, NEVER private pages or private subkeys in 推荐.
+	// 4. Unauthenticated GET across fresh app instance sees public order, recommended items from 我的,
+	// and NEVER non-recommended private items or 演示.
 	a2 := newRecommendationsTestApp(t, dataDir)
 	pubReq := httptest.NewRequest(http.MethodGet, "/api/demo/order", nil)
 	pubRec := httptest.NewRecorder()
@@ -89,8 +107,11 @@ func TestOrderPublicReadAuthWriteAndPrivacyFilter(t *testing.T) {
 	if err := json.NewDecoder(pubRec.Body).Decode(&pubPayload); err != nil {
 		t.Fatal(err)
 	}
-	if _, leaked := pubPayload.Pages["我的"]; leaked {
-		t.Fatalf("unauthenticated GET leaked private page: %#v", pubPayload.Pages)
+	if _, leaked := pubPayload.Pages["演示"]; leaked {
+		t.Fatalf("unauthenticated GET leaked 演示 page: %#v", pubPayload.Pages)
+	}
+	if want := []string{"Motion Studio::https://liangz77.cn/motion-studio/"}; !reflect.DeepEqual(pubPayload.Pages["我的"].Items["应用"], want) {
+		t.Fatalf("public 我的 items = %#v, want only recommended %#v", pubPayload.Pages["我的"].Items["应用"], want)
 	}
 	if want := []string{"AI绘画", "AI模型"}; !reflect.DeepEqual(pubPayload.Pages["AI工具"].Types, want) {
 		t.Fatalf("AI工具 types = %#v, want %#v", pubPayload.Pages["AI工具"].Types, want)
@@ -98,11 +119,11 @@ func TestOrderPublicReadAuthWriteAndPrivacyFilter(t *testing.T) {
 	if want := []string{"Claude::claude.ai", "ChatGPT::chatgpt.com"}; !reflect.DeepEqual(pubPayload.Pages["AI工具"].Items["AI模型"], want) {
 		t.Fatalf("AI工具 items = %#v, want %#v", pubPayload.Pages["AI工具"].Items["AI模型"], want)
 	}
-	if want := []string{"AI工具"}; !reflect.DeepEqual(pubPayload.Pages["推荐"].Types, want) {
+	if want := []string{"我的", "AI工具"}; !reflect.DeepEqual(pubPayload.Pages["推荐"].Types, want) {
 		t.Fatalf("推荐 public types = %#v, want %#v", pubPayload.Pages["推荐"].Types, want)
 	}
-	if _, leaked := pubPayload.Pages["推荐"].Items["我的"]; leaked {
-		t.Fatalf("推荐 public items leaked 我的: %#v", pubPayload.Pages["推荐"].Items)
+	if want := []string{"Motion Studio::https://liangz77.cn/motion-studio/"}; !reflect.DeepEqual(pubPayload.Pages["推荐"].Items["我的"], want) {
+		t.Fatalf("推荐 public 我的 items = %#v, want %#v", pubPayload.Pages["推荐"].Items["我的"], want)
 	}
 
 	// 5. Authenticated GET sees both public and private pages intact.
