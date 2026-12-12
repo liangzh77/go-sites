@@ -1,69 +1,159 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Figure Studio · Design Tokens
+   Aesthetic: Editorial Scientific Atelier
+   ─ Nature / Cell 期刊编辑部 × 精密科研仪器工作台
+   ─ Light: Paper Ivory · Slate Ink · Deep Botanical Teal · Warm Amber Gold
+   ─ Dark : Obsidian Lab · Luminous Teal · Champagne Gold
+   ═══════════════════════════════════════════════════════════════════════ */
+
 :root,
 [data-resolved-theme="light"] {
-  --bg-0: #f6f7f9;
-  --bg-1: #ffffff;
-  --bg-2: #f0f2f6;
-  --bg-elev: #ffffff;
-  --border: #e2e6ee;
-  --border-strong: #cbd3e1;
-  --fg-0: #0f172a;
-  --fg-1: #334155;
-  --fg-2: #64748b;
-  --brand: #0f766e;
-  --brand-soft: rgba(15, 118, 110, 0.1);
-  --brand-hover: #0d9488;
-  --accent: #c27803;
-  --accent-soft: rgba(217, 119, 6, 0.12);
-  --ok: #059669;
-  --ok-soft: rgba(5, 150, 105, 0.12);
-  --run: #2563eb;
-  --run-soft: rgba(37, 99, 235, 0.12);
-  --danger: #dc2626;
-  --danger-soft: rgba(220, 38, 38, 0.1);
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 10px 30px rgba(15, 23, 42, 0.09);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color-scheme: light;
+
+  /* ── Paper Ivory surfaces ── */
+  --bg-0: #f3f0e8;            /* page · 温润学术纸张 */
+  --bg-1: #faf8f2;            /* panel · 陶瓷白 */
+  --bg-2: #ece7da;            /* inset · 羊皮纸凹陷层 */
+  --bg-elev: #fffdf7;         /* modal / popover · 最亮纸面 */
+  --paper-tint: rgba(20, 90, 80, 0.028);
+
+  /* ── Hairline borders ── */
+  --border: #e2dbc9;
+  --border-strong: #c9bfa6;
+  --rule: #d8d1be;            /* editorial hairline rules */
+
+  /* ── Slate Ink text ── */
+  --fg-0: #1e2a2e;
+  --fg-1: #4a585e;
+  --fg-2: #7d8a90;
+  --fg-faint: #a8b1b5;
+
+  /* ── Deep Botanical Teal ── */
+  --brand: #0e5f55;
+  --brand-deep: #0a4a42;
+  --brand-hover: #14776a;
+  --brand-soft: rgba(14, 95, 85, 0.085);
+  --brand-line: rgba(14, 95, 85, 0.35);
+  --on-brand: #f6fbf9;
+
+  /* ── Warm Amber Gold (积分色) ── */
+  --accent: #9a6b12;
+  --accent-bright: #b9831c;
+  --accent-soft: rgba(154, 107, 18, 0.11);
+  --accent-line: rgba(154, 107, 18, 0.4);
+
+  /* ── Status ── */
+  --ok: #2e7d52;
+  --ok-soft: rgba(46, 125, 82, 0.11);
+  --run: #3563a8;
+  --run-soft: rgba(53, 99, 168, 0.1);
+  --danger: #b23a2c;
+  --danger-soft: rgba(178, 58, 44, 0.09);
+
+  /* ── Shadows · 柔和环境阴影 ── */
+  --shadow-xs: 0 1px 2px rgba(38, 32, 18, 0.05);
+  --shadow-sm: 0 1px 3px rgba(38, 32, 18, 0.06), 0 1px 1px rgba(38, 32, 18, 0.04);
+  --shadow-md: 0 2px 6px rgba(38, 32, 18, 0.06), 0 14px 34px -12px rgba(38, 32, 18, 0.16);
+  --shadow-lg: 0 4px 12px rgba(38, 32, 18, 0.08), 0 28px 64px -20px rgba(38, 32, 18, 0.28);
+  --shadow-pop: 0 2px 8px rgba(38, 32, 18, 0.08), 0 20px 48px -16px rgba(38, 32, 18, 0.24);
+
+  /* ── Radii ── */
+  --radius-xs: 6px;
+  --radius-sm: 9px;
+  --radius-md: 13px;
+  --radius-lg: 17px;
+
+  /* ── Typography · 纯系统高级字体栈，零外部依赖 ── */
+  --font-display: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 }
 
 [data-resolved-theme="dark"] {
-  --bg-0: #0b0e14;
-  --bg-1: #121721;
-  --bg-2: #19202e;
-  --bg-elev: #161c28;
-  --border: #252f42;
-  --border-strong: #374560;
-  --fg-0: #f1f5f9;
-  --fg-1: #cbd5e1;
-  --fg-2: #94a3b8;
-  --brand: #14b8a6;
-  --brand-soft: rgba(20, 184, 166, 0.14);
-  --brand-hover: #2dd4bf;
-  --accent: #f59e0b;
-  --accent-soft: rgba(245, 158, 11, 0.15);
-  --ok: #10b981;
-  --ok-soft: rgba(16, 185, 129, 0.15);
-  --run: #3b82f6;
-  --run-soft: rgba(59, 130, 246, 0.16);
-  --danger: #f87171;
-  --danger-soft: rgba(248, 113, 113, 0.14);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+
+  /* ── Obsidian Lab surfaces ── */
+  --bg-0: #0a0d0f;            /* 黑曜石暗场 */
+  --bg-1: #11161a;
+  --bg-2: #1a2126;
+  --bg-elev: #151b20;
+  --paper-tint: rgba(64, 220, 196, 0.02);
+
+  --border: #232c32;
+  --border-strong: #37434c;
+  --rule: #2a343b;
+
+  --fg-0: #e8ebe9;
+  --fg-1: #adbabf;
+  --fg-2: #78868d;
+  --fg-faint: #4d5a61;
+
+  /* ── Luminous Teal ── */
+  --brand: #33c6b2;
+  --brand-deep: #23a292;
+  --brand-hover: #55dcc7;
+  --brand-soft: rgba(51, 198, 178, 0.12);
+  --brand-line: rgba(51, 198, 178, 0.38);
+  --on-brand: #06201b;
+
+  /* ── Champagne Gold ── */
+  --accent: #d9b269;
+  --accent-bright: #ecc984;
+  --accent-soft: rgba(217, 178, 105, 0.13);
+  --accent-line: rgba(217, 178, 105, 0.42);
+
+  --ok: #46b981;
+  --ok-soft: rgba(70, 185, 129, 0.13);
+  --run: #6d9be0;
+  --run-soft: rgba(109, 155, 224, 0.13);
+  --danger: #e06a58;
+  --danger-soft: rgba(224, 106, 88, 0.13);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.4), 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 4px 14px rgba(0, 0, 0, 0.45), 0 32px 72px -20px rgba(0, 0, 0, 0.72);
+  --shadow-pop: 0 2px 10px rgba(0, 0, 0, 0.45), 0 24px 56px -16px rgba(0, 0, 0, 0.68);
 }
 
+/* ── Base reset ─────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
+
 html, body {
   margin: 0; padding: 0;
-  background: var(--bg-0);
   color: var(--fg-0);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
+
+body {
+  background:
+    radial-gradient(1200px 500px at 85% -10%, var(--paper-tint), transparent 60%),
+    radial-gradient(900px 420px at -10% 110%, var(--paper-tint), transparent 55%),
+    var(--bg-0);
+  background-attachment: fixed;
+}
+
 button, input, textarea, select { font-family: inherit; font-size: inherit; color: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
+
+/* 等宽数字：所有积分 / 计数 / 编号统一 tabular-nums */
+.pc-num, .pc-freeze, .tab-count, .bs-cost, .lp-delta,
+.fig-score-float, .stat-card strong, #lp-balance,
+input[type="number"], #auth-code {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+::selection { background: var(--brand-soft); color: var(--fg-0); }
+
+/* 细滚动条 */
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+*::-webkit-scrollbar-track { background: transparent; }

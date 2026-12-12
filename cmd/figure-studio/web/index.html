@@ -198,8 +198,8 @@
   <div id="ledger-popover" class="popover" hidden>
     <div class="lp-head">
       <div>
-        <div style="font-size:12px;color:var(--fg-2)">当前可用积分</div>
-        <strong style="font-size:20px;font-family:var(--font-mono);color:var(--accent)">✦ <span id="lp-balance">0</span></strong>
+        <div class="lp-label">当前可用积分</div>
+        <strong class="lp-balance-val">✦ <span id="lp-balance">0</span></strong>
       </div>
       <button type="button" id="lp-close" class="btn btn-sm">关闭</button>
     </div>
@@ -215,10 +215,8 @@
     <div class="modal" role="dialog" aria-modal="true">
       <button type="button" class="modal-close" data-close="auth-overlay">×</button>
       <span class="am-badge">✦ 首次注册立赠 50 积分（可生 5 张图）</span>
-      <h2 style="margin:0 0 6px;font-size:19px;">邮箱验证注册 / 登录</h2>
-      <p style="margin:0 0 14px;font-size:12.5px;color:var(--fg-2);">
-        每台设备仅限绑定一个邮箱账号（防刷机制）。已有账号请输入原绑定邮箱登录。
-      </p>
+      <h2 class="modal-title">邮箱验证注册 / 登录</h2>
+      <p class="modal-desc">每台设备仅限绑定一个邮箱账号（防刷机制）。已有账号请输入原绑定邮箱登录。</p>
       <div id="auth-error" class="am-error" hidden></div>
       <div id="auth-dev-code" class="dev-code-box" hidden></div>
 
@@ -249,8 +247,8 @@
   <div id="admin-gate-overlay" class="modal-overlay" hidden>
     <div class="modal" role="dialog" aria-modal="true">
       <button type="button" class="modal-close" data-close="admin-gate-overlay">×</button>
-      <h2 style="margin:0 0 8px;font-size:18px;">管理员后台验证</h2>
-      <p style="margin:0 0 14px;font-size:12.5px;color:var(--fg-2);">用于查看用户与一机一号绑定状态、手动赠分或为换机用户解绑设备。</p>
+      <h2 class="modal-title">管理员后台验证</h2>
+      <p class="modal-desc">用于查看用户与一机一号绑定状态、手动赠分或为换机用户解绑设备。</p>
       <div id="admin-gate-err" class="am-error" hidden></div>
       <input id="admin-password-input" class="input" type="password" placeholder="输入 FIGURE_ADMIN_PASSWORD" style="margin-bottom:14px;" />
       <button type="button" id="btn-admin-login" class="btn btn-primary" style="width:100%;">进入管理后台</button>
@@ -261,7 +259,7 @@
   <section id="admin-portal" class="admin-portal" hidden>
     <div style="display:flex;justify-content:space-between;align-items:center;">
       <div>
-        <h1 style="margin:0;font-size:22px;">Figure Studio · 管理员后台</h1>
+        <h1>Figure Studio · 管理员后台</h1>
         <span style="font-size:13px;color:var(--fg-2);">无付费模块 · 支持查看算力状态、手动加减积分与设备解绑</span>
       </div>
       <div style="display:flex;gap:8px;">

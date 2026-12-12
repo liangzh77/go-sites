@@ -83,6 +83,81 @@
     return SKILLS.find((s) => s.id === id) || SKILLS[0];
   }
 
+  // ── 1.5 滑动胶囊指示器（Sliding Pill Indicator）─────────────────────────
+  // 用选中按钮的 offsetLeft / offsetWidth 驱动绝对定位滑块，
+  // 配合 CSS cubic-bezier(0.34, 1.35, 0.64, 1) 获得弹性滑行手感。
+  const gliderUpdaters = [];
+  function setupGlider(host, activeSel) {
+    if (!host) return;
+    const glider = document.createElement("span");
+    glider.className = "seg-glider no-anim";
+    glider.setAttribute("aria-hidden", "true");
+    host.prepend(glider);
+    gliderUpdaters.push(() => {
+      const active = host.querySelector(activeSel);
+      if (!active) { glider.style.opacity = "0"; return; }
+      glider.style.opacity = "1";
+      glider.style.left = `${active.offsetLeft}px`;
+      glider.style.width = `${active.offsetWidth}px`;
+    });
+    // 首次定位不播放滑动动画，随后恢复过渡
+    requestAnimationFrame(() => {
+      refreshGliders();
+      requestAnimationFrame(() => glider.classList.remove("no-anim"));
+    });
+  }
+  function refreshGliders() {
+    gliderUpdaters.forEach((u) => u());
+  }
+
+  // 柔和淡入上移（220ms）：移除再强制重排后重挂类名，保证重复触发
+  function replaySwap(el) {
+    if (!el) return;
+    el.classList.remove("swap-anim");
+    void el.offsetWidth;
+    el.classList.add("swap-anim");
+  }
+
+  // 画廊卡片：鼠标跟随径向柔光（驱动 CSS 变量 --mx / --my）
+  function attachCardGlow(card) {
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${(e.clientX - r.left).toFixed(1)}px`);
+      card.style.setProperty("--my", `${(e.clientY - r.top).toFixed(1)}px`);
+    });
+  }
+
+  // 灯箱交互式放大镜：点击 1x ↔ 1.85x，放大态 transform-origin 跟随指针
+  function attachLightboxZoom() {
+    const box = $("lightbox-content").querySelector(".lightbox-img-box");
+    const img = box ? box.querySelector("img") : null;
+    if (!box || !img) return;
+    box.classList.add("zoomable");
+    const badge = document.createElement("span");
+    badge.className = "zoom-badge";
+    badge.textContent = "点击放大检视细节";
+    box.appendChild(badge);
+    const setOrigin = (e) => {
+      const r = box.getBoundingClientRect();
+      const x = Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100));
+      const y = Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100));
+      img.style.transformOrigin = `${x.toFixed(2)}% ${y.toFixed(2)}%`;
+    };
+    box.addEventListener("click", (e) => {
+      if (e.target.closest("a, button")) return;
+      setOrigin(e);
+      const zoomed = box.classList.toggle("is-zoomed");
+      badge.textContent = zoomed ? "点击还原" : "点击放大检视细节";
+      badge.classList.toggle("is-on", zoomed);
+    });
+    box.addEventListener("pointermove", (e) => {
+      if (!box.classList.contains("is-zoomed")) return;
+      img.classList.add("no-anim"); // 平移跟手，不被缩放过渡拖慢
+      setOrigin(e);
+    });
+    box.addEventListener("pointerleave", () => img.classList.remove("no-anim"));
+  }
+
   // ── 2. Render Skill Select, Work Mode Switch & Dynamic Options ────────────
   function renderSkillSelect() {
     const sel = $("skill-select");
@@ -118,6 +193,7 @@
       $("inspiration-chips").hidden = false;
       $("submit-label").textContent = "开始生成论文插画";
     }
+    refreshGliders();
   }
 
   function renderReviseSelectors() {
@@ -266,6 +342,15 @@
       btn.onclick = () => {
         const ins = sk.inspirations[Number(btn.dataset.idx)];
         if (ins) $("user-prompt").value = ins.prompt;
+        // 描述框青色光晕脉冲 + 被点中 chip 的确认回弹反馈
+        const ta = $("user-prompt");
+        ta.classList.remove("prompt-pulse");
+        void ta.offsetWidth;
+        ta.classList.add("prompt-pulse");
+        ta.addEventListener("animationend", () => ta.classList.remove("prompt-pulse"), { once: true });
+        btn.classList.remove("chip-confirm");
+        void btn.offsetWidth;
+        btn.classList.add("chip-confirm");
       };
     });
   }
@@ -378,13 +463,15 @@
           <p class="fig-desc">${esc(s.accuracyMechanism)}</p>
           <div class="fig-foot">
             <div class="badge-row"><span class="mini-tag">${esc(s.badge)}</span></div>
-            <span style="color:var(--brand);font-weight:600;">查看准确性报告 →</span>
+            <span class="fig-cta">查看准确性报告 →</span>
           </div>
         </div>
       </article>
     `).join("");
 
-    grid.querySelectorAll(".fig-card").forEach((card) => {
+    grid.querySelectorAll(".fig-card").forEach((card, i) => {
+      card.style.animationDelay = `${Math.min(i * 60, 420)}ms`; // 交错渐入
+      attachCardGlow(card);
       card.onclick = () => openShowcaseLightbox(card.dataset.showcase);
     });
   }
@@ -474,15 +561,18 @@
                 ${latest.svgUrl ? `<span class="mini-tag">SVG</span>` : ""}
                 ${latest.pptxUrl ? `<span class="mini-tag">PPTX</span>` : ""}
               </div>
-              <span style="color:var(--brand);font-weight:600;">查看详情 →</span>
+              <span class="fig-cta">查看详情 →</span>
             </div>
           </div>
         </article>`;
     }).join("");
 
-    histGrid.querySelectorAll(".fig-card").forEach((card) => {
+    histGrid.querySelectorAll(".fig-card").forEach((card, i) => {
+      card.style.animationDelay = `${Math.min(i * 60, 420)}ms`; // 交错渐入
+      attachCardGlow(card);
       card.onclick = () => openProjectLightbox(card.dataset.proj);
     });
+    refreshGliders(); // 历史计数角标宽度可能变化
   }
 
   function applyWallMode() {
@@ -491,6 +581,7 @@
     });
     $("showcase-wall-section").hidden = state.wallMode === "history";
     $("history-wall-section").hidden = state.wallMode === "showcase";
+    refreshGliders();
   }
 
   // ── 4. Lightboxes ─────────────────────────────────────────────────────────
@@ -516,6 +607,7 @@
         </div>
       </div>`;
     $("lightbox-overlay").hidden = false;
+    attachLightboxZoom();
     $("lb-use-skill").onclick = () => {
       $("lightbox-overlay").hidden = true;
       state.workMode = "create";
@@ -525,6 +617,9 @@
       renderSkillOptions();
       renderInspirations();
       renderWorkMode();
+      replaySwap($("skill-info-box"));
+      replaySwap($("skill-options-container"));
+      replaySwap($("create-mode-fields"));
       if (s.inspirations && s.inspirations[0]) {
         $("user-prompt").value = s.inspirations[0].prompt;
       }
@@ -582,6 +677,7 @@
           enterReviseMode(p, activeVer);
         };
       }
+      attachLightboxZoom();
     };
 
     render();
@@ -856,6 +952,12 @@
 
   // ── 9. Wire Events & Boot ─────────────────────────────────────────────────
   function wireUI() {
+    // 三处滑动胶囊指示器：画廊切换 / 主题三段 / 创作模式
+    setupGlider(document.querySelector(".wall-tabs"), '.wall-tab[aria-selected="true"]');
+    setupGlider($("theme-switcher"), '.theme-seg-opt[aria-checked="true"]');
+    setupGlider(document.querySelector(".mode-switch"), '.mode-btn[aria-selected="true"]');
+    window.addEventListener("resize", refreshGliders);
+
     document.querySelectorAll(".wall-tab").forEach((t) => {
       t.onclick = () => { state.wallMode = t.dataset.wall; applyWallMode(); };
     });
@@ -863,6 +965,8 @@
       b.onclick = () => {
         state.workMode = b.dataset.mode;
         renderWorkMode();
+        replaySwap($("create-mode-fields"));
+        replaySwap($("revise-mode-fields"));
       };
     });
     $("skill-select").onchange = (e) => {
@@ -872,6 +976,8 @@
       renderSkillSelect();
       renderSkillOptions();
       renderInspirations();
+      replaySwap($("skill-info-box"));
+      replaySwap($("skill-options-container"));
     };
     $("revise-project-select").onchange = (e) => {
       state.reviseProjectId = e.target.value;
@@ -917,6 +1023,7 @@
       $("theme-switcher").querySelectorAll(".theme-seg-opt").forEach((b) => {
         b.setAttribute("aria-checked", String(b.dataset.theme === pref));
       });
+      refreshGliders();
     }
     applyTheme(document.documentElement.dataset.themePref || "system");
     $("theme-switcher").querySelectorAll(".theme-seg-opt").forEach((b) => {
