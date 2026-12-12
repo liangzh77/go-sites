@@ -409,6 +409,13 @@
 
   DEMOS.unshift(...FDE_CASES);
   DEMOS.push(...TRADE_CASES, ...ACCOUNTING_CASES, {
+    key: 'motion-studio', cat: 'production', cover: 'motion', title: 'Motion Studio · 动态视频',
+    glyph: '动效', typeLabel: '在线工作台',
+    desc: '从 24 款参考动效里挑一种风格，定好主题、时长与横竖画幅，在线渲染 1080p 动态视频；还能对着成品按版本继续改细节，直接下载 MP4。',
+    tags: () => ['24 款参考风格', { text: '多版本迭代 MP4', outline: true }],
+    note: () => '支持 9:16 竖屏 / 16:9 横屏', cta: '介绍与体验',
+    open: () => { window.location.href = BASE + '/production/motion-studio/'; },
+  }, {
     key: 'pop-sticker-studio', cat: 'production', cover: 'stickers', title: '波普贴纸工作室',
     glyph: '贴纸', typeLabel: 'Agent Skill', keepTypeEnglish: true, desc: '先画贴纸，再用代码编排动作。同一套素材可以做成滚动互动网页，也可以导出 MP4。',
     tags: () => ['互动网页', { text: '视频', outline: true }],
@@ -472,7 +479,9 @@
       const t = typeof raw === 'string' ? { text: raw } : raw;
       return `<span class="tg${t.outline ? ' o' : ''}">${escapeHTML(t.text)}</span>`;
     }).join('');
-    const cover = d.cover === 'ink'
+    const cover = d.cover === 'motion'
+      ? '<img class="shot" src="production/motion-studio/poster.jpg" alt="" width="190" height="107" loading="lazy">'
+      : d.cover === 'ink'
       ? '<img class="shot" src="production/ink-story-film/snow-night-visit/poster.jpg" alt="" width="190" height="107" loading="lazy">'
       : d.cover === 'stickers'
       ? '<img class="shot" src="production/pop-sticker-studio/style-board.jpg" alt="" width="190" height="107" loading="lazy">'

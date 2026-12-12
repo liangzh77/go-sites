@@ -117,6 +117,24 @@ class CasesTest(unittest.TestCase):
             self.assertNotIn(banned, page, f'banned accusation word {banned} in citation-check html')
             self.assertNotIn(banned, js, f'banned accusation word {banned} in citation-check js')
 
+    def test_motion_studio_production_card_and_detail_page(self):
+        app_js = (WEB / 'app.js').read_text()
+        page = (WEB / 'production' / 'motion-studio' / 'index.html').read_text()
+        self.assertIn("key: 'motion-studio'", app_js)
+        self.assertIn("BASE + '/production/motion-studio/'", app_js)
+        self.assertIn('production/motion-studio/poster.jpg', app_js)
+        for text in [
+            'href="../../#production"',
+            'src="../../logo.svg"',
+            'href="../../case-nav.css"',
+            'https://liangz77.cn/motion-studio/',
+            'workbench.jpg',
+            '24 款',
+            'Remotion + FFmpeg',
+        ]:
+            self.assertIn(text, page)
+        self.assertNotIn('target="_blank"', page.split('</header>')[0])
+
     def test_fde_pages_content_and_anonymization(self):
         p0a = (WEB / 'fde' / 'auto-video-editing' / 'index.html').read_text()
         p0b = (WEB / 'fde' / 'ai-team-transformation' / 'index.html').read_text()
