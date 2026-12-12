@@ -197,6 +197,15 @@
     { key: 'production', label: '制作' },
     { key: 'tools', label: '工具' },
   ];
+  const demoCats = (d) => Array.isArray(d.cats) && d.cats.length ? d.cats : (d.cat ? [d.cat] : []);
+
+  const FDE_EXTRA_CATS = {
+    'fde-auto-video-editing': ['production'],
+    'fde-influencer-pipeline': ['trade'],
+    'fde-logistics-loading': ['trade'],
+    'fde-ecommerce-inventory-ads': ['trade'],
+    'fde-trade-local-agent': ['trade'],
+  };
 
   const FDE_CASES = [
     [
@@ -299,7 +308,9 @@
       '15 个团队 · 业务确认省钱才算验收',
     ],
   ].map(([key, title, glyph, desc, coverText, cardTags, cardNote]) => ({
-    key, title, glyph, desc, cat: 'fde', cover: 'fde', coverText,
+    key, title, glyph, desc, cat: 'fde',
+    cats: ['fde', ...(FDE_EXTRA_CATS[key] || [])],
+    cover: 'fde', coverText,
     typeLabel: 'FDE 实战案例',
     tags: () => cardTags,
     note: () => cardNote, cta: '查看案例',
@@ -409,14 +420,14 @@
 
   DEMOS.unshift(...FDE_CASES);
   DEMOS.push(...TRADE_CASES, ...ACCOUNTING_CASES, {
-    key: 'figure-studio', cat: 'production', cover: 'figure', title: 'Figure Studio · 科研插画',
+    key: 'figure-studio', cat: 'production', cats: ['production', 'college'], cover: 'figure', title: 'Figure Studio · 科研插画',
     glyph: '插画', typeLabel: '在线工作台',
     desc: '内置 5 大专业生物医学绘图 Skill（解剖剖面、3D 剖切对照、跨尺度机制图、BioRender 原生可编辑 SVG、顶刊 3D 封面与分层 PPTX），附准确性自检报告。',
     tags: () => ['5 大专业 Skill', { text: '原生 SVG / 分层 PPTX', outline: true }],
     note: () => '邮箱注册立赠 50 积分（10 分/张）', cta: '介绍与体验',
     open: () => { window.location.href = BASE + '/production/figure-studio/'; },
   }, {
-    key: 'poster-studio', cat: 'production', cover: 'poster', title: 'Poster Studio · 学术海报',
+    key: 'poster-studio', cat: 'production', cats: ['production', 'college'], cover: 'poster', title: 'Poster Studio · 学术海报',
     glyph: '海报', typeLabel: '在线工作台',
     desc: '输入 arXiv 论文链接或上传 PDF / LaTeX 源码，选定版式、画幅、配色与中英文，自动提取论文原图并编译印刷级单页 PDF 与可编辑 LaTeX 源码包，支持多版本微调。',
     tags: () => ['arXiv / PDF 直出', { text: '印刷级 PDF + LaTeX 源码', outline: true }],
@@ -436,14 +447,14 @@
     note: () => '复制网址即可让 Agent 安装', cta: '介绍与安装',
     open: () => { window.location.href = BASE + '/production/pop-sticker-studio/'; },
   }, {
-    key: 'ink-story-film', cat: 'production', cover: 'ink', title: '水墨视频',
+    key: 'ink-story-film', cat: 'production', cats: ['production', 'school'], cover: 'ink', title: '水墨视频',
     glyph: '水墨', typeLabel: 'Agent Skill', keepTypeEnglish: true,
     desc: '用几幅静止的插画讲一个故事。先确认分镜，再试听旁白，最后用推拉和横移引导视线。',
     tags: () => ['分镜插画', { text: '视频', outline: true }],
     note: () => '示例：《雪夜访戴》', cta: '介绍与安装',
     open: () => { window.location.href = BASE + '/production/ink-story-film/'; },
   }, {
-    key: 'guizang-ppt-skill', cat: 'production', cover: 'ppt', title: '网页 PPT',
+    key: 'guizang-ppt-skill', cat: 'production', cats: ['production', 'school', 'college'], cover: 'ppt', title: '网页 PPT',
     glyph: '演示', typeLabel: 'Agent Skill', keepTypeEnglish: true,
     desc: '把一篇内容做成能在浏览器里翻页的演示稿。单 HTML 文件，杂志风或瑞士风，自带演讲者模式和备注。',
     tags: () => ['单 HTML 文件', { text: '带演讲模式', outline: true }],
@@ -482,8 +493,9 @@
     </div>`;
 
   function demoCard(d, tpls) {
+    const cats = demoCats(d);
     if (d.cat === 'tools') return `
-      <a class="demo" data-demo="${escapeHTML(d.key)}" data-cat="tools" href="${escapeHTML(d.url)}" target="_blank" rel="noopener noreferrer">
+      <a class="demo" data-demo="${escapeHTML(d.key)}" data-cat="tools" data-cats="${escapeHTML(cats.join(','))}" href="${escapeHTML(d.url)}" target="_blank" rel="noopener noreferrer">
         <div class="body"><div class="tags"><span class="tg">${escapeHTML(d.price || d.kind)}</span></div>
           <h3 class="tool-title"><img src="tool-icons/${escapeHTML(d.key)}.png" width="36" height="36" alt="">${escapeHTML(d.title)}</h3><p>${escapeHTML(d.desc || d.url)}</p>
           <div class="foot"><span>${escapeHTML(d.price ? '价格以官网为准' : new URL(d.url).hostname)}</span><span class="btn btn-b btn-sm">访问网站 ↗</span></div>
@@ -520,7 +532,7 @@
             : COVER_FORM;
     const note = d.note ? d.note(tpls) : '';
     return `
-      <article class="demo" data-demo="${escapeHTML(d.key)}" data-cat="${escapeHTML(d.cat || '')}">
+      <article class="demo" data-demo="${escapeHTML(d.key)}" data-cat="${escapeHTML(d.cat || '')}" data-cats="${escapeHTML(cats.join(','))}">
         <div class="cover">
           <span class="glyph" aria-hidden="true">${escapeHTML(d.glyph || '')}</span>
           ${cover}
@@ -564,7 +576,7 @@
   function renderFilters(items) {
     const box = $('demoFilters');
     const counts = {};
-    items.forEach((d) => { counts[d.cat] = (counts[d.cat] || 0) + 1; });
+    items.forEach((d) => { demoCats(d).forEach((c) => { counts[c] = (counts[c] || 0) + 1; }); });
     const cats = DEMO_CATS.filter((c) => c.key === 'all' || counts[c.key]);
     if (!cats.some((c) => c.key === state.filter)) state.filter = cats[0]?.key || 'school';
     box.innerHTML = cats.map((c) => {
@@ -685,7 +697,7 @@
   function demoSearchText(d, tpls) {
     const tags = (d.tags ? d.tags(tpls) : []).map((t) => typeof t === 'string' ? t : t.text).join(' ');
     const note = d.note ? d.note(tpls) : '';
-    const catLabel = (DEMO_CATS.find((c) => c.key === d.cat) || {}).label || '';
+    const catLabel = demoCats(d).map((k) => (DEMO_CATS.find((c) => c.key === k) || {}).label || '').filter(Boolean).join(' ');
     return [d.title, d.desc, d.glyph, d.typeLabel, d.kind, d.price, tags, note, catLabel].filter(Boolean).join(' ');
   }
 
@@ -749,6 +761,7 @@
         const d = DEMOS.find((x) => x.key === card.dataset.demo);
         const ok = !!d && matchesTerms(demoSearchText(d, tpls), terms);
         card.hidden = !ok;
+        card.style.order = '';
         if (ok) caseHits++;
       });
       $('demoSoon').hidden = true;
@@ -772,7 +785,7 @@
     }
     if (emptyEl) emptyEl.hidden = true;
     const isFde = state.filter === 'fde';
-    $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地', school: '学校 · 日常教学小工具', college: '高校 · 课程论文与学术核查', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', tools: '工具 · 常用网址' })[state.filter];
+    $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地', school: '学校 · 日常教学小工具', college: '高校 · 学术科研与论文核查', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', tools: '工具 · 常用网址' })[state.filter];
     if (subtabs) {
       subtabs.hidden = !isFde;
       subtabs.querySelectorAll('button[data-fde-tab]').forEach((b) => {
@@ -783,7 +796,10 @@
     }
     if (cardsBox) cardsBox.hidden = isFde && fdeSubtab !== 'cases';
     cardsBox.querySelectorAll('[data-demo]').forEach((card) => {
-      card.hidden = state.filter !== 'all' && card.dataset.cat !== state.filter;
+      const cats = (card.dataset.cats || card.dataset.cat || '').split(',').filter(Boolean);
+      const visible = state.filter === 'all' || cats.includes(state.filter);
+      card.hidden = !visible;
+      card.style.order = (visible && state.filter !== 'all' && card.dataset.cat !== state.filter) ? '1' : '';
     });
     // The "next up" slot is a placeholder, not a demo: it is never counted and
     // only shows while everything is on screen.

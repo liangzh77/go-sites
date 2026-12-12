@@ -343,7 +343,7 @@ async function waitHTTP(url, timeoutMs = 15000) {
     const pills = await ev("[...document.querySelectorAll('#demoFilters button')].map(b => b.textContent.trim())");
     const schoolIdx = pills.indexOf('学校');
     assert(schoolIdx >= 0 && pills[schoolIdx + 1] === '高校', '高校 pill must follow 学校: ' + pills.join(' | '));
-    assert.equal(await ev("document.querySelector('#categoryTitle').textContent"), '高校 · 课程论文与学术核查');
+    assert.equal(await ev("document.querySelector('#categoryTitle').textContent"), '高校 · 学术科研与论文核查');
     assert.equal(await ev("document.querySelector('[data-demo=\"citation-check\"]').hidden"), false);
 
     for (const w of [375, 768, 1440]) {
