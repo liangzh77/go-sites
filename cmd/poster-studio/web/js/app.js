@@ -1353,13 +1353,12 @@
     syncStageRulers();
 
     const pills = $('viewerVerPills');
-    if (succeededVers.length >= 1) {
+    if (succeededVers.length > 1) {
       pills.hidden = false;
       pills.innerHTML = succeededVers.map((v) => {
         const dTxt = formatVersionDurationTag(v);
-        const label = dTxt ? `v${v.versionNum} · ${dTxt}` : `v${v.versionNum}`;
         const tip = dTxt ? `版本 v${v.versionNum} 生成耗时：${dTxt}` : `版本 v${v.versionNum}`;
-        return `<button type="button" class="ver-pill ${v.versionNum === ver.versionNum ? 'active' : ''}" data-ver="${v.versionNum}" title="${esc(tip)}">${esc(label)}</button>`;
+        return `<button type="button" class="ver-pill ${v.versionNum === ver.versionNum ? 'active' : ''}" data-ver="${v.versionNum}" title="${esc(tip)}">v${v.versionNum}</button>`;
       }).join('');
       pills.querySelectorAll('[data-ver]').forEach((b) => {
         b.addEventListener('click', () => {
