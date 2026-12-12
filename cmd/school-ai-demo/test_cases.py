@@ -127,7 +127,7 @@ class CasesTest(unittest.TestCase):
             'href="../../#production"',
             'src="../../logo.svg"',
             'href="../../case-nav.css"',
-            'https://liangz77.cn/motion-studio/',
+            'href="https://liangz77.cn/motion-studio/" target="_blank"',
             'workbench.jpg',
             'poster-01.jpg',
             'poster-41.jpg',
