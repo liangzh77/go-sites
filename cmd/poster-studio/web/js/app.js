@@ -37,6 +37,9 @@
     projects: [],
     activeJobs: [],
     jobLogs: {},
+    jobStartMs: {},
+    serverOffsetMs: 0,
+    elapsedTimerId: 0,
     logOpenMap: {},
     demoJob: null,
     demoTimers: [],
@@ -750,12 +753,69 @@
     state.demoTimers = [];
   }
 
+  function formatElapsedClock(totalSec) {
+    const s = Math.max(0, Math.floor(totalSec));
+    const hrs = Math.floor(s / 3600);
+    const mins = Math.floor((s % 3600) / 60);
+    const secs = s % 60;
+    const mm = String(mins).padStart(2, '0');
+    const ss = String(secs).padStart(2, '0');
+    return hrs > 0 ? `${hrs}:${mm}:${ss}` : `${mm}:${ss}`;
+  }
+
+  function formatElapsedHuman(totalSec) {
+    const s = Math.max(1, Math.floor(totalSec));
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    return mins > 0 ? `${mins} 分 ${secs} 秒` : `${secs} 秒`;
+  }
+
+  function getJobElapsedSec(job) {
+    if (job.isDemo) {
+      return Math.max(0, (Date.now() - (job.clientStartMs || Date.now())) / 1000);
+    }
+    const nowServerMs = Date.now() + (state.serverOffsetMs || 0);
+    const unixSec = job.startedAtUnix || job.createdAtUnix || 0;
+    if (unixSec > 0) {
+      return Math.max(0, (nowServerMs - unixSec * 1000) / 1000);
+    }
+    const fallbackMs = state.jobStartMs[job.jobId] || Date.now();
+    return Math.max(0, (Date.now() - fallbackMs) / 1000);
+  }
+
+  function syncJobElapsedDOM() {
+    const jobs = [...state.activeJobs];
+    if (state.demoJob) jobs.unshift(state.demoJob);
+    for (const j of jobs) {
+      const sec = getJobElapsedSec(j);
+      const clock = formatElapsedClock(sec);
+      const prefix = j.status === 'queued' ? '已等待' : '已生成';
+      document.querySelectorAll(`[data-job-elapsed="${j.jobId}"]`).forEach((el) => {
+        el.textContent = `${prefix} ${clock}`;
+      });
+      document.querySelectorAll(`[data-job-elapsed-foot="${j.jobId}"]`).forEach((el) => {
+        el.textContent = `实时耗时 ${clock}`;
+      });
+    }
+  }
+
+  function ensureElapsedTicker() {
+    const hasAny = state.activeJobs.length > 0 || !!state.demoJob;
+    if (hasAny && !state.elapsedTimerId) {
+      state.elapsedTimerId = setInterval(syncJobElapsedDOM, 500);
+    } else if (!hasAny && state.elapsedTimerId) {
+      clearInterval(state.elapsedTimerId);
+      state.elapsedTimerId = 0;
+    }
+  }
+
   function startDemoPipeline() {
     clearDemoTimers();
     const spec = getCurrentPaperSpec();
     state.demoJob = {
       jobId: 'demo_preview',
       isDemo: true,
+      clientStartMs: Date.now(),
       projectTitle: 'Attention Is All You Need（流水线动效预览）',
       versionNum: 1,
       pct: 12,
@@ -834,8 +894,12 @@
 
     es.addEventListener('snapshot', (e) => {
       const d = JSON.parse(e.data || '{}');
+      if (d.serverNowUnix) {
+        state.serverOffsetMs = d.serverNowUnix * 1000 - Date.now();
+      }
       state.activeJobs = (d.jobs || []).map((j) => {
         state.jobLogs[j.jobId] = j.logs || [];
+        if (!state.jobStartMs[j.jobId]) state.jobStartMs[j.jobId] = Date.now();
         return j;
       });
       if (d.worker) state.worker = d.worker;
@@ -850,6 +914,9 @@
 
     es.addEventListener('job_upsert', (e) => {
       const job = JSON.parse(e.data || '{}');
+      if (job.jobId && !state.jobStartMs[job.jobId]) {
+        state.jobStartMs[job.jobId] = Date.now();
+      }
       const idx = state.activeJobs.findIndex((x) => x.jobId === job.jobId);
       if (idx >= 0) state.activeJobs[idx] = Object.assign({}, state.activeJobs[idx], job);
       else state.activeJobs.unshift(job);
@@ -871,14 +938,18 @@
 
     es.addEventListener('job_finished', async (e) => {
       const d = JSON.parse(e.data || '{}');
+      const prevJob = state.activeJobs.find((x) => x.jobId === d.jobId);
+      const elapsedLabel = prevJob ? formatElapsedHuman(getJobElapsedSec(prevJob)) : '';
       state.activeJobs = state.activeJobs.filter((x) => x.jobId !== d.jobId);
       delete state.jobLogs[d.jobId];
+      delete state.jobStartMs[d.jobId];
       renderActiveJobs();
       await Promise.all([refreshMe(), refreshProjects()]);
       if (d.status === 'succeeded' && d.projectId) {
         const verNum = d.version?.versionNum || 1;
         selectItem({ type: 'project', id: d.projectId, verNum });
-        showToast(`海报 v${verNum} 编译完成，已载入高清审阅台！`);
+        const durSuffix = elapsedLabel ? `（耗时 ${elapsedLabel}）` : '';
+        showToast(`海报 v${verNum} 编译完成${durSuffix}，已载入高清审阅台！`);
       } else if (d.status === 'failed') {
         showToast(`生成失败（10 积分已自动退回）：${d.errorMsg || ''}`, 5000);
       } else if (d.status === 'canceled') {
@@ -895,6 +966,7 @@
     if (!jobs.length) {
       wrap.hidden = true;
       wrap.innerHTML = '';
+      ensureElapsedTicker();
       return;
     }
     wrap.hidden = false;
@@ -902,6 +974,8 @@
     wrap.innerHTML = jobs.map((j) => {
       const activeIdx = inferStageIndex(j);
       const pct = clamp(j.pct || 10, 6, 99);
+      const elapsedClock = formatElapsedClock(getJobElapsedSec(j));
+      const elapsedPrefix = j.status === 'queued' ? '已等待' : '已生成';
       const logsArr = j.isDemo ? (j.logs || []) : (state.jobLogs[j.jobId] || []);
       const logsText = logsArr.slice(-14).join('\n') || '等待本机渲染节点响应...';
       const isOpen = state.logOpenMap[j.jobId] !== false;
@@ -925,6 +999,13 @@
         ? `<span class="pipe-badge demo-badge">动效预览 · 不扣积分</span>`
         : `<span class="pipe-badge">实时编译 · ${pct}%</span>`;
 
+      const timerPillHtml = `
+        <span class="pipe-timer-pill" title="当前海报任务实时已用时间">
+          <span class="pipe-timer-dot" aria-hidden="true"></span>
+          <span data-job-elapsed="${esc(j.jobId)}">${elapsedPrefix} ${elapsedClock}</span>
+        </span>
+      `;
+
       return `
         <div class="pipeline-card ${j.isDemo ? 'is-demo' : ''}">
           <div class="pipe-head">
@@ -932,6 +1013,7 @@
               <div class="pipe-title-wrap">
                 <span class="pipe-title">${esc(j.projectTitle)} · v${j.versionNum}</span>
                 ${badgeHtml}
+                ${timerPillHtml}
               </div>
               <div class="pipe-sub">${esc(j.stage || '正在排队调度本机算力节点...')}</div>
             </div>
@@ -946,12 +1028,18 @@
               <span>终端编译日志</span>
               <span>${isOpen ? '▴' : '▾'}</span>
             </button>
-            <span style="font-size:11.5px;color:var(--ink-3);font-family:var(--font-mono)">${pct}%</span>
+            <span class="pipe-progress-meta">
+              <span data-job-elapsed-foot="${esc(j.jobId)}">实时耗时 ${elapsedClock}</span>
+              <span>·</span>
+              <strong>${pct}%</strong>
+            </span>
           </div>
           <pre class="job-logs" data-log-box="${esc(j.jobId)}" ${isOpen ? '' : 'hidden'}>${esc(logsText)}</pre>
         </div>
       `;
     }).join('');
+
+    ensureElapsedTicker();
 
     wrap.querySelectorAll('[data-close-demo]').forEach((btn) => {
       btn.addEventListener('click', () => {

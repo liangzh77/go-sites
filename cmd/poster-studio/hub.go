@@ -100,8 +100,9 @@ type JobSnapshotItem struct {
 }
 
 type SnapshotPayload struct {
-	Jobs   []JobSnapshotItem `json:"jobs"`
-	Worker WorkerStatus      `json:"worker"`
+	Jobs          []JobSnapshotItem `json:"jobs"`
+	Worker        WorkerStatus      `json:"worker"`
+	ServerNowUnix int64             `json:"serverNowUnix"`
 }
 
 type jobOwner struct {
@@ -270,8 +271,9 @@ func (c *Coordinator) SnapshotForActor(ctx context.Context, actor ActorRef) Snap
 	ws := c.workerStatusLocked()
 	c.mu.Unlock()
 	return SnapshotPayload{
-		Jobs:   items,
-		Worker: ws,
+		Jobs:          items,
+		Worker:        ws,
+		ServerNowUnix: time.Now().Unix(),
 	}
 }
 

@@ -1526,6 +1526,44 @@ textarea:focus-visible,
   color: var(--warn);
 }
 
+.pipe-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--paper-0);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pipe-timer-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: workerPulse 1.4s ease-in-out infinite;
+}
+
+.pipe-progress-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.pipe-progress-meta strong {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .pipe-sub {
   font-size: 12px;
   color: var(--ink-2);
