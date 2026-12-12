@@ -451,10 +451,10 @@
 
   function renderShowcaseWall() {
     const grid = $("showcase-grid");
-    grid.innerHTML = SKILLS.map((s) => `
+    grid.innerHTML = SKILLS.map((s, i) => `
       <article class="fig-card" data-showcase="${s.id}">
         <div class="fig-thumb-wrap">
-          <img src="${esc(s.showcaseImage)}" alt="${esc(s.showcaseTitle)}" loading="lazy" />
+          <img src="${esc(s.showcaseThumb || s.showcaseImage)}" alt="${esc(s.showcaseTitle)}" loading="${i < 3 ? "eager" : "lazy"}" decoding="async" ${i < 3 ? 'fetchpriority="high"' : ""} />
           <span class="fig-tag-float">${esc(s.name)}</span>
           <span class="fig-score-float">${esc(s.showcaseScore)}</span>
         </div>
@@ -930,12 +930,46 @@
     state.sse = es;
   }
 
+  const SWR_CACHE_KEY = "figure_studio_swr_v1";
+
+  function hydrateFromCache() {
+    try {
+      const raw = localStorage.getItem(SWR_CACHE_KEY);
+      if (!raw) return;
+      const c = JSON.parse(raw);
+      if (!c || Date.now() - (c.ts || 0) > 24 * 3600 * 1000) return;
+      if (c.me) {
+        state.me = c.me;
+        state.workerOnline = Boolean(c.workerOnline);
+        state.workerCount = c.workerCount || 0;
+        renderProfile();
+      }
+      if (Array.isArray(c.projects)) {
+        state.projects = c.projects;
+        renderHistoryAndActiveJobs();
+      }
+    } catch (_) {}
+  }
+
+  function saveSWRCache() {
+    try {
+      localStorage.setItem(SWR_CACHE_KEY, JSON.stringify({
+        ts: Date.now(),
+        me: state.me,
+        workerOnline: state.workerOnline,
+        workerCount: state.workerCount,
+        projects: state.projects,
+      }));
+    } catch (_) {}
+  }
+
   async function refreshProjects() {
     const r = await apiFetch("./api/projects");
     if (r.ok) {
       state.projects = r.data.projects || [];
       renderHistoryAndActiveJobs();
       if (state.workMode === "revise") renderReviseSelectors();
+      saveSWRCache();
     }
   }
 
@@ -946,6 +980,7 @@
       state.workerOnline = Boolean(r.data.workerOnline);
       state.workerCount = r.data.workerCount || 0;
       renderProfile();
+      saveSWRCache();
     }
     await refreshProjects();
   }
@@ -1069,13 +1104,14 @@
   }
 
   async function boot() {
-    state.deviceFP = await computeDeviceFP();
     renderSkillSelect();
     renderSkillOptions();
     renderInspirations();
     renderWorkMode();
     renderShowcaseWall();
     wireUI();
+    hydrateFromCache();
+    state.deviceFP = await computeDeviceFP();
     await refreshAll();
     connectSSE();
     setInterval(() => refreshAll(), 30000);

@@ -1,27 +1,44 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io/fs"
+	"mime"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
+type cachedAsset struct {
+	raw         []byte
+	gz          []byte
+	etag        string
+	contentType string
+}
+
 type Server struct {
-	Cfg    *Config
-	Store  *Store
-	Auth   *AuthManager
-	Mailer *Mailer
-	Hub    *Coordinator
-	mux    *http.ServeMux
-	webFS  fs.FS
+	Cfg         *Config
+	Store       *Store
+	Auth        *AuthManager
+	Mailer      *Mailer
+	Hub         *Coordinator
+	mux         *http.ServeMux
+	webFS       fs.FS
+	staticCache map[string]*cachedAsset
 }
 
 func NewServer(cfg *Config, st *Store, authMgr *AuthManager, mailer *Mailer, hub *Coordinator) *Server {
 	var webFS fs.FS
+	var sc map[string]*cachedAsset
 	if cfg.WebDir != "" {
 		webFS = os.DirFS(cfg.WebDir)
 	} else {
@@ -30,19 +47,66 @@ func NewServer(cfg *Config, st *Store, authMgr *AuthManager, mailer *Mailer, hub
 			panic(err)
 		}
 		webFS = sub
+		sc = buildStaticCache(sub)
 	}
 
 	s := &Server{
-		Cfg:    cfg,
-		Store:  st,
-		Auth:   authMgr,
-		Mailer: mailer,
-		Hub:    hub,
-		mux:    http.NewServeMux(),
-		webFS:  webFS,
+		Cfg:         cfg,
+		Store:       st,
+		Auth:        authMgr,
+		Mailer:      mailer,
+		Hub:         hub,
+		mux:         http.NewServeMux(),
+		webFS:       webFS,
+		staticCache: sc,
 	}
 	s.registerRoutes()
 	return s
+}
+
+func buildStaticCache(fsys fs.FS) map[string]*cachedAsset {
+	out := map[string]*cachedAsset{}
+	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		raw, err := fs.ReadFile(fsys, p)
+		if err != nil {
+			return nil
+		}
+		sum := sha256.Sum256(raw)
+		etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+		ext := strings.ToLower(path.Ext(p))
+		ct := mime.TypeByExtension(ext)
+		switch ext {
+		case ".html":
+			ct = "text/html; charset=utf-8"
+		case ".css":
+			ct = "text/css; charset=utf-8"
+		case ".js":
+			ct = "application/javascript; charset=utf-8"
+		case ".svg":
+			ct = "image/svg+xml; charset=utf-8"
+		case ".jpg", ".jpeg":
+			ct = "image/jpeg"
+		case ".png":
+			ct = "image/png"
+		}
+		var gz []byte
+		if ext == ".html" || ext == ".css" || ext == ".js" || ext == ".svg" || ext == ".json" {
+			var buf bytes.Buffer
+			gw, err := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+			if err == nil {
+				_, _ = gw.Write(raw)
+				if gw.Close() == nil && buf.Len() < len(raw) {
+					gz = buf.Bytes()
+				}
+			}
+		}
+		out[p] = &cachedAsset{raw: raw, gz: gz, etag: etag, contentType: ct}
+		return nil
+	})
+	return out
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +139,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/jobs/{jobId}/cancel", s.handleCancelJob)
 	s.mux.HandleFunc("GET /api/events", s.handleSSE)
 
-	// Media downloads (generated figures, SVGs, PPTXs)
+	// Media downloads (generated figures, SVGs, PPTXs — immutable per version)
 	s.mux.HandleFunc("GET /media/output/{path...}", s.handleServeOutputMedia)
 
 	// Worker internal endpoints (Bearer token protected)
@@ -92,14 +156,54 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("POST /api/admin/users/{userId}/credits", s.requireAdmin(http.HandlerFunc(s.handleAdminAdjustCredits)))
 	s.mux.Handle("POST /api/admin/devices/{deviceId}/unbind", s.requireAdmin(http.HandlerFunc(s.handleAdminUnbindDevice)))
 
-	// Static frontend
+	// Static frontend with pre-compressed gzip, ETag 304, and aggressive Cache-Control
 	fileSrv := http.FileServer(http.FS(s.webFS))
 	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" || strings.HasSuffix(r.URL.Path, ".html") {
-			w.Header().Set("Cache-Control", "no-cache")
+		if s.staticCache != nil {
+			clean := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+			if clean == "" || clean == "." {
+				clean = "index.html"
+			}
+			if asset, ok := s.staticCache[clean]; ok {
+				s.serveCachedAsset(w, r, clean, asset)
+				return
+			}
 		}
 		fileSrv.ServeHTTP(w, r)
 	})
+}
+
+func (s *Server) serveCachedAsset(w http.ResponseWriter, r *http.Request, cleanPath string, asset *cachedAsset) {
+	if cleanPath == "index.html" || strings.HasSuffix(cleanPath, ".html") {
+		w.Header().Set("Cache-Control", "public, max-age=300, stale-while-revalidate=86400")
+	} else if strings.HasPrefix(cleanPath, "showcase/") || r.URL.Query().Get("v") != "" {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800")
+	}
+
+	w.Header().Set("ETag", asset.etag)
+	if asset.contentType != "" {
+		w.Header().Set("Content-Type", asset.contentType)
+	}
+	if asset.gz != nil {
+		w.Header().Set("Vary", "Accept-Encoding")
+	}
+	if inm := strings.TrimSpace(r.Header.Get("If-None-Match")); inm != "" && (inm == asset.etag || inm == "W/"+asset.etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+
+	body := asset.raw
+	if asset.gz != nil && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		w.Header().Set("Content-Encoding", "gzip")
+		body = asset.gz
+	}
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
 }
 
 func (s *Server) requireWorkerAuth(next http.Handler) http.Handler {
@@ -121,6 +225,7 @@ func (s *Server) requireWorkerAuth(next http.Handler) http.Handler {
 
 func (s *Server) handleServeOutputMedia(w http.ResponseWriter, r *http.Request) {
 	rel := r.PathValue("path")
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	serveSafeFile(w, r, s.Cfg.OutputDir, rel)
 }
 
@@ -140,10 +245,13 @@ func serveSafeFile(w http.ResponseWriter, r *http.Request, baseDir, rel string) 
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
-	if _, err := os.Stat(absTarget); err != nil {
+	st, err := os.Stat(absTarget)
+	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
+	etag := fmt.Sprintf(`"%x-%x"`, st.Size(), st.ModTime().Unix())
+	w.Header().Set("ETag", etag)
 	ext := strings.ToLower(filepath.Ext(absTarget))
 	switch ext {
 	case ".svg":
