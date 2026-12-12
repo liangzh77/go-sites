@@ -414,7 +414,7 @@
     desc: '内置 5 大专业生物医学绘图 Skill（解剖剖面、3D 剖切对照、跨尺度机制图、BioRender 原生可编辑 SVG、顶刊 3D 封面与分层 PPTX），附准确性自检报告。',
     tags: () => ['5 大专业 Skill', { text: '原生 SVG / 分层 PPTX', outline: true }],
     note: () => '邮箱注册立赠 50 积分（10 分/张）', cta: '介绍与体验',
-    open: () => { window.location.href = BASE + '/production/figure-studio/'; },
+    open: () => { window.open(BASE + '/production/figure-studio/', '_blank', 'noopener,noreferrer'); },
   }, {
     key: 'motion-studio', cat: 'production', cover: 'motion', title: 'Motion Studio · 动态视频',
     glyph: '动效', typeLabel: '在线工作台',

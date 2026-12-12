@@ -72,58 +72,91 @@
     <aside class="workbench-aside">
       <div class="workbench-scroll">
         <div class="workbench-header">
-          <div>
-            <h2 id="workbench-heading">新建科研插画</h2>
-            <div id="workbench-sub" class="workbench-sub">选定 5 大专业 Skill 之一，由本机算力节点生成并做准确性自检</div>
-          </div>
-          <button type="button" id="reset-new-btn" class="btn btn-sm" hidden>＋ 全新新建</button>
+          <h2 id="workbench-heading">创作工作台</h2>
+          <div id="workbench-sub" class="workbench-sub">明确选择「新建生图」或「微调修订」，本机算力节点自动完成渲染与自检</div>
         </div>
 
-        <div id="revise-banner" class="edit-banner" hidden>
-          <div class="edit-banner-text" id="revise-banner-text"></div>
-          <button type="button" id="cancel-revise-btn" class="btn btn-sm">退出微调</button>
+        <!-- 明确的二选一模式切换：新建生图 vs 微调修订 -->
+        <div class="mode-switch" role="tablist" aria-label="创作模式切换">
+          <button type="button" id="mode-create-btn" class="mode-btn" role="tab" data-mode="create" aria-selected="true">✨ 新建生图</button>
+          <button type="button" id="mode-revise-btn" class="mode-btn" role="tab" data-mode="revise" aria-selected="false">✏️ 微调修订</button>
         </div>
 
-        <!-- STEP 01: 选择 Skill -->
-        <section class="step-block">
-          <div class="step-label"><span>STEP 01 · 选择专业绘图 SKILL</span><span>5 选 1</span></div>
-          <div id="skill-list" class="skill-list"></div>
-        </section>
+        <!-- 模式 A：新建生图专属（STEP 01 Skill 下拉菜单 + STEP 02 专属参数） -->
+        <div id="create-mode-fields">
+          <section class="step-block">
+            <div class="step-label"><span>STEP 01 · 选择专业绘图 SKILL</span><span>5 款专业模型流程</span></div>
+            <select id="skill-select" class="select" aria-label="选择科研绘图 Skill"></select>
+            <div id="skill-info-box" class="skill-info-box"></div>
+          </section>
 
-        <!-- STEP 02: Skill 专属参数 -->
-        <section class="step-block" id="skill-options-block">
-          <div class="step-label"><span>STEP 02 · 专业参数配置</span></div>
-          <div id="skill-options-container"></div>
-        </section>
+          <section class="step-block" id="skill-options-block">
+            <div class="step-label"><span>STEP 02 · 专业参数配置</span></div>
+            <div id="skill-options-container"></div>
+          </section>
+        </div>
 
-        <!-- STEP 03: 课题描述 -->
+        <!-- 模式 B：微调修订专属（选择已有作品与基准版本） -->
+        <div id="revise-mode-fields" hidden>
+          <section class="step-block">
+            <div class="step-label"><span>STEP 01 · 选择要微调的历史作品与版本</span></div>
+            <div id="revise-selector-wrap">
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <div>
+                  <label class="field-label" for="revise-project-select">选择作品</label>
+                  <select id="revise-project-select" class="select"></select>
+                </div>
+                <div>
+                  <label class="field-label" for="revise-version-select">基准版本</label>
+                  <select id="revise-version-select" class="select"></select>
+                </div>
+              </div>
+              <div id="revise-preview-card" class="revise-preview-card" hidden></div>
+            </div>
+            <div id="revise-empty-box" class="revise-empty-box" hidden>
+              暂无已完成的生成作品。<br />请先切换到「✨ 新建生图」生成第一版，再回来微调细节。
+            </div>
+          </section>
+        </div>
+
+        <!-- 共用 STEP：课题描述 / 修改意见 -->
         <section class="step-block">
           <div class="step-label">
             <span id="prompt-step-label">STEP 03 · 科研结构 / 机制描述</span>
-            <span>点击下方灵感可一键试填</span>
+            <span id="prompt-step-hint">点击下方灵感可一键试填</span>
           </div>
           <textarea id="user-prompt" class="textarea" placeholder="例：小鼠肌性动脉三维横切剖面图，清晰呈现内膜单层内皮细胞、波浪状内弹性膜、环形平滑肌中膜、外膜胶原纤维，管腔内含红细胞与白细胞..."></textarea>
           <div id="inspiration-chips" class="chips-row"></div>
         </section>
 
-        <!-- STEP 04: 画幅与语言 -->
+        <!-- 共用 STEP：画幅比例（含自定义）与图中标注语言（含纯中文） -->
         <section class="step-block">
-          <div class="step-label"><span>STEP 04 · 画幅比例与图中标注</span></div>
-          <div class="seg-row" id="aspect-group" style="margin-bottom:8px;">
+          <div class="step-label"><span>画幅比例与图中标注语言</span></div>
+          <div class="seg-row" id="aspect-group" style="margin-bottom:6px;">
             <button type="button" class="seg-pill is-active" data-aspect="4:3">4:3 单栏</button>
             <button type="button" class="seg-pill" data-aspect="16:9">16:9 宽屏</button>
             <button type="button" class="seg-pill" data-aspect="3:4">3:4 封面</button>
             <button type="button" class="seg-pill" data-aspect="1:1">1:1 摘要</button>
+            <button type="button" class="seg-pill" data-aspect="custom">自定义</button>
           </div>
-          <div class="seg-row" id="lang-group">
-            <button type="button" class="seg-pill is-active" data-lang="en">SCI 英文标注</button>
+          <div id="custom-aspect-row" class="custom-aspect-row" hidden>
+            <span style="color:var(--fg-2);">自定义宽高比：</span>
+            <input id="custom-aspect-w" class="input" type="number" min="1" max="999" value="3" aria-label="宽比例" />
+            <b>:</b>
+            <input id="custom-aspect-h" class="input" type="number" min="1" max="999" value="2" aria-label="高比例" />
+            <span style="color:var(--fg-2);margin-left:auto;">如 183:120 / 21:9</span>
+          </div>
+
+          <div class="seg-row" id="lang-group" style="margin-top:8px;">
+            <button type="button" class="seg-pill is-active" data-lang="en">SCI 英文</button>
+            <button type="button" class="seg-pill" data-lang="zh">纯中文标注</button>
             <button type="button" class="seg-pill" data-lang="zh-en">中英双语</button>
             <button type="button" class="seg-pill" data-lang="unlabeled">纯无字底图</button>
           </div>
         </section>
       </div>
 
-      <!-- STEP 05: 计费与提交 -->
+      <!-- 计费与提交 -->
       <div class="submit-zone">
         <div id="billing-bar" class="billing-bar" data-state="ok">
           <span id="billing-text"><b>一口价 ✦10 积分</b> · 失败/取消全额退回</span>

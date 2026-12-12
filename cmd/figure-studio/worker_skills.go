@@ -355,6 +355,8 @@ func renderSVGWithChrome(ctx context.Context, chromeBin, svgPath, pngPath string
 
 func labelLangDesc(code string) string {
 	switch code {
+	case "zh":
+		return "纯中文学术标注（简体中文标准医学/科研术语，使用清晰无衬线黑体 SimHei/PingFang SC，不夹杂多余英文杂字）"
 	case "zh-en":
 		return "中英双语标注（如：内皮细胞 Endothelium）"
 	case "unlabeled":

@@ -7,11 +7,13 @@
     workerOnline: false,
     workerCount: 0,
     projects: [],
+    workMode: "create",   // "create" | "revise"
     selectedSkillId: SKILLS[0]?.id || "medical-illustration",
     aspectRatio: "4:3",
     labelLang: "en",
     wallMode: "showcase", // showcase | history | both
-    reviseTarget: null,   // { projectId, versionNum, title, skillId }
+    reviseProjectId: "",
+    reviseVersionNum: 0,
     deviceFP: "",
     deviceToken: localStorage.getItem("figure_device_token") || "",
     sse: null,
@@ -81,30 +83,87 @@
     return SKILLS.find((s) => s.id === id) || SKILLS[0];
   }
 
-  // ── 2. Render Skill Cards & Dynamic Options ───────────────────────────────
-  function renderSkillList() {
-    const wrap = $("skill-list");
-    wrap.innerHTML = SKILLS.map((s) => `
-      <button type="button" class="skill-card ${s.id === state.selectedSkillId ? "is-selected" : ""}" data-skill="${s.id}">
-        <div class="skill-card-head">
-          <span class="skill-card-title">${esc(s.name)}</span>
-          <span class="skill-badge">${esc(s.badge)}</span>
-        </div>
-        <div class="skill-card-desc">${esc(s.bestFor)}</div>
-      </button>
-    `).join("");
+  // ── 2. Render Skill Select, Work Mode Switch & Dynamic Options ────────────
+  function renderSkillSelect() {
+    const sel = $("skill-select");
+    sel.innerHTML = SKILLS.map((s) =>
+      `<option value="${esc(s.id)}">${esc(s.origName || s.id)} — ${esc(s.name)}（${esc(s.badge)}）</option>`
+    ).join("");
+    sel.value = state.selectedSkillId;
 
-    wrap.querySelectorAll(".skill-card").forEach((btn) => {
-      btn.onclick = () => {
-        if (state.reviseTarget) return; // locked while revising
-        state.selectedSkillId = btn.dataset.skill;
-        const sk = skillById(state.selectedSkillId);
-        if (sk && sk.defaultAspect) setAspect(sk.defaultAspect);
-        renderSkillList();
-        renderSkillOptions();
-        renderInspirations();
-      };
-    });
+    const sk = skillById(state.selectedSkillId);
+    $("skill-info-box").innerHTML = `
+      <div><b>${esc(sk.origName || sk.id)}</b> · ${esc(sk.bestFor)}</div>
+      <div style="color:var(--fg-2);margin-top:3px;">准确性机制：${esc(sk.accuracyMechanism)}</div>
+    `;
+  }
+
+  function renderWorkMode() {
+    const isRevise = state.workMode === "revise";
+    $("mode-create-btn").setAttribute("aria-selected", String(!isRevise));
+    $("mode-revise-btn").setAttribute("aria-selected", String(isRevise));
+    $("create-mode-fields").hidden = isRevise;
+    $("revise-mode-fields").hidden = !isRevise;
+
+    if (isRevise) {
+      $("prompt-step-label").textContent = "STEP 02 · 具体修改意见";
+      $("prompt-step-hint").textContent = "只描述要改动的部分";
+      $("user-prompt").placeholder = "写清需要微调的细节，例如：把内弹性膜画得更清晰、去掉右上角多余标签、将图中文字改为纯中文...";
+      $("inspiration-chips").hidden = true;
+      renderReviseSelectors();
+    } else {
+      $("prompt-step-label").textContent = "STEP 03 · 科研结构 / 机制描述";
+      $("prompt-step-hint").textContent = "点击下方灵感可一键试填";
+      $("user-prompt").placeholder = "例：小鼠肌性动脉三维横切剖面图，清晰呈现内膜单层内皮细胞、波浪状内弹性膜、环形平滑肌中膜、外膜胶原纤维，管腔内含红细胞与白细胞...";
+      $("inspiration-chips").hidden = false;
+      $("submit-label").textContent = "开始生成论文插画";
+    }
+  }
+
+  function renderReviseSelectors() {
+    const eligible = (state.projects || []).filter((p) =>
+      (p.versions || []).some((v) => v.status === "succeeded")
+    );
+    if (!eligible.length) {
+      $("revise-selector-wrap").hidden = true;
+      $("revise-empty-box").hidden = false;
+      $("submit-label").textContent = "请先新建一版作品";
+      return;
+    }
+    $("revise-selector-wrap").hidden = false;
+    $("revise-empty-box").hidden = true;
+
+    if (!eligible.some((p) => p.id === state.reviseProjectId)) {
+      state.reviseProjectId = eligible[0].id;
+    }
+    const projSel = $("revise-project-select");
+    projSel.innerHTML = eligible.map((p) =>
+      `<option value="${esc(p.id)}">${esc(p.title)}（${esc(skillById(p.skillId).origName || p.skillId)}）</option>`
+    ).join("");
+    projSel.value = state.reviseProjectId;
+
+    const proj = eligible.find((p) => p.id === state.reviseProjectId) || eligible[0];
+    const okVers = (proj.versions || []).filter((v) => v.status === "succeeded");
+    if (!okVers.some((v) => v.versionNum === state.reviseVersionNum)) {
+      state.reviseVersionNum = okVers[0].versionNum;
+    }
+    const verSel = $("revise-version-select");
+    verSel.innerHTML = okVers.map((v) =>
+      `<option value="${v.versionNum}">v${v.versionNum} · ${esc((v.userPrompt || "").slice(0, 28))}</option>`
+    ).join("");
+    verSel.value = String(state.reviseVersionNum);
+
+    const ver = okVers.find((v) => v.versionNum === state.reviseVersionNum) || okVers[0];
+    const card = $("revise-preview-card");
+    card.hidden = false;
+    card.innerHTML = `
+      ${ver.thumbUrl ? `<img src="${esc(ver.thumbUrl)}" alt="" />` : ""}
+      <div style="min-width:0;">
+        <div style="font-weight:700;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(proj.title)} · v${ver.versionNum}</div>
+        <div style="font-size:11.5px;color:var(--fg-2);margin-top:2px;">Skill：${esc(skillById(proj.skillId).origName || proj.skillId)}</div>
+      </div>
+    `;
+    $("submit-label").textContent = `基于 v${ver.versionNum} 生成修订版 v${proj.latestVersion + 1}`;
   }
 
   function renderSkillOptions() {
@@ -216,6 +275,14 @@
     $("aspect-group").querySelectorAll(".seg-pill").forEach((b) => {
       b.classList.toggle("is-active", b.dataset.aspect === val);
     });
+    $("custom-aspect-row").hidden = val !== "custom";
+  }
+
+  function resolvedAspectRatio() {
+    if (state.aspectRatio !== "custom") return state.aspectRatio;
+    const w = Math.max(1, parseInt($("custom-aspect-w").value, 10) || 3);
+    const h = Math.max(1, parseInt($("custom-aspect-h").value, 10) || 2);
+    return `${w}:${h}`;
   }
 
   function setLang(val) {
@@ -451,16 +518,17 @@
     $("lightbox-overlay").hidden = false;
     $("lb-use-skill").onclick = () => {
       $("lightbox-overlay").hidden = true;
-      exitReviseMode();
+      state.workMode = "create";
       state.selectedSkillId = s.id;
       setAspect(s.defaultAspect || "16:9");
-      renderSkillList();
+      renderSkillSelect();
       renderSkillOptions();
       renderInspirations();
+      renderWorkMode();
       if (s.inspirations && s.inspirations[0]) {
         $("user-prompt").value = s.inspirations[0].prompt;
       }
-      toast(`已切换到「${s.name}」并填入示范描述`);
+      toast(`已切换到「${s.origName || s.name}」并填入示范描述`);
     };
   }
 
@@ -521,27 +589,12 @@
   }
 
   function enterReviseMode(proj, ver) {
-    state.reviseTarget = { projectId: proj.id, versionNum: ver.versionNum, title: proj.title, skillId: proj.skillId };
-    state.selectedSkillId = proj.skillId;
-    renderSkillList();
-    renderSkillOptions();
-    $("workbench-heading").textContent = `微调修订 · ${proj.title}`;
-    $("prompt-step-label").textContent = `STEP 03 · 基于 v${ver.versionNum} 的修改意见`;
+    state.workMode = "revise";
+    state.reviseProjectId = proj.id;
+    state.reviseVersionNum = ver.versionNum;
     $("user-prompt").value = "";
-    $("user-prompt").placeholder = "写清需要修改的细节，例如：把内弹性膜线条加粗一点、去掉右上角标签、调整细胞比例...";
-    $("revise-banner").hidden = false;
-    $("revise-banner-text").textContent = `正在基于「${proj.title}」v${ver.versionNum} 迭代生成新版本`;
-    $("reset-new-btn").hidden = false;
-    $("submit-label").textContent = `生成修订版 v${proj.latestVersion + 1}`;
-  }
-
-  function exitReviseMode() {
-    state.reviseTarget = null;
-    $("workbench-heading").textContent = "新建科研插画";
-    $("prompt-step-label").textContent = "STEP 03 · 科研结构 / 机制描述";
-    $("revise-banner").hidden = true;
-    $("reset-new-btn").hidden = true;
-    $("submit-label").textContent = "开始生成论文插画";
+    renderWorkMode();
+    $("user-prompt").focus();
   }
 
   // ── 5. Submit Job ─────────────────────────────────────────────────────────
@@ -556,14 +609,24 @@
     }
     const promptText = $("user-prompt").value.trim();
     const docInput = $("opt-docFile");
-    const hasDoc = docInput && docInput.files && docInput.files.length > 0;
-    if (!promptText && !hasDoc) {
+    const hasDoc = state.workMode === "create" && docInput && docInput.files && docInput.files.length > 0;
+
+    if (state.workMode === "revise") {
+      if (!state.reviseProjectId) {
+        toast("暂无可微调的历史作品，请先切换到「新建生图」生成第一版");
+        return;
+      }
+      if (!promptText) {
+        toast("请填写具体的修改意见");
+        return;
+      }
+    } else if (!promptText && !hasDoc) {
       toast("请填写科研插画结构描述或点击下方灵感标签试填");
       return;
     }
 
     const params = {
-      aspectRatio: state.aspectRatio,
+      aspectRatio: resolvedAspectRatio(),
       labelLang: state.labelLang,
       viewPlane: $("opt-viewPlane")?.value || "",
       state: $("opt-state")?.value || "",
@@ -577,12 +640,12 @@
     $("submit-btn").disabled = true;
     try {
       let resp;
-      if (state.reviseTarget) {
-        resp = await apiFetch(`./api/projects/${encodeURIComponent(state.reviseTarget.projectId)}/revise`, {
+      if (state.workMode === "revise") {
+        resp = await apiFetch(`./api/projects/${encodeURIComponent(state.reviseProjectId)}/revise`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            baseVersionNum: state.reviseTarget.versionNum,
+            baseVersionNum: state.reviseVersionNum,
             userPrompt: promptText,
             params,
           }),
@@ -612,7 +675,6 @@
         return;
       }
       toast("任务已提交（已预冻结 10 积分），本机算力节点开始绘图...");
-      exitReviseMode();
       state.wallMode = "history";
       applyWallMode();
       await refreshAll();
@@ -776,6 +838,7 @@
     if (r.ok) {
       state.projects = r.data.projects || [];
       renderHistoryAndActiveJobs();
+      if (state.workMode === "revise") renderReviseSelectors();
     }
   }
 
@@ -795,6 +858,29 @@
     document.querySelectorAll(".wall-tab").forEach((t) => {
       t.onclick = () => { state.wallMode = t.dataset.wall; applyWallMode(); };
     });
+    document.querySelectorAll(".mode-btn").forEach((b) => {
+      b.onclick = () => {
+        state.workMode = b.dataset.mode;
+        renderWorkMode();
+      };
+    });
+    $("skill-select").onchange = (e) => {
+      state.selectedSkillId = e.target.value;
+      const sk = skillById(state.selectedSkillId);
+      if (sk && sk.defaultAspect) setAspect(sk.defaultAspect);
+      renderSkillSelect();
+      renderSkillOptions();
+      renderInspirations();
+    };
+    $("revise-project-select").onchange = (e) => {
+      state.reviseProjectId = e.target.value;
+      state.reviseVersionNum = 0;
+      renderReviseSelectors();
+    };
+    $("revise-version-select").onchange = (e) => {
+      state.reviseVersionNum = Number(e.target.value);
+      renderReviseSelectors();
+    };
     $("aspect-group").querySelectorAll(".seg-pill").forEach((b) => {
       b.onclick = () => setAspect(b.dataset.aspect);
     });
@@ -805,8 +891,6 @@
     $("open-auth-btn").onclick = openAuthModal;
     $("btn-send-code").onclick = sendEmailCode;
     $("btn-verify-code").onclick = verifyEmailCode;
-    $("cancel-revise-btn").onclick = exitReviseMode;
-    $("reset-new-btn").onclick = exitReviseMode;
 
     $("points-balance-btn").onclick = () => {
       const pop = $("ledger-popover");
@@ -869,9 +953,10 @@
 
   async function boot() {
     state.deviceFP = await computeDeviceFP();
-    renderSkillList();
+    renderSkillSelect();
     renderSkillOptions();
     renderInspirations();
+    renderWorkMode();
     renderShowcaseWall();
     wireUI();
     await refreshAll();

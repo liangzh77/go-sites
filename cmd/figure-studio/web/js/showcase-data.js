@@ -1,6 +1,7 @@
 window.FIGURE_SKILLS = [
   {
     id: "medical-illustration",
+    origName: "medical-illustration",
     name: "医学与解剖精细剖面",
     shortName: "Medical Illustration",
     badge: "解剖分层",
@@ -33,6 +34,7 @@ window.FIGURE_SKILLS = [
   },
   {
     id: "stem-illustration",
+    origName: "stem-illustration-skill",
     name: "STEM 3D 剖切与对照图",
     shortName: "STEM Illustration",
     badge: "3D 剖切",
@@ -65,6 +67,7 @@ window.FIGURE_SKILLS = [
   },
   {
     id: "happy-figure-skill",
+    origName: "happy-figure-skill",
     name: "跨尺度机制图与图文摘要",
     shortName: "Happy Figure",
     badge: "Prompt+白名单",
@@ -96,6 +99,7 @@ window.FIGURE_SKILLS = [
   },
   {
     id: "biorender-mechanism",
+    origName: "biorender-mechanism-figures",
     name: "BioRender 风可编辑矢量图",
     shortName: "BioRender SVG",
     badge: "原生可编辑 SVG",
@@ -129,6 +133,7 @@ window.FIGURE_SKILLS = [
   },
   {
     id: "sci-cover-layered",
+    origName: "sci-ps-skill",
     name: "顶刊封面 3D 视觉与分层工程",
     shortName: "Sci Cover + PPTX",
     badge: "3D 底图+PPTX",
