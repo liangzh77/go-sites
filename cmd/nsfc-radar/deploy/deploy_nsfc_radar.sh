@@ -26,7 +26,7 @@ ssh "${SSH_OPTS[@]}" "$SERVER" "chmod 755 /srv/apps/nsfc-radar/releases/$RELEASE
   systemctl daemon-reload && \
   systemctl enable nsfc-radar.service && \
   systemctl restart nsfc-radar.service && \
-  sleep 1 && curl -fsS http://127.0.0.1:9052/healthz"
+  for i in 1 2 3 4 5 6 7 8 9 10; do curl -fsS http://127.0.0.1:9052/healthz && break; sleep 1; done"
 
 echo ""
 echo "[4/4] nsfc-radar 云端发布完成！"

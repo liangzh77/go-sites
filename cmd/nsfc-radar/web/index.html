@@ -16,7 +16,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="./radar.css?v=20261212-1">
+  <link rel="stylesheet" href="./radar.css?v=20261212-2">
 </head>
 <body>
   <!-- ============ TOPBAR ============ -->
@@ -75,10 +75,10 @@
         <p class="hero-sub">支持中英文双向语义穿透（搜「大模型」「脑机接口」「钠离子」同步召回中文立项真题、官方专项指南与名校最新 SCI 论文致谢基金号）。</p>
       </div>
       <div class="hero-kpis" id="heroKpis" aria-label="实时入库数据规模">
-        <div class="kpi kpi-l1"><span class="kpi-lbl">L1 · 2026 公开真题</span><b class="mono" id="kpiPub">207</b><small>全国高校/院系喜报</small></div>
-        <div class="kpi kpi-l2"><span class="kpi-lbl">L2 · 论文新基金号</span><b class="mono" id="kpiPg">670</b><small>穿透校内网未公开课题</small></div>
-        <div class="kpi kpi-l3"><span class="kpi-lbl">L3 · 官方滚动指南</span><b class="mono" id="kpiGl">90</b><small>nsfc.gov.cn 明码标价</small></div>
-        <div class="kpi kpi-l4"><span class="kpi-lbl">L4 · 历年结题底盘</span><b class="mono" id="kpiBm">1,000</b><small>精确经费与代码基线</small></div>
+        <div class="kpi kpi-l1"><span class="kpi-lbl">L1 · 2026 公开真题</span><b class="mono" id="kpiPub">--</b><small id="kpiPubSub">全国高校/院系喜报</small></div>
+        <div class="kpi kpi-l2"><span class="kpi-lbl">L2 · 论文新基金号</span><b class="mono" id="kpiPg">--</b><small id="kpiPgSub">穿透校内网未公开课题</small></div>
+        <div class="kpi kpi-l3"><span class="kpi-lbl">L3 · 官方滚动指南</span><b class="mono" id="kpiGl">--</b><small id="kpiGlSub">nsfc.gov.cn 明码标价</small></div>
+        <div class="kpi kpi-l4"><span class="kpi-lbl">L4 · 历年结题底盘</span><b class="mono" id="kpiBm">--</b><small id="kpiBmSub">精确经费与代码基线</small></div>
       </div>
     </div>
   </section>
@@ -166,7 +166,7 @@
         <div class="strip-title-wrap">
           <span class="strip-dot" aria-hidden="true"></span>
           <h2 class="strip-title" id="stripHeading">全库四维选题情报总览</h2>
-          <span class="strip-count mono" id="stripTotalBadge">命中 1,967 条</span>
+          <span class="strip-count mono" id="stripTotalBadge">检索中…</span>
         </div>
         <div class="strip-actions">
           <button type="button" class="reset-filter-btn" id="resetAllBtn" hidden>重置筛选</button>
@@ -350,6 +350,6 @@
   </aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <script src="./radar.js?v=20261212-1"></script>
+  <script src="./radar.js?v=20261212-2"></script>
 </body>
 </html>

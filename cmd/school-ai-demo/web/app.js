@@ -425,7 +425,7 @@
       cover: 'nsfc',
       desc: '聚合当年高校公开立项真题、OpenAlex 最新论文 8 位基金号透视、基金委官网滚动专项指南与历年结题底盘，看清哪些选题中了、多少钱、该报哪个口子。',
       tags: () => ['8 位批准号破译', { text: '四层情报 · 定时更新', outline: true }],
-      note: () => '内置 1,967+ 条真实可溯源记录',
+      note: () => '内置 5.9 万+ 条真实可溯源记录',
       cta: '介绍与体验',
       open: () => { window.location.href = BASE + '/cases/nsfc-radar/'; },
     },

@@ -93,6 +93,10 @@ func (sy *Syncer) RunOnce(ctx context.Context, isManual bool) SyncRunReport {
 		sy.store.RecordSyncResult(ctx, "openalex_grants", "ok", pAdded, "")
 	}
 
+	if gAdded > 0 || pAdded > 0 {
+		_ = sy.store.ReloadSnapshot(ctx)
+	}
+
 	msg := fmt.Sprintf("增量巡检完成：新增官方指南 %d 条、新增论文基金号 %d 条", gAdded, pAdded)
 	if gErr != nil || pErr != nil {
 		msg += "（部分上游接口受限，已保留本地最新数据）"

@@ -63,13 +63,14 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":           true,
-		"service":      "nsfc-radar",
-		"totalRecords": ov.TotalRecords,
-		"public":       ov.PublicCount,
-		"paperGrants":  ov.PaperGrantCount,
-		"guidelines":   ov.GuidelineCount,
-		"benchmarks":   ov.BenchmarkCount,
+		"ok":             true,
+		"service":        "nsfc-radar",
+		"totalRecords":   ov.TotalRecords,
+		"public":         ov.PublicCount,
+		"paperGrants":    ov.PaperGrantCount,
+		"paper2026Count": ov.Paper2026Count,
+		"guidelines":     ov.GuidelineCount,
+		"benchmarks":     ov.BenchmarkCount,
 	})
 }
 
@@ -86,6 +87,7 @@ func (s *Server) handleRadar(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	minAmt, _ := strconv.ParseFloat(q.Get("min_amount"), 64)
 	maxAmt, _ := strconv.ParseFloat(q.Get("max_amount"), 64)
+	offset, _ := strconv.Atoi(q.Get("offset"))
 	limit, _ := strconv.Atoi(q.Get("limit"))
 
 	resp, err := s.store.QueryRadar(r.Context(), RadarQuery{
@@ -95,6 +97,8 @@ func (s *Server) handleRadar(w http.ResponseWriter, r *http.Request) {
 		MinAmount: minAmt,
 		MaxAmount: maxAmt,
 		Year:      strings.TrimSpace(q.Get("year")),
+		Layer:     strings.TrimSpace(q.Get("layer")),
+		Offset:    offset,
 		Limit:     limit,
 	})
 	if err != nil {

@@ -32,7 +32,7 @@ func main() {
 	}
 	defer st.Close()
 
-	if err := st.SeedFromJSON(ctx, embeddedSeedJSON); err != nil {
+	if err := st.SeedFromGzipJSON(ctx, embeddedSeedGZ); err != nil {
 		log.Fatalf("[nsfc-radar] 导入内嵌四层种子数据失败: %v", err)
 	}
 

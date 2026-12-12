@@ -51,8 +51,8 @@ func TestStoreSeedAndRadarSearch(t *testing.T) {
 	defer st.Close()
 
 	ctx := context.Background()
-	if err := st.SeedFromJSON(ctx, embeddedSeedJSON); err != nil {
-		t.Fatalf("SeedFromJSON: %v", err)
+	if err := st.SeedFromGzipJSON(ctx, embeddedSeedGZ); err != nil {
+		t.Fatalf("SeedFromGzipJSON: %v", err)
 	}
 
 	ov, err := st.GetOverview(ctx)
@@ -61,6 +61,19 @@ func TestStoreSeedAndRadarSearch(t *testing.T) {
 	}
 	if ov.PublicCount < 200 || ov.PaperGrantCount < 600 || ov.GuidelineCount < 80 || ov.BenchmarkCount < 900 {
 		t.Fatalf("unexpected seeded counts: %+v", ov)
+	}
+
+	// Test pagination (layer + offset + limit)
+	page1, err := st.QueryRadar(ctx, RadarQuery{Layer: "l2", Offset: 0, Limit: 5})
+	if err != nil {
+		t.Fatalf("QueryRadar page1: %v", err)
+	}
+	page2, err := st.QueryRadar(ctx, RadarQuery{Layer: "l2", Offset: 5, Limit: 5})
+	if err != nil {
+		t.Fatalf("QueryRadar page2: %v", err)
+	}
+	if len(page1.PaperGrants) != 5 || len(page2.PaperGrants) != 5 || page1.PaperGrants[0].GrantID == page2.PaperGrants[0].GrantID {
+		t.Fatalf("pagination failed: p1[0]=%s p2[0]=%s", page1.PaperGrants[0].GrantID, page2.PaperGrants[0].GrantID)
 	}
 
 	// Test bilingual search: Chinese query "大模型" should match BOTH Chinese public_projects/guidelines AND English LLM/LMM paper_grants!

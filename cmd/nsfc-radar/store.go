@@ -1,8 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -10,6 +14,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -93,8 +98,49 @@ type SeedBundle struct {
 	Benchmarks        []BenchmarkItem `json:"benchmarks"`
 }
 
+type indexedPublic struct {
+	item       PublicProject
+	catLower   string
+	searchText string
+}
+
+type indexedPaperGrant struct {
+	item       PaperGrant
+	catLower   string
+	searchText string
+}
+
+type indexedGuideline struct {
+	item       GuidelineItem
+	catLower   string
+	searchText string
+}
+
+type indexedBenchmark struct {
+	item       BenchmarkItem
+	catLower   string
+	searchText string
+}
+
+type grantMatches struct {
+	pub []PublicProject
+	pg  []PaperGrant
+	bm  []BenchmarkItem
+}
+
+type memSnapshot struct {
+	publics    []indexedPublic
+	papers     []indexedPaperGrant
+	guidelines []indexedGuideline
+	benchmarks []indexedBenchmark
+	paper2026  int
+	deptCounts map[string][4]int // [0]=pub, [1]=pg, [2]=gl, [3]=bm
+	byGrantID  map[string]*grantMatches
+}
+
 type Store struct {
-	db *sql.DB
+	db   *sql.DB
+	snap atomic.Pointer[memSnapshot]
 }
 
 func OpenStore(dbPath string) (*Store, error) {
@@ -123,6 +169,11 @@ func (s *Store) Close() error {
 
 func (s *Store) migrate() error {
 	schema := `
+CREATE TABLE IF NOT EXISTS meta_kv (
+	key TEXT PRIMARY KEY,
+	val TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS public_projects (
 	id TEXT PRIMARY KEY,
 	project_title TEXT NOT NULL,
@@ -215,16 +266,57 @@ CREATE TABLE IF NOT EXISTS sync_state (
 	return nil
 }
 
-// SeedFromJSON 幂等导入内嵌四层真实种子数据，不覆盖后续动态增量抓取记录。
+// SeedFromGzipJSON 按 SHA-256 幂等校验导入内嵌 Gzip 压缩四层真实种子库，并构建内存高速检索快照。
+func (s *Store) SeedFromGzipJSON(ctx context.Context, gz []byte) error {
+	if len(gz) == 0 {
+		return s.ReloadSnapshot(ctx)
+	}
+	sum := sha256.Sum256(gz)
+	hashHex := hex.EncodeToString(sum[:])
+
+	var prevHash string
+	_ = s.db.QueryRowContext(ctx, `SELECT val FROM meta_kv WHERE key = 'seed_sha256'`).Scan(&prevHash)
+	var pgCount int
+	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM paper_grants`).Scan(&pgCount)
+	if prevHash == hashHex && pgCount > 0 {
+		return s.ReloadSnapshot(ctx)
+	}
+
+	zr, err := gzip.NewReader(bytes.NewReader(gz))
+	if err != nil {
+		return fmt.Errorf("gzip reader: %w", err)
+	}
+	defer zr.Close()
+
+	var bundle SeedBundle
+	if err := json.NewDecoder(zr).Decode(&bundle); err != nil {
+		return fmt.Errorf("decode gzipped seed: %w", err)
+	}
+	if err := s.seedBundleTx(ctx, &bundle, hashHex); err != nil {
+		return err
+	}
+	return s.ReloadSnapshot(ctx)
+}
+
+// SeedFromJSON 兼容导入未压缩 JSON 种子数据并刷新内存快照。
 func (s *Store) SeedFromJSON(ctx context.Context, raw []byte) error {
 	if len(raw) == 0 {
-		return nil
+		return s.ReloadSnapshot(ctx)
 	}
+	sum := sha256.Sum256(raw)
+	hashHex := "raw:" + hex.EncodeToString(sum[:])
+
 	var bundle SeedBundle
 	if err := json.Unmarshal(raw, &bundle); err != nil {
 		return fmt.Errorf("unmarshal seed: %w", err)
 	}
+	if err := s.seedBundleTx(ctx, &bundle, hashHex); err != nil {
+		return err
+	}
+	return s.ReloadSnapshot(ctx)
+}
 
+func (s *Store) seedBundleTx(ctx context.Context, bundle *SeedBundle, hashHex string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -233,6 +325,12 @@ func (s *Store) SeedFromJSON(ctx context.Context, raw []byte) error {
 
 	now := time.Now().Unix()
 
+	// L1 公开真题无后台动态写入源，全量替换以消除历史版本残余 ID。
+	if len(bundle.PublicProjects) > 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM public_projects`); err != nil {
+			return err
+		}
+	}
 	stmtPub, err := tx.PrepareContext(ctx, `INSERT OR REPLACE INTO public_projects
 		(id, project_title, pi, institution, dept_code, subject_code, category, year, amount_wan, amount_label, is_exact_amount, grant_id, is_masked, source_url)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -253,7 +351,7 @@ func (s *Store) SeedFromJSON(ctx context.Context, raw []byte) error {
 		}
 	}
 
-	stmtPG, err := tx.PrepareContext(ctx, `INSERT OR IGNORE INTO paper_grants
+	stmtPG, err := tx.PrepareContext(ctx, `INSERT OR REPLACE INTO paper_grants
 		(grant_id, year, dept_code, dept_name, category, amount_wan, amount_label, paper_title, paper_doi, pub_date, institutions, authors, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
@@ -279,7 +377,7 @@ func (s *Store) SeedFromJSON(ctx context.Context, raw []byte) error {
 		}
 	}
 
-	stmtBM, err := tx.PrepareContext(ctx, `INSERT OR IGNORE INTO benchmarks
+	stmtBM, err := tx.PrepareContext(ctx, `INSERT OR REPLACE INTO benchmarks
 		(grant_id, title, year, end_year, dept_code, dept_name, category, amount_wan, pi, institution, outputs_count)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
@@ -292,7 +390,143 @@ func (s *Store) SeedFromJSON(ctx context.Context, raw []byte) error {
 		}
 	}
 
+	if hashHex != "" {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO meta_kv(key, val) VALUES ('seed_sha256', ?)`, hashHex); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
+}
+
+// ReloadSnapshot 从 SQLite 构建预归一化的内存只读快照，使 5 万+ 条跨层检索稳定在毫秒级。
+func (s *Store) ReloadSnapshot(ctx context.Context) error {
+	snap := &memSnapshot{
+		deptCounts: make(map[string][4]int, 12),
+		byGrantID:  make(map[string]*grantMatches, 48000),
+	}
+	ensureGrant := func(gid string) *grantMatches {
+		m := snap.byGrantID[gid]
+		if m == nil {
+			m = &grantMatches{}
+			snap.byGrantID[gid] = m
+		}
+		return m
+	}
+
+	// 1. public_projects
+	rows1, err := s.db.QueryContext(ctx, `SELECT id, project_title, pi, institution, dept_code, subject_code, category, year, amount_wan, amount_label, is_exact_amount, grant_id, is_masked, source_url FROM public_projects ORDER BY is_exact_amount DESC, amount_wan DESC, id ASC`)
+	if err != nil {
+		return err
+	}
+	for rows1.Next() {
+		var p PublicProject
+		var exact, masked int
+		if rows1.Scan(&p.ID, &p.ProjectTitle, &p.PI, &p.Institution, &p.DeptCode, &p.SubjectCode, &p.Category, &p.Year, &p.AmountWan, &p.AmountLabel, &exact, &p.GrantID, &masked, &p.SourceURL) != nil {
+			continue
+		}
+		p.IsExactAmount = exact == 1
+		p.IsMasked = masked == 1
+		snap.publics = append(snap.publics, indexedPublic{
+			item:       p,
+			catLower:   strings.ToLower(p.Category),
+			searchText: strings.ToLower(p.ProjectTitle + " " + p.Institution + " " + p.PI + " " + p.SubjectCode + " " + p.GrantID),
+		})
+		dc := snap.deptCounts[p.DeptCode]
+		dc[0]++
+		snap.deptCounts[p.DeptCode] = dc
+		if gid := strings.ToUpper(strings.TrimSpace(p.GrantID)); gid != "" {
+			gm := ensureGrant(gid)
+			gm.pub = append(gm.pub, p)
+		}
+	}
+	rows1.Close()
+
+	// 2. paper_grants
+	rows2, err := s.db.QueryContext(ctx, `SELECT grant_id, year, dept_code, dept_name, category, amount_wan, amount_label, paper_title, paper_doi, pub_date, institutions, authors FROM paper_grants ORDER BY year DESC, pub_date DESC, grant_id ASC`)
+	if err != nil {
+		return err
+	}
+	for rows2.Next() {
+		var g PaperGrant
+		if rows2.Scan(&g.GrantID, &g.Year, &g.DeptCode, &g.DeptName, &g.Category, &g.AmountWan, &g.AmountLabel, &g.PaperTitle, &g.PaperDOI, &g.PubDate, &g.Institutions, &g.Authors) != nil {
+			continue
+		}
+		snap.papers = append(snap.papers, indexedPaperGrant{
+			item:       g,
+			catLower:   strings.ToLower(g.Category),
+			searchText: strings.ToLower(g.PaperTitle + " " + g.Institutions + " " + g.Authors + " " + g.GrantID + " " + g.DeptName),
+		})
+		if g.Year >= 2026 {
+			snap.paper2026++
+		}
+		dc := snap.deptCounts[g.DeptCode]
+		dc[1]++
+		snap.deptCounts[g.DeptCode] = dc
+		if gid := strings.ToUpper(strings.TrimSpace(g.GrantID)); gid != "" {
+			gm := ensureGrant(gid)
+			gm.pg = append(gm.pg, g)
+		}
+	}
+	rows2.Close()
+
+	// 3. guidelines
+	rows3, err := s.db.QueryContext(ctx, `SELECT id, title, pub_date, year, dept_code, program_type, amount_wan, amount_label, summary, url FROM guidelines ORDER BY pub_date DESC, id DESC`)
+	if err != nil {
+		return err
+	}
+	for rows3.Next() {
+		var g GuidelineItem
+		if rows3.Scan(&g.ID, &g.Title, &g.PubDate, &g.Year, &g.DeptCode, &g.ProgramType, &g.AmountWan, &g.AmountLabel, &g.Summary, &g.URL) != nil {
+			continue
+		}
+		snap.guidelines = append(snap.guidelines, indexedGuideline{
+			item:       g,
+			catLower:   strings.ToLower(g.ProgramType + " 专项指南"),
+			searchText: strings.ToLower(g.Title + " " + g.Summary + " " + g.ProgramType),
+		})
+		dc := snap.deptCounts[g.DeptCode]
+		dc[2]++
+		snap.deptCounts[g.DeptCode] = dc
+	}
+	rows3.Close()
+
+	// 4. benchmarks
+	rows4, err := s.db.QueryContext(ctx, `SELECT grant_id, title, year, end_year, dept_code, dept_name, category, amount_wan, pi, institution, outputs_count FROM benchmarks ORDER BY year DESC, amount_wan DESC`)
+	if err != nil {
+		return err
+	}
+	for rows4.Next() {
+		var b BenchmarkItem
+		if rows4.Scan(&b.GrantID, &b.Title, &b.Year, &b.EndYear, &b.DeptCode, &b.DeptName, &b.Category, &b.AmountWan, &b.PI, &b.Institution, &b.OutputsCount) != nil {
+			continue
+		}
+		snap.benchmarks = append(snap.benchmarks, indexedBenchmark{
+			item:       b,
+			catLower:   strings.ToLower(b.Category),
+			searchText: strings.ToLower(b.Title + " " + b.Institution + " " + b.PI + " " + b.GrantID),
+		})
+		dc := snap.deptCounts[b.DeptCode]
+		dc[3]++
+		snap.deptCounts[b.DeptCode] = dc
+		if gid := strings.ToUpper(strings.TrimSpace(b.GrantID)); gid != "" {
+			gm := ensureGrant(gid)
+			gm.bm = append(gm.bm, b)
+		}
+	}
+	rows4.Close()
+
+	s.snap.Store(snap)
+	return nil
+}
+
+func (s *Store) currentSnapshot(ctx context.Context) (*memSnapshot, error) {
+	if snap := s.snap.Load(); snap != nil {
+		return snap, nil
+	}
+	if err := s.ReloadSnapshot(ctx); err != nil {
+		return nil, err
+	}
+	return s.snap.Load(), nil
 }
 
 func (s *Store) UpsertGuideline(ctx context.Context, g GuidelineItem) (bool, error) {
@@ -352,8 +586,18 @@ type HotTopicChip struct {
 }
 
 func (s *Store) GetOverview(ctx context.Context) (*OverviewStats, error) {
+	snap, err := s.currentSnapshot(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	ov := &OverviewStats{
 		Official2026Total: 69563,
+		PublicCount:       len(snap.publics),
+		PaperGrantCount:   len(snap.papers),
+		Paper2026Count:    snap.paper2026,
+		GuidelineCount:    len(snap.guidelines),
+		BenchmarkCount:    len(snap.benchmarks),
 		HotTopics: []HotTopicChip{
 			{Query: "大模型", Label: "大模型与多模态推理", Tag: "F 信息 · 飙升"},
 			{Query: "智能体", Label: "Agent 智能体协同与安全", Tag: "F 信息 · 2026新风口"},
@@ -367,43 +611,16 @@ func (s *Store) GetOverview(ctx context.Context) (*OverviewStats, error) {
 			{Query: "催化", Label: "CO2 光电催化转化", Tag: "B 化学 · 持续热门"},
 		},
 	}
-
-	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM public_projects`).Scan(&ov.PublicCount)
-	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM paper_grants`).Scan(&ov.PaperGrantCount)
-	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM paper_grants WHERE year >= 2026`).Scan(&ov.Paper2026Count)
-	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM guidelines`).Scan(&ov.GuidelineCount)
-	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM benchmarks`).Scan(&ov.BenchmarkCount)
 	ov.TotalRecords = ov.PublicCount + ov.PaperGrantCount + ov.GuidelineCount + ov.BenchmarkCount
 
-	countByDept := func(table string) map[string]int {
-		m := map[string]int{}
-		rows, err := s.db.QueryContext(ctx, "SELECT dept_code, COUNT(1) FROM "+table+" GROUP BY dept_code")
-		if err != nil {
-			return m
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var k string
-			var c int
-			if rows.Scan(&k, &c) == nil {
-				m[k] = c
-			}
-		}
-		return m
-	}
-
-	pubMap := countByDept("public_projects")
-	pgMap := countByDept("paper_grants")
-	glMap := countByDept("guidelines")
-	bmMap := countByDept("benchmarks")
-
 	for _, dm := range AllDepartments {
+		dc := snap.deptCounts[dm.Code]
 		ds := DepartmentStat{
 			DepartmentMeta: dm,
-			PublicCount:    pubMap[dm.Code],
-			PaperCount:     pgMap[dm.Code],
-			GuidelineCount: glMap[dm.Code],
-			BenchmarkCount: bmMap[dm.Code],
+			PublicCount:    dc[0],
+			PaperCount:     dc[1],
+			GuidelineCount: dc[2],
+			BenchmarkCount: dc[3],
 		}
 		ds.TotalCount = ds.PublicCount + ds.PaperCount + ds.GuidelineCount + ds.BenchmarkCount
 		ov.Departments = append(ov.Departments, ds)
@@ -429,17 +646,19 @@ type RadarQuery struct {
 	MinAmount float64
 	MaxAmount float64
 	Year      string // all | 2027 | 2026 | 2025 | history
+	Layer     string // all | l1 | l2 | l3 | l4
+	Offset    int
 	Limit     int
 }
 
 type DeptShare struct {
-	Code            string  `json:"code"`
-	Name            string  `json:"name"`
-	ShortName       string  `json:"shortName"`
-	Hits            int     `json:"hits"`
-	SharePct        float64 `json:"sharePct"`
-	GeneralBenchmark float64 `json:"generalBenchmark"`
-	SampleCodes     []string `json:"sampleCodes"`
+	Code             string   `json:"code"`
+	Name             string   `json:"name"`
+	ShortName        string   `json:"shortName"`
+	Hits             int      `json:"hits"`
+	SharePct         float64  `json:"sharePct"`
+	GeneralBenchmark float64  `json:"generalBenchmark"`
+	SampleCodes      []string `json:"sampleCodes"`
 }
 
 type RadarAnalytics struct {
@@ -460,6 +679,9 @@ type RadarAnalytics struct {
 
 type RadarResponse struct {
 	Query          string          `json:"query"`
+	Layer          string          `json:"layer,omitempty"`
+	Offset         int             `json:"offset"`
+	Limit          int             `json:"limit"`
 	Analytics      RadarAnalytics  `json:"analytics"`
 	PublicProjects []PublicProject `json:"publicProjects"`
 	PaperGrants    []PaperGrant    `json:"paperGrants"`
@@ -467,37 +689,35 @@ type RadarResponse struct {
 	Benchmarks     []BenchmarkItem `json:"benchmarks"`
 }
 
-func matchCategoryFilter(catFilter, rawCat string) bool {
+func matchCategoryLower(catFilter, lowCat string) bool {
 	if catFilter == "" || catFilter == "all" {
 		return true
 	}
-	c := strings.ToLower(rawCat)
 	switch catFilter {
 	case "youth", "青年C":
-		return (strings.Contains(c, "青年") && !strings.Contains(c, "a类") && !strings.Contains(c, "a 类") && !strings.Contains(c, "b类") && !strings.Contains(c, "b 类") && !strings.Contains(c, "杰出") && !strings.Contains(c, "优秀"))
+		return strings.Contains(lowCat, "青年") && !strings.Contains(lowCat, "a类") && !strings.Contains(lowCat, "a 类") && !strings.Contains(lowCat, "b类") && !strings.Contains(lowCat, "b 类") && !strings.Contains(lowCat, "杰出") && !strings.Contains(lowCat, "优秀")
 	case "general", "面上":
-		return strings.Contains(c, "面上")
+		return strings.Contains(lowCat, "面上")
 	case "key", "重点":
-		return strings.Contains(c, "重点") || strings.Contains(c, "重大") || strings.Contains(c, "联合")
+		return strings.Contains(lowCat, "重点") || strings.Contains(lowCat, "重大") || strings.Contains(lowCat, "联合")
 	case "region", "地区":
-		return strings.Contains(c, "地区")
+		return strings.Contains(lowCat, "地区")
 	case "talent", "人才", "青年A/B":
-		return strings.Contains(c, "a类") || strings.Contains(c, "a 类") || strings.Contains(c, "b类") || strings.Contains(c, "b 类") || strings.Contains(c, "杰出") || strings.Contains(c, "优秀") || strings.Contains(c, "群体")
+		return strings.Contains(lowCat, "a类") || strings.Contains(lowCat, "a 类") || strings.Contains(lowCat, "b类") || strings.Contains(lowCat, "b 类") || strings.Contains(lowCat, "杰出") || strings.Contains(lowCat, "优秀") || strings.Contains(lowCat, "群体")
 	case "special", "专项指南":
-		return strings.Contains(c, "专项") || strings.Contains(c, "指南") || strings.Contains(c, "原创") || strings.Contains(c, "计划")
+		return strings.Contains(lowCat, "专项") || strings.Contains(lowCat, "指南") || strings.Contains(lowCat, "原创") || strings.Contains(lowCat, "计划")
 	}
-	return strings.Contains(c, strings.ToLower(catFilter))
+	return strings.Contains(lowCat, strings.ToLower(catFilter))
 }
 
-func matchTermGroups(text string, groups [][]string) bool {
+func matchLowerTermGroups(lowText string, groups [][]string) bool {
 	if len(groups) == 0 {
 		return true
 	}
-	low := strings.ToLower(text)
 	for _, g := range groups {
 		hit := false
 		for _, term := range g {
-			if strings.Contains(low, term) {
+			if strings.Contains(lowText, term) {
 				hit = true
 				break
 			}
@@ -510,18 +730,34 @@ func matchTermGroups(text string, groups [][]string) bool {
 }
 
 func (s *Store) QueryRadar(ctx context.Context, rq RadarQuery) (*RadarResponse, error) {
-	if rq.Limit <= 0 || rq.Limit > 120 {
+	snap, err := s.currentSnapshot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if rq.Limit <= 0 || rq.Limit > 200 {
 		rq.Limit = 40
 	}
+	if rq.Offset < 0 {
+		rq.Offset = 0
+	}
+	layer := strings.ToLower(strings.TrimSpace(rq.Layer))
+	wantAll := layer == "" || layer == "all"
+	wantL1 := wantAll || layer == "l1"
+	wantL2 := wantAll || layer == "l2"
+	wantL3 := wantAll || layer == "l3"
+	wantL4 := wantAll || layer == "l4"
+
 	termGroups := ExpandQueryTerms(rq.Q)
 
 	var expandedFlat []string
-	seenTerm := map[string]bool{}
-	for _, g := range termGroups {
-		for _, t := range g {
-			if !seenTerm[t] && len(expandedFlat) < 12 {
-				seenTerm[t] = true
-				expandedFlat = append(expandedFlat, t)
+	if wantAll {
+		seenTerm := map[string]bool{}
+		for _, g := range termGroups {
+			for _, t := range g {
+				if !seenTerm[t] && len(expandedFlat) < 12 {
+					seenTerm[t] = true
+					expandedFlat = append(expandedFlat, t)
+				}
 			}
 		}
 	}
@@ -534,7 +770,7 @@ func (s *Store) QueryRadar(ctx context.Context, rq RadarQuery) (*RadarResponse, 
 		"key_200":    0, // >=100万 重点/专项/人才/重大
 	}
 	recordAmount := func(w float64) {
-		if w <= 0 {
+		if !wantAll || w <= 0 {
 			return
 		}
 		amounts = append(amounts, w)
@@ -549,220 +785,206 @@ func (s *Store) QueryRadar(ctx context.Context, rq RadarQuery) (*RadarResponse, 
 	}
 	var chineseTitles []string
 
-	// 1. Scan public_projects
+	// 1. Scan L1 public_projects
 	var pubOut []PublicProject
 	pubHits := 0
-	if rq.Year == "" || rq.Year == "all" || rq.Year == "2026" {
-		rows, err := s.db.QueryContext(ctx, `SELECT id, project_title, pi, institution, dept_code, subject_code, category, year, amount_wan, amount_label, is_exact_amount, grant_id, is_masked, source_url FROM public_projects ORDER BY is_exact_amount DESC, amount_wan DESC, id ASC`)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var p PublicProject
-				var exact, masked int
-				if rows.Scan(&p.ID, &p.ProjectTitle, &p.PI, &p.Institution, &p.DeptCode, &p.SubjectCode, &p.Category, &p.Year, &p.AmountWan, &p.AmountLabel, &exact, &p.GrantID, &masked, &p.SourceURL) != nil {
-					continue
-				}
-				p.IsExactAmount = exact == 1
-				p.IsMasked = masked == 1
-				if rq.Dept != "" && rq.Dept != "all" && p.DeptCode != rq.Dept {
-					continue
-				}
-				if !matchCategoryFilter(rq.Category, p.Category) {
-					continue
-				}
-				if rq.MinAmount > 0 && p.AmountWan < rq.MinAmount {
-					continue
-				}
-				if rq.MaxAmount > 0 && p.AmountWan > rq.MaxAmount {
-					continue
-				}
-				if !matchTermGroups(p.ProjectTitle+" "+p.Institution+" "+p.PI+" "+p.SubjectCode+" "+p.GrantID, termGroups) {
-					continue
-				}
-				pubHits++
+	if wantL1 && (rq.Year == "" || rq.Year == "all" || rq.Year == "2026") {
+		for i := range snap.publics {
+			rec := &snap.publics[i]
+			p := &rec.item
+			if rq.Dept != "" && rq.Dept != "all" && p.DeptCode != rq.Dept {
+				continue
+			}
+			if !matchCategoryLower(rq.Category, rec.catLower) {
+				continue
+			}
+			if rq.MinAmount > 0 && p.AmountWan < rq.MinAmount {
+				continue
+			}
+			if rq.MaxAmount > 0 && p.AmountWan > rq.MaxAmount {
+				continue
+			}
+			if !matchLowerTermGroups(rec.searchText, termGroups) {
+				continue
+			}
+			pubHits++
+			if wantAll {
 				deptHits[p.DeptCode]++
 				recordAmount(p.AmountWan)
 				chineseTitles = append(chineseTitles, p.ProjectTitle)
-				if len(pubOut) < rq.Limit {
-					pubOut = append(pubOut, p)
-				}
+			}
+			if pubHits > rq.Offset && len(pubOut) < rq.Limit {
+				pubOut = append(pubOut, *p)
 			}
 		}
 	}
 
-	// 2. Scan paper_grants
+	// 2. Scan L2 paper_grants
 	var pgOut []PaperGrant
 	pgHits := 0
-	if rq.Year == "" || rq.Year == "all" || rq.Year == "2026" || rq.Year == "2025" {
-		rows, err := s.db.QueryContext(ctx, `SELECT grant_id, year, dept_code, dept_name, category, amount_wan, amount_label, paper_title, paper_doi, pub_date, institutions, authors FROM paper_grants ORDER BY year DESC, pub_date DESC, grant_id ASC`)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var g PaperGrant
-				if rows.Scan(&g.GrantID, &g.Year, &g.DeptCode, &g.DeptName, &g.Category, &g.AmountWan, &g.AmountLabel, &g.PaperTitle, &g.PaperDOI, &g.PubDate, &g.Institutions, &g.Authors) != nil {
-					continue
-				}
-				if rq.Year == "2026" && g.Year != 2026 {
-					continue
-				}
-				if rq.Year == "2025" && g.Year != 2025 {
-					continue
-				}
-				if rq.Dept != "" && rq.Dept != "all" && g.DeptCode != rq.Dept {
-					continue
-				}
-				if !matchCategoryFilter(rq.Category, g.Category) {
-					continue
-				}
-				if rq.MinAmount > 0 && g.AmountWan < rq.MinAmount {
-					continue
-				}
-				if rq.MaxAmount > 0 && g.AmountWan > rq.MaxAmount {
-					continue
-				}
-				if !matchTermGroups(g.PaperTitle+" "+g.Institutions+" "+g.Authors+" "+g.GrantID+" "+g.DeptName, termGroups) {
-					continue
-				}
-				pgHits++
+	if wantL2 && (rq.Year == "" || rq.Year == "all" || rq.Year == "2026" || rq.Year == "2025") {
+		for i := range snap.papers {
+			rec := &snap.papers[i]
+			g := &rec.item
+			if rq.Year == "2026" && g.Year != 2026 {
+				continue
+			}
+			if rq.Year == "2025" && g.Year != 2025 {
+				continue
+			}
+			if rq.Dept != "" && rq.Dept != "all" && g.DeptCode != rq.Dept {
+				continue
+			}
+			if !matchCategoryLower(rq.Category, rec.catLower) {
+				continue
+			}
+			if rq.MinAmount > 0 && g.AmountWan < rq.MinAmount {
+				continue
+			}
+			if rq.MaxAmount > 0 && g.AmountWan > rq.MaxAmount {
+				continue
+			}
+			if !matchLowerTermGroups(rec.searchText, termGroups) {
+				continue
+			}
+			pgHits++
+			if wantAll {
 				deptHits[g.DeptCode]++
 				recordAmount(g.AmountWan)
-				if len(pgOut) < rq.Limit {
-					pgOut = append(pgOut, g)
-				}
+			}
+			if pgHits > rq.Offset && len(pgOut) < rq.Limit {
+				pgOut = append(pgOut, *g)
 			}
 		}
 	}
 
-	// 3. Scan guidelines
+	// 3. Scan L3 guidelines
 	var glOut []GuidelineItem
 	glHits := 0
-	if rq.Year == "" || rq.Year == "all" || rq.Year == "2027" || rq.Year == "2026" || rq.Year == "2025" {
-		rows, err := s.db.QueryContext(ctx, `SELECT id, title, pub_date, year, dept_code, program_type, amount_wan, amount_label, summary, url FROM guidelines ORDER BY pub_date DESC, id DESC`)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var g GuidelineItem
-				if rows.Scan(&g.ID, &g.Title, &g.PubDate, &g.Year, &g.DeptCode, &g.ProgramType, &g.AmountWan, &g.AmountLabel, &g.Summary, &g.URL) != nil {
-					continue
-				}
-				if (rq.Year == "2027" && g.Year != 2027) || (rq.Year == "2026" && g.Year != 2026) || (rq.Year == "2025" && g.Year != 2025) {
-					continue
-				}
-				if rq.Dept != "" && rq.Dept != "all" && g.DeptCode != rq.Dept {
-					continue
-				}
-				if rq.Category != "" && rq.Category != "all" && !matchCategoryFilter(rq.Category, g.ProgramType+" 专项指南") {
-					continue
-				}
-				if rq.MinAmount > 0 && g.AmountWan > 0 && g.AmountWan < rq.MinAmount {
-					continue
-				}
-				if rq.MaxAmount > 0 && g.AmountWan > 0 && g.AmountWan > rq.MaxAmount {
-					continue
-				}
-				if !matchTermGroups(g.Title+" "+g.Summary+" "+g.ProgramType, termGroups) {
-					continue
-				}
-				glHits++
+	if wantL3 && (rq.Year == "" || rq.Year == "all" || rq.Year == "2027" || rq.Year == "2026" || rq.Year == "2025") {
+		for i := range snap.guidelines {
+			rec := &snap.guidelines[i]
+			g := &rec.item
+			if (rq.Year == "2027" && g.Year != 2027) || (rq.Year == "2026" && g.Year != 2026) || (rq.Year == "2025" && g.Year != 2025) {
+				continue
+			}
+			if rq.Dept != "" && rq.Dept != "all" && g.DeptCode != rq.Dept {
+				continue
+			}
+			if rq.Category != "" && rq.Category != "all" && !matchCategoryLower(rq.Category, rec.catLower) {
+				continue
+			}
+			if rq.MinAmount > 0 && g.AmountWan > 0 && g.AmountWan < rq.MinAmount {
+				continue
+			}
+			if rq.MaxAmount > 0 && g.AmountWan > 0 && g.AmountWan > rq.MaxAmount {
+				continue
+			}
+			if !matchLowerTermGroups(rec.searchText, termGroups) {
+				continue
+			}
+			glHits++
+			if wantAll {
 				deptHits[g.DeptCode]++
 				if g.AmountWan > 0 {
 					recordAmount(g.AmountWan)
 				}
-				if len(glOut) < rq.Limit {
-					glOut = append(glOut, g)
-				}
+			}
+			if glHits > rq.Offset && len(glOut) < rq.Limit {
+				glOut = append(glOut, *g)
 			}
 		}
 	}
 
-	// 4. Scan historical benchmarks
+	// 4. Scan L4 historical benchmarks
 	var bmOut []BenchmarkItem
 	bmHits := 0
-	if rq.Year == "" || rq.Year == "all" || rq.Year == "history" {
-		rows, err := s.db.QueryContext(ctx, `SELECT grant_id, title, year, end_year, dept_code, dept_name, category, amount_wan, pi, institution, outputs_count FROM benchmarks ORDER BY year DESC, amount_wan DESC`)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var b BenchmarkItem
-				if rows.Scan(&b.GrantID, &b.Title, &b.Year, &b.EndYear, &b.DeptCode, &b.DeptName, &b.Category, &b.AmountWan, &b.PI, &b.Institution, &b.OutputsCount) != nil {
-					continue
-				}
-				if rq.Dept != "" && rq.Dept != "all" && b.DeptCode != rq.Dept {
-					continue
-				}
-				if !matchCategoryFilter(rq.Category, b.Category) {
-					continue
-				}
-				if rq.MinAmount > 0 && b.AmountWan < rq.MinAmount {
-					continue
-				}
-				if rq.MaxAmount > 0 && b.AmountWan > rq.MaxAmount {
-					continue
-				}
-				if !matchTermGroups(b.Title+" "+b.Institution+" "+b.PI+" "+b.GrantID, termGroups) {
-					continue
-				}
-				bmHits++
+	if wantL4 && (rq.Year == "" || rq.Year == "all" || rq.Year == "history") {
+		for i := range snap.benchmarks {
+			rec := &snap.benchmarks[i]
+			b := &rec.item
+			if rq.Dept != "" && rq.Dept != "all" && b.DeptCode != rq.Dept {
+				continue
+			}
+			if !matchCategoryLower(rq.Category, rec.catLower) {
+				continue
+			}
+			if rq.MinAmount > 0 && b.AmountWan < rq.MinAmount {
+				continue
+			}
+			if rq.MaxAmount > 0 && b.AmountWan > rq.MaxAmount {
+				continue
+			}
+			if !matchLowerTermGroups(rec.searchText, termGroups) {
+				continue
+			}
+			bmHits++
+			if wantAll {
 				deptHits[b.DeptCode]++
 				recordAmount(b.AmountWan)
 				chineseTitles = append(chineseTitles, b.Title)
-				if len(bmOut) < rq.Limit {
-					bmOut = append(bmOut, b)
-				}
+			}
+			if bmHits > rq.Offset && len(bmOut) < rq.Limit {
+				bmOut = append(bmOut, *b)
 			}
 		}
 	}
 
 	totalHits := pubHits + pgHits + glHits + bmHits
 	var dist []DeptShare
-	for code, h := range deptHits {
-		if h <= 0 {
-			continue
-		}
-		dm, ok := deptByCode[code]
-		if !ok {
-			dm = DepartmentMeta{Code: code, Name: "交叉科学部", ShortName: "交叉 T", GeneralAmountWan: 50}
-		}
-		pct := 0.0
-		if totalHits > 0 {
-			pct = math.Round(float64(h)/float64(totalHits)*1000) / 10
-		}
-		codes := dm.SampleCodes
-		if len(codes) > 4 {
-			codes = codes[:4]
-		}
-		dist = append(dist, DeptShare{
-			Code:             code,
-			Name:             dm.Name,
-			ShortName:        dm.ShortName,
-			Hits:             h,
-			SharePct:         pct,
-			GeneralBenchmark: dm.GeneralAmountWan,
-			SampleCodes:      codes,
-		})
-	}
-	sort.Slice(dist, func(i, j int) bool { return dist[i].Hits > dist[j].Hits })
-
 	var medianWan, meanWan float64
-	if len(amounts) > 0 {
-		sort.Float64s(amounts)
-		medianWan = amounts[len(amounts)/2]
-		sum := 0.0
-		for _, v := range amounts {
-			sum += v
-		}
-		meanWan = math.Round(sum/float64(len(amounts))*10) / 10
-	}
-
 	primaryAdv := "暂未命中特定学部，请放宽筛选词或尝试学科核心概念词。"
 	crossAdv := ""
-	if len(dist) >= 1 {
-		d0 := dist[0]
-		primaryAdv = fmt.Sprintf("主报推荐：%s（占比 %.1f%%，面上标准约 %.0f 万 / 青年C 30 万包干）", d0.Name, d0.SharePct, d0.GeneralBenchmark)
-	}
-	if len(dist) >= 2 {
-		d1 := dist[1]
-		crossAdv = fmt.Sprintf("交叉备选：%s（占比 %.1f%%，面上标准约 %.0f 万，避开单一热门代码红海）", d1.Name, d1.SharePct, d1.GeneralBenchmark)
+	var titlePats []TitlePatternStat
+
+	if wantAll {
+		for code, h := range deptHits {
+			if h <= 0 {
+				continue
+			}
+			dm, ok := deptByCode[code]
+			if !ok {
+				dm = DepartmentMeta{Code: code, Name: "交叉科学部", ShortName: "交叉 T", GeneralAmountWan: 50}
+			}
+			pct := 0.0
+			if totalHits > 0 {
+				pct = math.Round(float64(h)/float64(totalHits)*1000) / 10
+			}
+			codes := dm.SampleCodes
+			if len(codes) > 4 {
+				codes = codes[:4]
+			}
+			dist = append(dist, DeptShare{
+				Code:             code,
+				Name:             dm.Name,
+				ShortName:        dm.ShortName,
+				Hits:             h,
+				SharePct:         pct,
+				GeneralBenchmark: dm.GeneralAmountWan,
+				SampleCodes:      codes,
+			})
+		}
+		sort.Slice(dist, func(i, j int) bool { return dist[i].Hits > dist[j].Hits })
+
+		if len(amounts) > 0 {
+			sort.Float64s(amounts)
+			medianWan = amounts[len(amounts)/2]
+			sum := 0.0
+			for _, v := range amounts {
+				sum += v
+			}
+			meanWan = math.Round(sum/float64(len(amounts))*10) / 10
+		}
+
+		if len(dist) >= 1 {
+			d0 := dist[0]
+			primaryAdv = fmt.Sprintf("主报推荐：%s（占比 %.1f%%，面上标准约 %.0f 万 / 青年C 30 万包干）", d0.Name, d0.SharePct, d0.GeneralBenchmark)
+		}
+		if len(dist) >= 2 {
+			d1 := dist[1]
+			crossAdv = fmt.Sprintf("交叉备选：%s（占比 %.1f%%，面上标准约 %.0f 万，避开单一热门代码红海）", d1.Name, d1.SharePct, d1.GeneralBenchmark)
+		}
+		titlePats = AnalyzeTitlePatterns(chineseTitles)
 	}
 
 	if pubOut == nil {
@@ -779,7 +1001,10 @@ func (s *Store) QueryRadar(ctx context.Context, rq RadarQuery) (*RadarResponse, 
 	}
 
 	return &RadarResponse{
-		Query: rq.Q,
+		Query:  rq.Q,
+		Layer:  layer,
+		Offset: rq.Offset,
+		Limit:  rq.Limit,
 		Analytics: RadarAnalytics{
 			TotalHits:           totalHits,
 			PublicHits:          pubHits,
@@ -792,7 +1017,7 @@ func (s *Store) QueryRadar(ctx context.Context, rq RadarQuery) (*RadarResponse, 
 			CrossDeptAdvice:     crossAdv,
 			DeptDistribution:    dist,
 			FundingBuckets:      buckets,
-			TitlePatterns:       AnalyzeTitlePatterns(chineseTitles),
+			TitlePatterns:       titlePats,
 			ExpandedTermsSample: expandedFlat,
 		},
 		PublicProjects: pubOut,
@@ -802,44 +1027,20 @@ func (s *Store) QueryRadar(ctx context.Context, rq RadarQuery) (*RadarResponse, 
 	}, nil
 }
 
-// FindGrantMatches 查询某个 8 位批准号在三张带批准号表中的已有记录。
+// FindGrantMatches 通过内存哈希表 O(1) 查询某个 8 位批准号在三张带批准号表中的已有记录。
 func (s *Store) FindGrantMatches(ctx context.Context, grantID string) (pub []PublicProject, pg []PaperGrant, bm []BenchmarkItem) {
 	gid := strings.ToUpper(strings.TrimSpace(grantID))
 	if gid == "" {
 		return
 	}
-	rows1, err := s.db.QueryContext(ctx, `SELECT id, project_title, pi, institution, dept_code, subject_code, category, year, amount_wan, amount_label, is_exact_amount, grant_id, is_masked, source_url FROM public_projects WHERE UPPER(grant_id) = ?`, gid)
-	if err == nil {
-		defer rows1.Close()
-		for rows1.Next() {
-			var p PublicProject
-			var ex, mk int
-			if rows1.Scan(&p.ID, &p.ProjectTitle, &p.PI, &p.Institution, &p.DeptCode, &p.SubjectCode, &p.Category, &p.Year, &p.AmountWan, &p.AmountLabel, &ex, &p.GrantID, &mk, &p.SourceURL) == nil {
-				p.IsExactAmount = ex == 1
-				p.IsMasked = mk == 1
-				pub = append(pub, p)
-			}
-		}
+	snap, err := s.currentSnapshot(ctx)
+	if err != nil || snap == nil {
+		return
 	}
-	rows2, err := s.db.QueryContext(ctx, `SELECT grant_id, year, dept_code, dept_name, category, amount_wan, amount_label, paper_title, paper_doi, pub_date, institutions, authors FROM paper_grants WHERE UPPER(grant_id) = ?`, gid)
-	if err == nil {
-		defer rows2.Close()
-		for rows2.Next() {
-			var g PaperGrant
-			if rows2.Scan(&g.GrantID, &g.Year, &g.DeptCode, &g.DeptName, &g.Category, &g.AmountWan, &g.AmountLabel, &g.PaperTitle, &g.PaperDOI, &g.PubDate, &g.Institutions, &g.Authors) == nil {
-				pg = append(pg, g)
-			}
-		}
-	}
-	rows3, err := s.db.QueryContext(ctx, `SELECT grant_id, title, year, end_year, dept_code, dept_name, category, amount_wan, pi, institution, outputs_count FROM benchmarks WHERE UPPER(grant_id) = ?`, gid)
-	if err == nil {
-		defer rows3.Close()
-		for rows3.Next() {
-			var b BenchmarkItem
-			if rows3.Scan(&b.GrantID, &b.Title, &b.Year, &b.EndYear, &b.DeptCode, &b.DeptName, &b.Category, &b.AmountWan, &b.PI, &b.Institution, &b.OutputsCount) == nil {
-				bm = append(bm, b)
-			}
-		}
+	if gm := snap.byGrantID[gid]; gm != nil {
+		pub = append(pub, gm.pub...)
+		pg = append(pg, gm.pg...)
+		bm = append(bm, gm.bm...)
 	}
 	return
 }

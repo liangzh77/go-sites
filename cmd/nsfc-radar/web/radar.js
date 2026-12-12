@@ -25,6 +25,10 @@
 
   var activeCtrl = null;
   var debounceTimer = null;
+  var pageState = {
+    shown: { l1: 0, l2: 0, l3: 0, l4: 0 },
+    total: { l1: 0, l2: 0, l3: 0, l4: 0 }
+  };
 
   function $(id) { return document.getElementById(id); }
 
@@ -177,6 +181,9 @@
         $('kpiPg').textContent = fmtNum(ov.paperGrantCount);
         $('kpiGl').textContent = fmtNum(ov.guidelineCount);
         $('kpiBm').textContent = fmtNum(ov.benchmarkCount);
+        if ($('kpiPgSub') && ov.paper2026Count) {
+          $('kpiPgSub').textContent = '含 2026 新号 ' + fmtNum(ov.paper2026Count) + ' 条';
+        }
 
         if (ov.syncStates && ov.syncStates.length) {
           var latest = 0;
@@ -319,6 +326,148 @@
     }
   }
 
+  function renderL1Card(p) {
+    var col = DEPT_VAR[p.dept_code] || 'var(--indigo)';
+    var amtClass = p.is_exact_amount ? 'amt-pill' : 'amt-pill est';
+    var amtPrefix = p.is_exact_amount ? '' : '≈ ';
+    return '<article class="rcard rcard-l1">' +
+      '<div class="rcard-top">' +
+        '<span class="dept-pill" style="--c:' + col + '">' + esc(p.dept_code) + ' 学部</span>' +
+        '<span class="cat-pill">' + esc(p.category) + '</span>' +
+        (p.subject_code ? '<span class="cat-pill mono">' + esc(p.subject_code) + '</span>' : '') +
+        (p.is_masked ? '<span class="mask-pill" title="原高校喜报网页对核心分子/靶点做了 *** 保密脱敏">*** 原文脱敏</span>' : '') +
+        '<span class="' + amtClass + '" title="' + (p.is_exact_amount ? '高校官方公布精确经费' : '按 2026 包干制或科学部标准校准') + '">' + amtPrefix + esc(p.amount_label) + '</span>' +
+      '</div>' +
+      '<h4 class="rcard-title">' + highlightChineseTitle(p.project_title) + '</h4>' +
+      '<p class="rcard-meta">依托单位：<strong>' + esc(p.institution) + '</strong>' + (p.pi ? ' ｜ 负责人：' + esc(p.pi) : '') + '</p>' +
+      '<div class="rcard-foot">' +
+        (p.grant_id ? renderSegmentedGrant(p.grant_id) : '<span class="mono" style="color:var(--ink-3)">2026 集中期获批</span>') +
+        (p.source_url ? '<a href="' + esc(p.source_url) + '" target="_blank" rel="noopener noreferrer">高校公开出处 ↗</a>' : '') +
+      '</div>' +
+    '</article>';
+  }
+
+  function renderL2Card(g) {
+    return '<article class="rcard rcard-l2">' +
+      '<div class="rcard-top">' +
+        renderSegmentedGrant(g.grant_id) +
+        '<span class="cat-pill">' + esc(g.year) + '立项 · ' + esc(g.category) + '</span>' +
+        '<span class="amt-pill est">≈ ' + esc(g.amount_label) + '</span>' +
+      '</div>' +
+      '<h4 class="rcard-title">' + esc(g.paper_title) + '</h4>' +
+      '<p class="rcard-meta">' +
+        (g.institutions ? '单位：<strong>' + esc(g.institutions) + '</strong> ｜ ' : '') +
+        (g.authors ? '学者：' + esc(g.authors) + ' ｜ ' : '') +
+        '<span class="mono">' + esc(g.pub_date) + ' 发表</span>' +
+      '</p>' +
+      '<div class="rcard-foot">' +
+        '<span style="color:var(--teal);font-weight:600">' + esc(g.dept_name) + '</span>' +
+        (g.paper_doi ? '<a href="' + esc(g.paper_doi) + '" target="_blank" rel="noopener noreferrer">SCI 论文 DOI 核验 ↗</a>' : '') +
+      '</div>' +
+    '</article>';
+  }
+
+  function renderL3Card(g) {
+    var col = DEPT_VAR[g.dept_code] || 'var(--cinnabar)';
+    return '<article class="rcard rcard-l3">' +
+      '<div class="rcard-top">' +
+        '<span class="dept-pill" style="--c:' + col + '">' + esc(g.dept_code) + ' 口</span>' +
+        '<span class="cat-pill">' + esc(g.program_type) + '</span>' +
+        '<span class="mono" style="font-size:11.5px;color:var(--ink-3)">' + esc(g.pub_date) + '</span>' +
+        '<span class="price-stamp">' + esc(g.amount_label) + '</span>' +
+      '</div>' +
+      '<h4 class="rcard-title">' + esc(g.title) + '</h4>' +
+      (g.summary ? '<p class="rcard-meta">' + esc(g.summary.slice(0, 120)) + '…</p>' : '') +
+      '<div class="rcard-foot">' +
+        '<span class="mono" style="color:var(--cinnabar)">' + esc(g.year) + ' 官方风向标</span>' +
+        '<a href="' + esc(g.url) + '" target="_blank" rel="noopener noreferrer">nsfc.gov.cn 指南原文 ↗</a>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function renderL4Card(b) {
+    return '<article class="rcard rcard-l4">' +
+      '<div class="rcard-top">' +
+        renderSegmentedGrant(b.grant_id) +
+        '<span class="cat-pill">' + esc(b.year) + '–' + esc(b.end_year) + ' · ' + esc(b.category) + '</span>' +
+        '<span class="amt-pill">' + esc(b.amount_wan) + '万 精确经费</span>' +
+      '</div>' +
+      '<h4 class="rcard-title">' + highlightChineseTitle(b.title) + '</h4>' +
+      '<p class="rcard-meta">' +
+        (b.institution ? '依托单位：<strong>' + esc(b.institution) + '</strong>' : '') +
+        (b.pi ? ' ｜ 负责人：' + esc(b.pi) : '') +
+        (b.outputs_count ? ' ｜ 已关联成果 <b class="mono">' + b.outputs_count + '</b> 篇' : '') +
+      '</p>' +
+    '</article>';
+  }
+
+  function buildLoadMoreHTML(layerKey) {
+    var shown = pageState.shown[layerKey] || 0;
+    var total = pageState.total[layerKey] || 0;
+    if (shown >= total) return '';
+    return '<div class="load-more-wrap">' +
+      '<button type="button" class="load-more-btn" data-more="' + layerKey + '">' +
+        '加载更多（已显示 <span class="mono">' + fmtNum(shown) + ' / ' + fmtNum(total) + '</span> 条）' +
+      '</button>' +
+    '</div>';
+  }
+
+  function loadMoreLayer(layerKey, btnEl) {
+    var curOffset = pageState.shown[layerKey] || 0;
+    var step = 60;
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = '正在加载更多记录…';
+    }
+    var sp = new URLSearchParams({
+      q: state.q,
+      dept: state.dept,
+      category: state.category,
+      year: state.year,
+      layer: layerKey,
+      offset: String(curOffset),
+      limit: String(step)
+    });
+    if (state.minAmount > 0) sp.set('min_amount', String(state.minAmount));
+    if (state.maxAmount > 0) sp.set('max_amount', String(state.maxAmount));
+
+    fetch('./api/radar?' + sp.toString())
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var listMap = { l1: 'listL1', l2: 'listL2', l3: 'listL3', l4: 'listL4' };
+        var container = $(listMap[layerKey]);
+        if (!container) return;
+        var oldWrap = container.querySelector('.load-more-wrap');
+        if (oldWrap) oldWrap.remove();
+
+        var items = [];
+        var html = '';
+        if (layerKey === 'l1') {
+          items = data.publicProjects || [];
+          html = items.map(renderL1Card).join('');
+        } else if (layerKey === 'l2') {
+          items = data.paperGrants || [];
+          html = items.map(renderL2Card).join('');
+        } else if (layerKey === 'l3') {
+          items = data.guidelines || [];
+          html = items.map(renderL3Card).join('');
+        } else if (layerKey === 'l4') {
+          items = data.benchmarks || [];
+          html = items.map(renderL4Card).join('');
+        }
+        pageState.shown[layerKey] += items.length;
+        if (html) container.insertAdjacentHTML('beforeend', html);
+        var moreHTML = buildLoadMoreHTML(layerKey);
+        if (moreHTML) container.insertAdjacentHTML('beforeend', moreHTML);
+      })
+      .catch(function () {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = '加载失败，点击重试';
+        }
+      });
+  }
+
   function renderLayers(data) {
     var a = data.analytics || {};
     $('tabCnt1').textContent = fmtNum(a.publicHits);
@@ -331,88 +480,34 @@
     $('colCnt3').textContent = fmtNum(a.guidelineHits) + ' 份';
     $('colCnt4').textContent = fmtNum(a.benchmarkHits) + ' 项';
 
-    // L1: Public 2026 Chinese Projects
     var pub = data.publicProjects || [];
-    $('listL1').innerHTML = pub.length ? pub.map(function (p) {
-      var col = DEPT_VAR[p.dept_code] || 'var(--indigo)';
-      var amtClass = p.is_exact_amount ? 'amt-pill' : 'amt-pill est';
-      var amtPrefix = p.is_exact_amount ? '' : '≈ ';
-      return '<article class="rcard rcard-l1">' +
-        '<div class="rcard-top">' +
-          '<span class="dept-pill" style="--c:' + col + '">' + esc(p.dept_code) + ' 学部</span>' +
-          '<span class="cat-pill">' + esc(p.category) + '</span>' +
-          (p.subject_code ? '<span class="cat-pill mono">' + esc(p.subject_code) + '</span>' : '') +
-          (p.is_masked ? '<span class="mask-pill" title="原高校喜报网页对核心分子/靶点做了 *** 保密脱敏">*** 原文脱敏</span>' : '') +
-          '<span class="' + amtClass + '" title="' + (p.is_exact_amount ? '高校官方公布精确经费' : '按 2026 包干制或科学部标准校准') + '">' + amtPrefix + esc(p.amount_label) + '</span>' +
-        '</div>' +
-        '<h4 class="rcard-title">' + highlightChineseTitle(p.project_title) + '</h4>' +
-        '<p class="rcard-meta">依托单位：<strong>' + esc(p.institution) + '</strong>' + (p.pi ? ' ｜ 负责人：' + esc(p.pi) : '') + '</p>' +
-        '<div class="rcard-foot">' +
-          (p.grant_id ? renderSegmentedGrant(p.grant_id) : '<span class="mono" style="color:var(--ink-3)">2026 集中期获批</span>') +
-          (p.source_url ? '<a href="' + esc(p.source_url) + '" target="_blank" rel="noopener noreferrer">高校公开出处 ↗</a>' : '') +
-        '</div>' +
-      '</article>';
-    }).join('') : '<div class="empty-box">该条件下暂无高校公开中文真题（可查看右侧 L2 论文基金号透视或放宽筛选）</div>';
-
-    // L2: OpenAlex Paper Grants
     var pg = data.paperGrants || [];
-    $('listL2').innerHTML = pg.length ? pg.map(function (g) {
-      return '<article class="rcard rcard-l2">' +
-        '<div class="rcard-top">' +
-          renderSegmentedGrant(g.grant_id) +
-          '<span class="cat-pill">' + esc(g.year) + '立项 · ' + esc(g.category) + '</span>' +
-          '<span class="amt-pill est">≈ ' + esc(g.amount_label) + '</span>' +
-        '</div>' +
-        '<h4 class="rcard-title">' + esc(g.paper_title) + '</h4>' +
-        '<p class="rcard-meta">' +
-          (g.institutions ? '单位：<strong>' + esc(g.institutions) + '</strong> ｜ ' : '') +
-          (g.authors ? '学者：' + esc(g.authors) + ' ｜ ' : '') +
-          '<span class="mono">' + esc(g.pub_date) + ' 发表</span>' +
-        '</p>' +
-        '<div class="rcard-foot">' +
-          '<span style="color:var(--teal);font-weight:600">' + esc(g.dept_name) + '</span>' +
-          (g.paper_doi ? '<a href="' + esc(g.paper_doi) + '" target="_blank" rel="noopener noreferrer">SCI 论文 DOI 核验 ↗</a>' : '') +
-        '</div>' +
-      '</article>';
-    }).join('') : '<div class="empty-box">该条件下暂无论文基金号命中记录</div>';
-
-    // L3: Official NSFC Guidelines
     var gl = data.guidelines || [];
-    $('listL3').innerHTML = gl.length ? gl.map(function (g) {
-      var col = DEPT_VAR[g.dept_code] || 'var(--cinnabar)';
-      return '<article class="rcard rcard-l3">' +
-        '<div class="rcard-top">' +
-          '<span class="dept-pill" style="--c:' + col + '">' + esc(g.dept_code) + ' 口</span>' +
-          '<span class="cat-pill">' + esc(g.program_type) + '</span>' +
-          '<span class="mono" style="font-size:11.5px;color:var(--ink-3)">' + esc(g.pub_date) + '</span>' +
-          '<span class="price-stamp">' + esc(g.amount_label) + '</span>' +
-        '</div>' +
-        '<h4 class="rcard-title">' + esc(g.title) + '</h4>' +
-        (g.summary ? '<p class="rcard-meta">' + esc(g.summary.slice(0, 120)) + '…</p>' : '') +
-        '<div class="rcard-foot">' +
-          '<span class="mono" style="color:var(--cinnabar)">' + esc(g.year) + ' 官方风向标</span>' +
-          '<a href="' + esc(g.url) + '" target="_blank" rel="noopener noreferrer">nsfc.gov.cn 指南原文 ↗</a>' +
-        '</div>' +
-      '</article>';
-    }).join('') : '<div class="empty-box">该条件下暂无匹配的基金委专项/联合指南</div>';
-
-    // L4: Historical Completed Benchmarks
     var bm = data.benchmarks || [];
-    $('listL4').innerHTML = bm.length ? bm.map(function (b) {
-      return '<article class="rcard rcard-l4">' +
-        '<div class="rcard-top">' +
-          renderSegmentedGrant(b.grant_id) +
-          '<span class="cat-pill">' + esc(b.year) + '–' + esc(b.end_year) + ' · ' + esc(b.category) + '</span>' +
-          '<span class="amt-pill">' + esc(b.amount_wan) + '万 精确经费</span>' +
-        '</div>' +
-        '<h4 class="rcard-title">' + highlightChineseTitle(b.title) + '</h4>' +
-        '<p class="rcard-meta">' +
-          (b.institution ? '依托单位：<strong>' + esc(b.institution) + '</strong>' : '') +
-          (b.pi ? ' ｜ 负责人：' + esc(b.pi) : '') +
-          (b.outputs_count ? ' ｜ 已关联成果 <b class="mono">' + b.outputs_count + '</b> 篇' : '') +
-        '</p>' +
-      '</article>';
-    }).join('') : '<div class="empty-box">该条件下暂无历年结题底盘项目（若选了 2026 年份可切回“全部年份”对照历史基线）</div>';
+
+    pageState.shown = { l1: pub.length, l2: pg.length, l3: gl.length, l4: bm.length };
+    pageState.total = {
+      l1: a.publicHits || 0,
+      l2: a.paperGrantHits || 0,
+      l3: a.guidelineHits || 0,
+      l4: a.benchmarkHits || 0
+    };
+
+    $('listL1').innerHTML = pub.length
+      ? (pub.map(renderL1Card).join('') + buildLoadMoreHTML('l1'))
+      : '<div class="empty-box">该条件下暂无高校公开中文真题（可查看右侧 L2 论文基金号透视或放宽筛选）</div>';
+
+    $('listL2').innerHTML = pg.length
+      ? (pg.map(renderL2Card).join('') + buildLoadMoreHTML('l2'))
+      : '<div class="empty-box">该条件下暂无论文基金号命中记录</div>';
+
+    $('listL3').innerHTML = gl.length
+      ? (gl.map(renderL3Card).join('') + buildLoadMoreHTML('l3'))
+      : '<div class="empty-box">该条件下暂无匹配的基金委专项/联合指南</div>';
+
+    $('listL4').innerHTML = bm.length
+      ? (bm.map(renderL4Card).join('') + buildLoadMoreHTML('l4'))
+      : '<div class="empty-box">该条件下暂无历年结题底盘项目（若选了 2026 年份可切回“全部年份”对照历史基线）</div>';
   }
 
   /* ============ 8-DIGIT GRANT DECODER DRAWER ============ */
@@ -599,10 +694,17 @@
       }
     });
 
-    // Delegate click on any 8-digit grant badge across L1/L2/L4 cards
+    // Delegate click on any 8-digit grant badge or load-more button across L1/L2/L3/L4
     document.body.addEventListener('click', function (e) {
       var gb = e.target.closest('[data-decode]');
-      if (gb) openDecoder(gb.dataset.decode);
+      if (gb) {
+        openDecoder(gb.dataset.decode);
+        return;
+      }
+      var mb = e.target.closest('[data-more]');
+      if (mb) {
+        loadMoreLayer(mb.dataset.more, mb);
+      }
     });
 
     // Keyboard shortcuts: '/' focuses search, Esc closes drawer
