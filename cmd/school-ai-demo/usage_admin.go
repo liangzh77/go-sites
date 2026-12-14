@@ -93,6 +93,7 @@ var pageTitles = map[string]string{
 	"/ai-demo/cases/ink-story-film/":                     "制作/水墨视频",
 	"/ai-demo/cases/ink-story-film/snow-night-visit/":    "制作/水墨视频（雪夜访戴）",
 	"/ai-demo/cases/guizang-ppt-skill/":                  "制作/网页 PPT",
+	"/ai-demo/cases/chujiao/":                            "网站/触角科技官网",
 }
 
 func resolvePage(rawPath string) (href, title string) {

@@ -177,6 +177,29 @@ class CasesTest(unittest.TestCase):
             self.assertIn(text, page)
         self.assertNotIn('target="_blank"', page.split('</header>')[0])
 
+    def test_chujiao_websites_card_and_detail_page(self):
+        app_js = (WEB / 'app.js').read_text()
+        page = (WEB / 'cases' / 'chujiao' / 'index.html').read_text()
+        self.assertTrue((WEB / 'cases' / 'chujiao' / 'poster.jpg').is_file())
+        self.assertTrue((WEB / 'cases' / 'chujiao' / 'hero.jpg').is_file())
+        self.assertIn("{ key: 'websites', label: '网站' }", app_js)
+        self.assertLess(app_js.index("{ key: 'production'"), app_js.index("{ key: 'websites'"))
+        self.assertLess(app_js.index("{ key: 'websites'"), app_js.index("{ key: 'tools'"))
+        self.assertIn("key: 'chujiao'", app_js)
+        self.assertIn("BASE + '/cases/chujiao/'", app_js)
+        for text in [
+            'href="../../#websites"',
+            'src="../../logo.svg"',
+            'href="../../case-nav.css"',
+            'src="../../case-nav.js"',
+            'href="https://liangz77.cn/chujiao/" target="_blank"',
+            '解决什么问题',
+            '站点内容架构',
+            '上手体验',
+        ]:
+            self.assertIn(text, page)
+        self.assertNotIn('target="_blank"', page.split('</header>')[0])
+
     def test_fde_pages_content_and_anonymization(self):
         p0a = (WEB / 'cases' / 'auto-video-editing' / 'index.html').read_text()
         p0b = (WEB / 'cases' / 'ai-team-transformation' / 'index.html').read_text()

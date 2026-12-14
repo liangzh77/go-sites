@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const VALID_CATS = new Set(['fde', 'school', 'college', 'trade', 'accounting', 'production', 'tools']);
+  const VALID_CATS = new Set(['fde', 'school', 'college', 'trade', 'accounting', 'production', 'websites', 'tools']);
   const scriptSrc = document.currentScript?.src || '';
   const basePath = scriptSrc
     ? new URL('.', scriptSrc).pathname.replace(/\/$/, '')
