@@ -854,7 +854,7 @@ const citationExtractSystemPromptTemplate = `你是一个学术参考文献书�
 2. 识别其中所有参考文献条目总数（totalDetected），并按出现顺序列出前 `
 
 const citationExtractSystemPromptTail = ` 条参考文献（items）。如果文本中没有参考文献条目，items 返回空数组 []。
-3. 对每条参考文献，忠实提取原文已有书目字段，绝不编造、补全或纠正学生原文中的年份/作者/刊物/DOI：
+3. 对每条参考文献，忠实提取原文已有书目字段，绝不编造、补全或纠正原文中的年份/作者/刊物/DOI：
    - id: "1", "2", ...
    - marker: 原文编号或角标，如 "[1]"，若无编号按序号填 "[1]"
    - rawCitation: 原始参考文献条目全文
@@ -3229,7 +3229,7 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 		}
 		if okSearchDBs == 0 {
 			setManualCheck(&res, "DOI 指向不符 · 标题检索未响应",
-				fmt.Sprintf("所附 DOI（%s）实际指向《%s》（%s, %d），与引文标题明显不符；因标题检索接口暂时未响应，建议重试或请学生核对原文。",
+				fmt.Sprintf("所附 DOI（%s）实际指向《%s》（%s, %d），与引文标题明显不符；因标题检索接口暂时未响应，建议重试或核对原文。",
 					item.DOI, doiWork.Title, nonEmpty(doiWork.Venue, "未知载体"), doiWork.Year))
 			return res
 		}
@@ -3262,7 +3262,7 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 		}
 		if needTitleSearch && okSearchDBs == 0 {
 			setManualCheck(&res, "arXiv 指向不符 · 标题检索未响应",
-				fmt.Sprintf("所附 arXiv 编号（%s）实际指向《%s》（%d），与引文标题明显不符；因标题检索接口暂时未响应，建议重试或请学生核对原文。",
+				fmt.Sprintf("所附 arXiv 编号（%s）实际指向《%s》（%d），与引文标题明显不符；因标题检索接口暂时未响应，建议重试或核对原文。",
 					item.ArxivID, arxivWork.Title, arxivWork.Year))
 			return res
 		}
@@ -3414,7 +3414,7 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 				res.Verdict = verdictHighRisk
 				res.VerdictLabel = verdictLabelFor(verdictHighRisk)
 				res.ReasonTag = "全库题录未匹配 · 标题未检出"
-				res.EvidenceSummary = fmt.Sprintf("已检索国际开放库，并通过百度搜索做了两轮题录核对：第一轮限定在百度学术 / 万方 / 知网 / 维普等学术站点按「标题 + 第一作者」检索，第二轮放开全网按标题检索。两轮共返回 %d 条结果，均未出现与本条题目一致的题录页。正规收录的中文期刊论文通常至少有公开题录页，建议让学生提供原文 PDF 首页或数据库检索截图；若拿不出原文，可视为该标题无法核实。",
+				res.EvidenceSummary = fmt.Sprintf("已检索国际开放库，并通过百度搜索做了两轮题录核对：第一轮限定在百度学术 / 万方 / 知网 / 维普等学术站点按「标题 + 第一作者」检索，第二轮放开全网按标题检索。两轮共返回 %d 条结果，均未出现与本条题目一致的题录页。正规收录的中文期刊论文通常至少有公开题录页，建议核对原文 PDF 首页或数据库检索记录；若查无原文，可视为该标题无法核实。",
 					baiduHitCount)
 				return res
 			}
@@ -3576,7 +3576,7 @@ func defaultTeacherQuestion(r *citationItemResult) string {
 		return ""
 	case verdictHighRisk:
 		if strings.Contains(r.ReasonTag, "题录未匹配") {
-			return fmt.Sprintf("第 %s 条文献按标题在开放学术库和百度学术 / 万方 / 知网 / 维普两轮题录检索中都没有匹配记录；请学生提供原文 PDF 首页或数据库检索截图，若无原文请删除该引用并补充真实来源。",
+			return fmt.Sprintf("第 %s 条文献按标题在开放学术库和百度学术 / 万方 / 知网 / 维普两轮题录检索中都没有匹配记录；建议核对原文 PDF 首页或数据库检索记录，若无原文请删除该引用并补充真实来源。",
 				r.Marker)
 		}
 		if r.DOIActualWork != nil {
@@ -3626,11 +3626,11 @@ func buildFeedbackDraft(results []citationItemResult) string {
 		issueLines = append(issueLines, sanitizeCitationCopy(line))
 	}
 	if len(issueLines) == 0 {
-		return "【参考文献核查结果说明】\n本次自动核对的参考文献均在开放学术数据库中检索到一致记录，暂未发现明显书目出入。最终结论仍以教师审阅为准。"
+		return "【参考文献核查结果说明】\n本次自动核对的参考文献均在学术数据库中检索到一致记录，暂未发现明显书目出入。最终结果建议结合原文复核。"
 	}
 	var b strings.Builder
 	b.WriteString("【参考文献核查待确认清单】\n")
-	b.WriteString("同学你好，已对你提交的论文参考文献在开放学术数据库中做了逐条比对。以下条目存在信息出入或暂未检出，请结合原始文献核实，并补充原文 PDF 首页或数据库检索截图（本清单仅陈述检索记录，具体以师生沟通为准）：\n\n")
+	b.WriteString("以下条目在学术数据库比对中存在信息出入或暂未检出，建议结合原始文献核实，并核对原文 PDF 首页或数据库检索记录：\n\n")
 	for _, line := range issueLines {
 		b.WriteString("- ")
 		b.WriteString(line)

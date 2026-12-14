@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fcfbf8">
 <title>论文引用假文献核查 · AI Demo</title>
-<meta name="description" content="高校课程论文与毕业论文参考文献核查演示：只贴参考文献就能查，实时联查万方数据 / Crossref / OpenAlex / DOI / PubMed，输出差异证据与追问清单，结论由教师复核。">
+<meta name="description" content="论文参考文献核查工具：只贴参考文献就能查，实时联查万方数据 / Crossref / OpenAlex / DOI / PubMed，输出差异证据与核对清单。">
 <link rel="icon" href="../../favicon.svg?v=mark-1" type="image/svg+xml">
 <link rel="stylesheet" href="../../case-nav.css">
 <link rel="stylesheet" href="citation.css?v=3">
@@ -20,7 +20,7 @@
 <main>
   <!-- A. Hero -->
   <section class="hero wrap" id="hero">
-    <span class="eyebrow">高校教学 · 论文引用核查</span>
+    <span class="eyebrow">学术科研 · 论文引用核查</span>
     <h1>格式看着全对，<br><em>这篇文献真的存在吗？</em></h1>
     <p class="sub">专注核查参考文献本身是否真实、准确：AI 拆解引文条目，程序逐条比对万方数据 / Crossref / OpenAlex / DOI / PubMed 权威学术库，把「无中生有的条目、张冠李戴的 DOI、年份期刊错位」变成可核对的证据清单——结论由你下。</p>
 
@@ -29,7 +29,7 @@
       <li class="arr" aria-hidden="true">→</li>
       <li><span class="num">2</span>万方数据 / Crossref / OpenAlex 实时查库</li>
       <li class="arr" aria-hidden="true">→</li>
-      <li><span class="num">3</span>输出差异证据与追问清单（教师复核）</li>
+      <li><span class="num">3</span>输出差异证据与核对清单</li>
     </ol>
 
     <div class="hero-cta">
@@ -41,15 +41,15 @@
   <!-- B. Teaching Sample -->
   <section class="section wrap" id="sample" aria-labelledby="sampleH">
     <div class="section-head">
-      <span class="eyebrow">教学模拟样本 · 预置查证结果</span>
+      <span class="eyebrow">示例样本 · 预置查证结果</span>
       <h2 id="sampleH">6 条参考文献，4 类结局</h2>
       <p>只贴参考文献就能查：点击左侧任一条文献，右侧自动定位对应的查库证据卡；点击卡片序号可反向高亮该条文献，也可按状态筛选。真实文献均经 Crossref / OpenAlex 核实。</p>
     </div>
 
     <div class="sample-grid">
       <!-- Left: Paper sheet -->
-      <article class="paper" aria-label="学生提交的参考文献列表">
-        <span class="ptag">参考文献列表（教学模拟）</span>
+      <article class="paper" aria-label="示例参考文献列表">
+        <span class="ptag">参考文献列表（示例）</span>
         <h3>生成式 AI 辅助高校课程学习的教学反思</h3>
         <div class="pmeta">示例只含参考文献列表，不含论文正文 · 6 条（涉及真实文献均经 Crossref 核实）</div>
 
@@ -135,7 +135,7 @@
     </div>
 
     <div class="result" id="liveResult" aria-live="polite">
-      <div class="empty" id="resultEmpty">核查结果将在这里逐条呈现——每条文献一张证据卡，只陈述检索到的记录与差异，结论由你判断。</div>
+      <div class="empty" id="resultEmpty">核查结果将在这里显示。</div>
     </div>
   </section>
 
@@ -155,20 +155,20 @@
         Online First 网络首发与正式刊出跨年 1 年是常见出版现象，年份差异在 ±1 年以内仅作备注提示，不计入「信息有误」；外部学术库偶发超时也会安全降级为「待人工复核」。
       </div>
       <div class="bound">
-        <h3><span class="bn">3</span>复核与沟通边界</h3>
-        本工具只展示数据库检索事实与字段差异。发现疑点后，建议通过「请学生提供原文 PDF 首页或检索截图 + 课堂/答辩口头追问核心方法与数据出处」进一步确认，不单凭工具结果下定论。
+        <h3><span class="bn">3</span>复核与核验边界</h3>
+        本工具只展示数据库检索事实与字段差异。发现疑点后，建议核对原文 PDF 首页、数据库检索记录及原始出处以进一步确认，不单凭工具结果下定论。
       </div>
     </div>
   </section>
 </main>
 
 <footer class="site">
-  <div class="wrap">AI Demo · 高校论文引用核查 — 证据来自公开学术数据库，结论由教师复核作出。</div>
+  <div class="wrap">AI Demo · 论文引用核查 — 证据来自学术数据库，结论由人工复核作出。</div>
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="citation.js?v=4"></script>
+<script src="citation.js?v=5"></script>
 <script src="../../case-nav.js"></script>
 </body>
 </html>

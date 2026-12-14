@@ -332,12 +332,12 @@
       const rows = item.diffs.map((d) => `
         <tr>
           <td data-th="字段">${escapeHTML(d.field)}</td>
-          <td data-th="学生所写" class="bad">${escapeHTML(d.claimed)}</td>
+          <td data-th="输入内容" class="bad">${escapeHTML(d.claimed)}</td>
           <td data-th="权威库记录">${escapeHTML(d.actual)}</td>
         </tr>`).join('');
       evidenceHTML += `
         <table class="diff">
-          <thead><tr><th>字段</th><th>学生所写</th><th>权威库记录</th></tr></thead>
+          <thead><tr><th>字段</th><th>输入内容</th><th>权威库记录</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>`;
     }
@@ -834,15 +834,15 @@
         <span class="total">共核查 ${items.length} 条文献</span>
         ${filterChips.join('')}
         <span class="grow"></span>
-        <button class="btn btn-ink btn-s" type="button" id="copyReport">复制给学生的核查反馈单</button>
+        <button class="btn btn-ink btn-s" type="button" id="copyReport">复制核查清单</button>
       </div>
       <div id="liveCards">${cardsHTML}</div>
       <div class="feedback">
         <details>
-          <summary>预览 / 编辑《给学生的文献核查反馈清单》</summary>
-          <textarea id="reportText" aria-label="给学生的文献核查反馈清单">${escapeHTML(draftText)}</textarea>
+          <summary>预览 / 编辑《参考文献核查清单》</summary>
+          <textarea id="reportText" aria-label="参考文献核查清单">${escapeHTML(draftText)}</textarea>
           <div class="feedback-acts">
-            <button class="btn btn-ink btn-s" type="button" id="copyReport2">复制反馈单</button>
+            <button class="btn btn-ink btn-s" type="button" id="copyReport2">复制清单</button>
           </div>
         </details>
       </div>`;
@@ -861,7 +861,7 @@
 
     const doCopyDraft = () => {
       const ta = $('reportText');
-      copyText(ta ? ta.value : draftText, '已复制《文献核查反馈清单》');
+      copyText(ta ? ta.value : draftText, '已复制《参考文献核查清单》');
     };
     $('copyReport')?.addEventListener('click', doCopyDraft);
     $('copyReport2')?.addEventListener('click', doCopyDraft);
@@ -875,7 +875,7 @@
     liveResult.innerHTML = `
       <div class="live-alert is-info" id="streamStatus" aria-live="polite">
         <span class="spin" aria-hidden="true"></span>
-        <span>正在并行核查：已返回 ${got} / ${total || '…'} 条 · 已用时 ${elapsedSec}s · 返回一条就显示一条，不必等全部完成</span>
+        <span>正在核查：${got} / ${total || '…'} 条（${elapsedSec}s）</span>
       </div>
       <div id="liveCards">${cards}</div>`;
   }
