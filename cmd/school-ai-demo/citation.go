@@ -222,15 +222,16 @@ func (s *service) handleCitationStatus(w http.ResponseWriter, r *http.Request) {
 		window = "固定测试模型端点"
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":           true,
-		"configured":   provider.Configured(),
-		"provider":     provider.Name,
-		"model":        provider.Model,
-		"window":       window,
-		"maxChars":     citationMaxChars,
-		"maxItems":     citationMaxItems,
-		"maxFileBytes": citationMaxFileBytes,
-		"quota":        q,
+		"ok":             true,
+		"configured":     provider.Configured(),
+		"wanfangEnabled": s.getAcademicVerifier().wanfangKey != "",
+		"provider":       provider.Name,
+		"model":          provider.Model,
+		"window":         window,
+		"maxChars":       citationMaxChars,
+		"maxItems":       citationMaxItems,
+		"maxFileBytes":   citationMaxFileBytes,
+		"quota":          q,
 	})
 }
 
@@ -1145,6 +1146,8 @@ type academicVerifier struct {
 	arxivBase     string
 	pubmedBase    string
 	europepmcBase string
+	wanfangBase   string
+	wanfangKey    string
 	baiduBase     string
 	baiduKey      string
 	userAgent     string
@@ -1154,6 +1157,7 @@ type academicVerifier struct {
 	arxivPacer     *hostPacer
 	pubmedPacer    *hostPacer
 	europepmcPacer *hostPacer
+	wanfangPacer   *hostPacer
 	baiduPacer     *hostPacer
 
 	baiduMu           sync.Mutex
@@ -1173,6 +1177,8 @@ func newAcademicVerifierFromEnv() *academicVerifier {
 		arxivBase:      strings.TrimRight(envOr("CITATION_ARXIV_BASE", "https://export.arxiv.org/api"), "/"),
 		pubmedBase:     strings.TrimRight(envOr("CITATION_PUBMED_BASE", "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"), "/"),
 		europepmcBase:  strings.TrimRight(envOr("CITATION_EUROPEPMC_BASE", "https://www.ebi.ac.uk/europepmc/webservices/rest"), "/"),
+		wanfangBase:    strings.TrimSpace(envOr("CITATION_WANFANG_BASE", "https://api.wfdata.com/openwanfang/getQuery")),
+		wanfangKey:     strings.TrimSpace(os.Getenv("WFDATA_APP_KEY")),
 		baiduBase:      strings.TrimSpace(envOr("CITATION_BAIDU_BASE", "https://qianfan.baidubce.com/v2/ai_search")),
 		baiduKey:       strings.TrimSpace(os.Getenv("BAIDU_QIANFAN_API_KEY")),
 		userAgent:      citationUserAgent,
@@ -1181,6 +1187,7 @@ func newAcademicVerifierFromEnv() *academicVerifier {
 		arxivPacer:     newHostPacer(2, 350*time.Millisecond),
 		pubmedPacer:    newHostPacer(2, 380*time.Millisecond),
 		europepmcPacer: newHostPacer(3, 120*time.Millisecond),
+		wanfangPacer:   newHostPacer(3, 120*time.Millisecond),
 		baiduPacer:     newHostPacer(2, 200*time.Millisecond),
 		cache:          make(map[string]cachedHTTPResponse),
 	}
@@ -1215,6 +1222,8 @@ func (v *academicVerifier) pacerForURL(rawURL string) *hostPacer {
 		return v.pubmedPacer
 	case v.europepmcBase != "" && strings.HasPrefix(rawURL, v.europepmcBase):
 		return v.europepmcPacer
+	case v.wanfangBase != "" && strings.HasPrefix(rawURL, v.wanfangBase):
+		return v.wanfangPacer
 	case v.baiduBase != "" && strings.HasPrefix(rawURL, v.baiduBase):
 		return v.baiduPacer
 	default:
@@ -1996,6 +2005,266 @@ func (v *academicVerifier) searchEuropePMC(ctx context.Context, title string) ([
 		})
 	}
 	return out, nil
+}
+
+// Wanfang Open Academic Search API (万方文献检索, https://api.wfdata.com/openwanfang/getQuery)
+// Provides authoritative structured metadata for Chinese journals, theses,
+// conference papers, standards, patents, and technical reports.
+
+var wanfangDefaultCollections = []string{
+	"OpenPeriodical",
+	"OpenThesis",
+	"OpenConference",
+	"OpenStandard",
+	"OpenPatent",
+	"OpenNstr",
+}
+
+var wanfangPQEscapeRe = regexp.MustCompile(`["\\:()\[\]{}^~*?!&|]+`)
+
+func escapeWanfangPQ(s string) string {
+	s = wanfangPQEscapeRe.ReplaceAllString(s, " ")
+	return strings.Join(strings.Fields(s), " ")
+}
+
+type wanfangQueryRequest struct {
+	Collections []string `json:"collections"`
+	Query       string   `json:"query"`
+	Rows        int      `json:"rows"`
+}
+
+type wanfangDocPayload struct {
+	Id              string   `json:"Id"`
+	Title           []string `json:"Title"`
+	Creator         []string `json:"Creator"`
+	ForeignCreator  []string `json:"ForeignCreator"`
+	PeriodicalTitle []string `json:"PeriodicalTitle"`
+	DegreeGrantor   []string `json:"DegreeGrantor"`
+	ConferenceName  []string `json:"ConferenceName"`
+	MeetingName     []string `json:"MeetingName"`
+	Publisher       []string `json:"Publisher"`
+	PublishYear     int      `json:"PublishYear"`
+	DOI             any      `json:"DOI"`
+	Abstract        []string `json:"Abstract"`
+}
+
+type wanfangQueryResponse struct {
+	Documents []struct {
+		ResourceType string             `json:"resourceType"`
+		Periodical   *wanfangDocPayload `json:"Periodical"`
+		Thesis       *wanfangDocPayload `json:"Thesis"`
+		Conference   *wanfangDocPayload `json:"Conference"`
+		Standard     *wanfangDocPayload `json:"Standard"`
+		Patent       *wanfangDocPayload `json:"Patent"`
+		Nstr         *wanfangDocPayload `json:"Nstr"`
+	} `json:"documents"`
+}
+
+func firstNonEmptyStr(ss []string) string {
+	for _, s := range ss {
+		if t := strings.TrimSpace(s); t != "" {
+			return t
+		}
+	}
+	return ""
+}
+
+func extractWanfangDOI(raw any) string {
+	switch v := raw.(type) {
+	case string:
+		return strings.TrimSpace(v)
+	case []any:
+		for _, item := range v {
+			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+				return strings.TrimSpace(s)
+			}
+		}
+	}
+	return ""
+}
+
+func parseWanfangWork(rType string, p *wanfangDocPayload) *academicWork {
+	if p == nil {
+		return nil
+	}
+	title := firstNonEmptyStr(p.Title)
+	if title == "" {
+		return nil
+	}
+	authors := make([]string, 0, len(p.Creator)+len(p.ForeignCreator))
+	for _, a := range p.Creator {
+		if t := strings.TrimSpace(a); t != "" {
+			authors = append(authors, t)
+		}
+	}
+	if len(authors) == 0 {
+		for _, a := range p.ForeignCreator {
+			if t := strings.TrimSpace(a); t != "" {
+				authors = append(authors, t)
+			}
+		}
+	}
+	venue := firstNonEmptyStr(p.PeriodicalTitle)
+	if venue == "" {
+		venue = firstNonEmptyStr(p.DegreeGrantor)
+	}
+	if venue == "" {
+		venue = firstNonEmptyStr(p.ConferenceName)
+	}
+	if venue == "" {
+		venue = firstNonEmptyStr(p.MeetingName)
+	}
+	if venue == "" {
+		venue = firstNonEmptyStr(p.Publisher)
+	}
+	workURL := ""
+	if id := strings.TrimSpace(p.Id); id != "" {
+		switch rType {
+		case "Thesis":
+			workURL = "https://d.wanfangdata.com.cn/thesis/" + url.PathEscape(id)
+		case "Conference":
+			workURL = "https://d.wanfangdata.com.cn/conference/" + url.PathEscape(id)
+		case "Standard":
+			workURL = "https://d.wanfangdata.com.cn/standard/" + url.PathEscape(id)
+		case "Patent":
+			workURL = "https://d.wanfangdata.com.cn/patent/" + url.PathEscape(id)
+		default:
+			workURL = "https://d.wanfangdata.com.cn/periodical/" + url.PathEscape(id)
+		}
+	}
+	abstract := firstNonEmptyStr(p.Abstract)
+	if utf8.RuneCountInString(abstract) > citationAbstractMaxRunes {
+		abstract = string([]rune(abstract)[:citationAbstractMaxRunes])
+	}
+	return &academicWork{
+		Title:    title,
+		Authors:  authors,
+		Year:     p.PublishYear,
+		Venue:    venue,
+		DOI:      extractWanfangDOI(p.DOI),
+		URL:      workURL,
+		Abstract: abstract,
+		Source:   "万方数据",
+	}
+}
+
+func (v *academicVerifier) queryWanfangOnce(ctx context.Context, pq string, rows int) ([]*academicWork, error) {
+	if v == nil || v.wanfangBase == "" || v.wanfangKey == "" {
+		return nil, errors.New("wanfang not configured")
+	}
+	pq = strings.TrimSpace(pq)
+	if pq == "" {
+		return nil, nil
+	}
+	cacheKey := "wanfang:" + v.wanfangBase + ":" + pq
+	if !isLoopbackEndpoint(v.wanfangBase) {
+		if status, cached, ok := v.cacheGet(cacheKey); ok && status == http.StatusOK {
+			var parsed wanfangQueryResponse
+			if json.Unmarshal(cached, &parsed) == nil {
+				return parseWanfangResponse(&parsed), nil
+			}
+		}
+	}
+	if pacer := v.pacerForURL(v.wanfangBase); pacer != nil {
+		release, err := pacer.acquire(ctx, v.wanfangBase)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+	}
+	payloadBytes, err := json.Marshal(wanfangQueryRequest{
+		Collections: wanfangDefaultCollections,
+		Query:       pq,
+		Rows:        rows,
+	})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, v.wanfangBase, bytes.NewReader(payloadBytes))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Ca-AppKey", v.wanfangKey)
+	req.Header.Set("User-Agent", v.ua())
+
+	resp, err := v.client().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("wanfang http %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	var parsed wanfangQueryResponse
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return nil, err
+	}
+	if !isLoopbackEndpoint(v.wanfangBase) {
+		v.cachePut(cacheKey, http.StatusOK, body)
+	}
+	return parseWanfangResponse(&parsed), nil
+}
+
+func parseWanfangResponse(resp *wanfangQueryResponse) []*academicWork {
+	if resp == nil || len(resp.Documents) == 0 {
+		return nil
+	}
+	out := make([]*academicWork, 0, len(resp.Documents))
+	for _, doc := range resp.Documents {
+		p := doc.Periodical
+		if p == nil {
+			p = doc.Thesis
+		}
+		if p == nil {
+			p = doc.Conference
+		}
+		if p == nil {
+			p = doc.Standard
+		}
+		if p == nil {
+			p = doc.Patent
+		}
+		if p == nil {
+			p = doc.Nstr
+		}
+		if w := parseWanfangWork(doc.ResourceType, p); w != nil {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+func (v *academicVerifier) searchWanfang(ctx context.Context, item extractedCitation) ([]*academicWork, error) {
+	cleanTitle := escapeWanfangPQ(item.Title)
+	if cleanTitle == "" {
+		return nil, nil
+	}
+	// Pass 1: exact title match against Wanfang index.
+	works, err := v.queryWanfangOnce(ctx, fmt.Sprintf(`标题:"%s"`, cleanTitle), 5)
+	if err != nil {
+		return nil, err
+	}
+	if len(works) > 0 {
+		return works, nil
+	}
+	// Pass 2: fuzzy keyword fallback (catches minor typos / missing subtitles).
+	if utf8.RuneCountInString(cleanTitle) >= 4 {
+		fuzzy := cleanTitle
+		if len(item.Authors) > 0 {
+			if a := escapeWanfangPQ(item.Authors[0]); a != "" {
+				fuzzy = cleanTitle + " " + a
+			}
+		}
+		if fuzzyWorks, fErr := v.queryWanfangOnce(ctx, fuzzy, 5); fErr == nil && len(fuzzyWorks) > 0 {
+			return fuzzyWorks, nil
+		}
+	}
+	return nil, nil
 }
 
 // Baidu Qianfan AI Search (official 百度搜索 OpenAPI) — used only as a
@@ -2794,10 +3063,26 @@ func (v *academicVerifier) verifyBibliographicItemRaw(ctx context.Context, item 
 		allCands = append(allCands, crList...)
 		bestWork, bestSim = pickBestCandidate(item, allCands)
 
+		// Authoritative Chinese scholarly lookup via Wanfang Open Academic Search
+		// (万方文献检索): covers 360M+ Chinese/international journals, theses,
+		// conferences, standards, and patents with structured metadata & abstracts.
+		if v.wanfangKey != "" && item.Title != "" && (item.Lang != "en" || isMostlyCJK(item.Title)) && bestSim < 0.82 {
+			wfList, wfErr := v.searchWanfang(ctx, item)
+			if wfErr == nil {
+				addSource("万方数据")
+				okSearchDBs++
+				if len(wfList) > 0 {
+					allCands = append(allCands, wfList...)
+					bestWork, bestSim = pickBestCandidate(item, allCands)
+				}
+			}
+		}
+
 		// Supplement with EuropePMC when Crossref/OpenAlex didn't find >= 0.82
 		// (covers 4,400+ Chinese medical journals + 45M+ English works, and serves
 		// as an independent tie-breaker if either Crossref or OpenAlex had a hiccup).
-		if item.Title != "" && (bestSim < 0.82 || okSearchDBs < 2) && v.europepmcBase != "" {
+		// Skip when a pure-Chinese title was already confirmed by Wanfang.
+		if item.Title != "" && (!skipLatinIndexes || bestSim < 0.82) && (bestSim < 0.82 || okSearchDBs < 2) && v.europepmcBase != "" {
 			epList, epErr := v.searchEuropePMC(ctx, item.Title)
 			if epErr == nil {
 				addSource("EuropePMC")

@@ -755,7 +755,10 @@
       modelStatusEl.innerHTML = `<span class="pulse" aria-hidden="true"></span>今日在线核查次数已用完 · 明日 00:00 重置`;
     } else {
       const label = [data.provider, data.model].filter(Boolean).join(' · ');
-      modelStatusEl.innerHTML = `<span class="pulse" aria-hidden="true"></span>核查引擎：${escapeHTML(label)} ＋ Crossref / OpenAlex / DOI`;
+      const dbList = data && data.wanfangEnabled
+        ? '万方数据 / Crossref / OpenAlex / DOI'
+        : 'Crossref / OpenAlex / DOI';
+      modelStatusEl.innerHTML = `<span class="pulse" aria-hidden="true"></span>核查引擎：${escapeHTML(label)} ＋ ${dbList}`;
     }
     updateRunButton();
   }
@@ -784,7 +787,7 @@
 
   const STAGES = [
     '正在拆解参考文献条目…',
-    '正在并发查询 Crossref / OpenAlex / DOI.org 权威记录…',
+    '正在并发查询万方数据 / Crossref / OpenAlex / DOI.org 权威记录…',
     '正在检索中文期刊公开题录与核对字段差异…',
     '正在整理差异证据与待确认反馈清单…',
   ];

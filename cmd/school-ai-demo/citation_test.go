@@ -1435,3 +1435,107 @@ func TestChineseTitleNotFoundAfterBothBaiduPasses(t *testing.T) {
 		t.Fatalf("teacher question should reflect the search, got %q", q)
 	}
 }
+
+func TestWanfangChineseCitationVerification(t *testing.T) {
+	baiduHits := 0
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/wanfang":
+			if r.Header.Get("X-Ca-AppKey") != "wf-test-key" {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			var req wanfangQueryRequest
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				http.Error(w, "bad json", http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if strings.Contains(req.Query, "美国推进STEM教育的策略") {
+				io.WriteString(w, `{"documents":[{"resourceType":"Periodical","Periodical":{"Id":"bjjyyj201912012","Title":["美国推进STEM教育的策略"],"Creator":["李小红","李玉娇"],"PeriodicalTitle":["比较教育研究"],"PublishYear":2019,"DOI":"10.3969/j.issn.1003-7667.2019.12.012","Abstract":["美国在推进STEM教育方面积累了丰富的经验。"]}}]}`)
+				return
+			}
+			io.WriteString(w, `{"documents":[]}`)
+		case strings.HasPrefix(r.URL.Path, "/baidu"):
+			baiduHits++
+			w.Header().Set("Content-Type", "application/json")
+			io.WriteString(w, `{"references":[]}`)
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			io.WriteString(w, `{}`)
+		}
+	}))
+	defer mock.Close()
+
+	verifier := &academicVerifier{
+		http:           mock.Client(),
+		crossrefBase:   mock.URL + "/crossref",
+		openalexBase:   mock.URL + "/openalex",
+		doiBase:        mock.URL + "/doi",
+		pubmedBase:     mock.URL + "/pubmed",
+		europepmcBase:  mock.URL + "/europepmc",
+		wanfangBase:    mock.URL + "/wanfang",
+		wanfangKey:     "wf-test-key",
+		baiduBase:      mock.URL + "/baidu",
+		baiduKey:       "baidu-test-key",
+		userAgent:      citationUserAgent,
+		crossrefPacer:  newHostPacer(2, 0),
+		openalexPacer:  newHostPacer(3, 0),
+		pubmedPacer:    newHostPacer(2, 0),
+		europepmcPacer: newHostPacer(3, 0),
+		wanfangPacer:   newHostPacer(3, 0),
+		baiduPacer:     newHostPacer(2, 0),
+		cache:          make(map[string]cachedHTTPResponse),
+	}
+
+	// Case 1: Exact Chinese journal match -> verified via 万方数据, Baidu skipped.
+	resOK := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+		ID: "1", Marker: "[1]",
+		Title:   "美国推进STEM教育的策略",
+		Authors: []string{"李小红", "李玉娇"},
+		Year:    2019,
+		Venue:   "比较教育研究",
+		Lang:    "zh", DocType: "journal",
+	})
+	if resOK.Verdict != verdictVerified {
+		t.Fatalf("expected verified, got %s (%s)", resOK.Verdict, resOK.EvidenceSummary)
+	}
+	if resOK.MatchedWork == nil || resOK.MatchedWork.URL != "https://d.wanfangdata.com.cn/periodical/bjjyyj201912012" {
+		t.Fatalf("unexpected matched work: %+v", resOK.MatchedWork)
+	}
+	if baiduHits != 0 {
+		t.Fatalf("expected Baidu to be skipped after Wanfang hit, got %d hits", baiduHits)
+	}
+
+	// Case 2: Year tampered (2022 instead of 2019) -> metadata_mismatch with diff.
+	resMismatch := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+		ID: "2", Marker: "[2]",
+		Title:   "美国推进STEM教育的策略",
+		Authors: []string{"李小红", "李玉娇"},
+		Year:    2022,
+		Venue:   "比较教育研究",
+		Lang:    "zh", DocType: "journal",
+	})
+	if resMismatch.Verdict != verdictMetadataMismatch {
+		t.Fatalf("expected metadata_mismatch, got %s (%s)", resMismatch.Verdict, resMismatch.EvidenceSummary)
+	}
+	if len(resMismatch.Diffs) == 0 {
+		t.Fatalf("expected year diff to be reported")
+	}
+
+	// Case 3: Not found in Wanfang -> gracefully falls through to Baidu.
+	resMiss := verifier.verifyBibliographicItem(context.Background(), extractedCitation{
+		ID: "3", Marker: "[3]",
+		Title:   "基于量子区块链的中医脉象虚构研究",
+		Authors: []string{"王明远"},
+		Year:    2024,
+		Venue:   "虚构期刊",
+		Lang:    "zh", DocType: "journal",
+	})
+	if resMiss.Verdict != verdictManualCheck && resMiss.Verdict != verdictHighRisk {
+		t.Fatalf("expected manual_check or high_risk, got %s", resMiss.Verdict)
+	}
+	if baiduHits == 0 {
+		t.Fatalf("expected fallback to Baidu when Wanfang has 0 hits")
+	}
+}
