@@ -15,6 +15,24 @@
     }
     redir /mu /mu/ permanent
 
+    redir /biba-campus /biba-campus/ 308
+    handle_path /biba-campus/* {
+        handle /healthz {
+            respond "ok" 200
+        }
+        @bibaCampusPage path / /index.html
+        handle @bibaCampusPage {
+            root * /srv/apps/biba-campus/current
+            header Cache-Control "no-cache"
+            file_server {
+                precompressed gzip
+            }
+        }
+        handle {
+            respond 404
+        }
+    }
+
     @legacy_works path_regexp legacy_works ^/apps/works/(.*)$
     redir @legacy_works /mu/{re.legacy_works.1} permanent
 
