@@ -475,9 +475,9 @@
     open: () => { window.location.href = BASE + '/cases/guizang-ppt-skill/'; },
   }, {
     key: 'chujiao', cat: 'websites', cover: 'chujiao', title: '触角科技官网',
-    glyph: '官网', typeLabel: '企业整站 · 多风格双语',
-    desc: '企业官网整站重构与交互升级：涵盖 XR 云、教育与行业解决方案、19 个产品专题与 71 篇动态资讯，支持 5 套视觉主题即时切换与中英文双语浏览。',
-    tags: () => ['5 套主题切换', { text: '中英双语 · 国内直连', outline: true }],
+    glyph: '官网', typeLabel: '企业官网 · 双语多风格',
+    desc: '面向 XR 与虚拟仿真科技企业的完整官网：访问秒开、产品与方案体系清晰，涵盖 19 个业务专题与 71 篇案例动态，支持中英双语与 5 套主题切换。',
+    tags: () => ['打开快 · 体系全', { text: '中英双语 · 5 套主题', outline: true }],
     note: () => 'liangz77.cn/chujiao', cta: '查看介绍',
     open: () => { window.location.href = BASE + '/cases/chujiao/'; },
   });
@@ -820,7 +820,7 @@
     }
     if (emptyEl) emptyEl.hidden = true;
     const isFde = state.filter === 'fde';
-    $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地', school: '学校 · 日常教学小工具', college: '高校 · 学术科研与论文核查', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', websites: '网站 · 整站重构与多风格体验', tools: '工具 · 常用网址' })[state.filter];
+    $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地', school: '学校 · 日常教学小工具', college: '高校 · 学术科研与论文核查', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', websites: '网站 · 企业官网与品牌站点案例', tools: '工具 · 常用网址' })[state.filter];
     if (subtabs) {
       subtabs.hidden = !isFde;
       subtabs.querySelectorAll('button[data-fde-tab]').forEach((b) => {

@@ -193,11 +193,11 @@ class CasesTest(unittest.TestCase):
             'href="../../case-nav.css"',
             'src="../../case-nav.js"',
             'href="https://liangz77.cn/chujiao/" target="_blank"',
-            '解决什么问题',
-            '站点内容架构',
-            '上手体验',
+            '网站特点',
+            '包含内容',
         ]:
             self.assertIn(text, page)
+        self.assertNotIn('托管在海外节点', page)
         self.assertNotIn('target="_blank"', page.split('</header>')[0])
 
     def test_fde_pages_content_and_anonymization(self):
