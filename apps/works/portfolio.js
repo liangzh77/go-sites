@@ -74,11 +74,11 @@
       tags: ["策略塔防", "1V1"],
       style: "tower",
     },
-    "chujiao.vercel.app": {
+    chujiao: {
       order: 5,
       label: "CHUJIAO / ON THE WEB",
       description: "游戏之外，也做一点网页。探索公司网站的界面、语言与风格。",
-      tags: ["网页设计", "外部网站"],
+      tags: ["网页设计", "多主题切换", "中英双语"],
       style: "web",
     },
   };
@@ -182,7 +182,7 @@
     } else {
       const artwork = element("div", "web-art");
       artwork.setAttribute("aria-hidden", "true");
-      if (work.slug === "chujiao.vercel.app") {
+      if (work.slug === "chujiao") {
         const logo = element("img", "web-logo");
         logo.src = "./previews/chujiao-logo-user.png";
         logo.alt = "触角公司 Logo";

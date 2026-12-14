@@ -172,6 +172,14 @@
         reverse_proxy 127.0.0.1:9035
     }
 
+    # 触角科技官网（Go + SQLite WAL 独立服务）
+    redir /chujiao /chujiao/ 308
+    handle_path /chujiao/* {
+        reverse_proxy 127.0.0.1:9056 {
+            header_up X-Real-IP {remote_host}
+        }
+    }
+
     root * /srv/sites/liangz77.cn/current
     encode zstd gzip
     file_server
@@ -249,6 +257,12 @@ https://mu-zhang.cn {
     redir /study-flow /study-flow/ permanent
     handle_path /study-flow/* {
         reverse_proxy 127.0.0.1:8093
+    }
+    redir /chujiao /chujiao/ 308
+    handle_path /chujiao/* {
+        reverse_proxy 127.0.0.1:9056 {
+            header_up X-Real-IP {remote_host}
+        }
     }
     redir /mu / permanent
     @old_mu path_regexp old_mu ^/mu/(.*)$
