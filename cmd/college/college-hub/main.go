@@ -97,7 +97,26 @@ func main() {
 		webFS = sub
 	}
 
+	var checkout hub.PaymentProvider
+	if envBool("COLLEGE_ENABLE_WAFFO", false) {
+		checkout, err = hub.NewWaffoProvider(hub.WaffoConfig{
+			MerchantID: envStr("WAFFO_MERCHANT_ID", ""),
+			PrivateKey: envStr("WAFFO_PRIVATE_KEY", ""),
+			StoreID:    envStr("WAFFO_STORE_ID", ""),
+			Products: map[string]string{
+				"custom_recharge": envStr("WAFFO_PRODUCT_CUSTOM", ""),
+				"pack_small":      envStr("WAFFO_PRODUCT_SMALL", ""),
+				"pack_large":      envStr("WAFFO_PRODUCT_LARGE", ""),
+				"sub_monthly":     envStr("WAFFO_PRODUCT_MONTHLY", ""),
+			},
+		})
+		if err != nil {
+			log.Fatalf("[college-hub] 初始化收银台失败: %v", err)
+		}
+		enableSandbox = false
+	}
 	srv := hub.NewServer(hub.ServerConfig{
+		Checkout:         checkout,
 		Production:       prod,
 		EnableSandboxPay: enableSandbox,
 		InternalToken:    envStr("COLLEGE_INTERNAL_TOKEN", ""),

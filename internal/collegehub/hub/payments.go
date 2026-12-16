@@ -72,6 +72,7 @@ type RedeemCodeDTO struct {
 type PaymentSession struct {
 	OrderID        string `json:"orderId"`
 	Channel        string `json:"channel"`
+	CheckoutURL    string `json:"checkoutUrl,omitempty"`
 	QRCodeText     string `json:"qrCodeText,omitempty"`
 	CheckoutHint   string `json:"checkoutHint,omitempty"`
 	WebhookSign    string `json:"webhookSign,omitempty"` // Only populated for SandboxProvider local testing
@@ -317,10 +318,8 @@ const (
 	CustomRechargeMaxFen = 500000 // ¥5000
 )
 
-// CreateCustomOrder books a pending order for an arbitrary top-up amount. There
-// is no online payment gateway yet, so the order waits in the "manual" channel
-// until an operator confirms the money arrived, which is what actually grants
-// the credits (MarkOrderPaid).
+// CreateCustomOrder snapshots the amount and credits. Only confirmed
+// payments may fulfill the order, regardless of checkout channel.
 func (s *Store) CreateCustomOrder(ctx context.Context, userID string, amountFen int, payChannel, returnTo string) (*OrderDTO, error) {
 	if amountFen < CustomRechargeMinFen || amountFen > CustomRechargeMaxFen {
 		return nil, fmt.Errorf("自定义充值金额需在 ¥%d 到 ¥%d 之间", CustomRechargeMinFen/100, CustomRechargeMaxFen/100)
@@ -342,7 +341,11 @@ func (s *Store) CreateCustomOrder(ctx context.Context, userID string, amountFen 
 
 	ordID := newID("ord")
 	cleanReturn := collegehub.SanitizeReturnTo(returnTo)
-	name := fmt.Sprintf("自定义充值 ¥%d（%d 积分）", amountFen/100, amountFen)
+	price := fmt.Sprint(amountFen / 100)
+	if amountFen%100 != 0 {
+		price += fmt.Sprintf(".%02d", amountFen%100)
+	}
+	name := fmt.Sprintf("自定义充值 ¥%s（%d 积分）", price, amountFen)
 	if _, err := s.db.ExecContext(ctx, `
 		INSERT INTO orders (
 			id, user_id, product_id, product_type, product_name, amount_fen, credits_amount,

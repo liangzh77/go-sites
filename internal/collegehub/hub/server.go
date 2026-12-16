@@ -18,6 +18,7 @@ import (
 )
 
 type ServerConfig struct {
+	Checkout         PaymentProvider
 	Production       bool
 	EnableSandboxPay bool
 	InternalToken    string
@@ -41,6 +42,9 @@ func NewServer(cfg ServerConfig, st *Store, auth *AuthManager, mailer *Mailer) *
 	rdm := &RedeemCodeProvider{Store: st}
 	providers := map[string]PaymentProvider{
 		rdm.Channel(): rdm,
+	}
+	if cfg.Checkout != nil {
+		providers[cfg.Checkout.Channel()] = cfg.Checkout
 	}
 	var sbx *SandboxProvider
 	if cfg.EnableSandboxPay {
@@ -72,6 +76,9 @@ func NewServer(cfg ServerConfig, st *Store, auth *AuthManager, mailer *Mailer) *
 
 func (s *Server) enabledPaymentChannels() []string {
 	chans := []string{"manual"}
+	if s.Cfg.Checkout != nil {
+		chans[0] = s.Cfg.Checkout.Channel()
+	}
 	if s.Sandbox != nil {
 		chans = append(chans, "sandbox")
 	}
@@ -154,6 +161,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/account/delete", s.handleDeleteAccount)
 
 	// Billing, orders, redeem codes & webhooks
+	s.mux.HandleFunc("GET /api/billing/checkout", s.handleCheckoutStatus)
 	s.mux.HandleFunc("POST /api/billing/orders", s.handleCreateOrder)
 	s.mux.HandleFunc("GET /api/billing/orders/{orderId}", s.handleGetOrder)
 	s.mux.HandleFunc("POST /api/billing/redeem", s.handleRedeemCode)
@@ -804,6 +812,24 @@ func (s *Server) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
 
 // ── Billing, Redeem & Payment Webhooks ────────────────────────────────────────
 
+func (s *Server) checkoutNotice(ctx context.Context) (code, message string) {
+	if p, ok := s.Cfg.Checkout.(*WaffoProvider); ok {
+		ready, err := p.Ready(ctx)
+		if err != nil {
+			return "CHECKOUT_UNAVAILABLE", "暂时无法连接收银台，请稍后再试。"
+		}
+		if !ready {
+			return "STORE_NOT_APPROVED", "科研中心尚未通过 Waffo 收款审核，暂可使用兑换码。"
+		}
+	}
+	return "", ""
+}
+
+func (s *Server) handleCheckoutStatus(w http.ResponseWriter, r *http.Request) {
+	code, message := s.checkoutNotice(r.Context())
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ready": s.Cfg.Checkout != nil && code == "", "code": code, "message": message})
+}
+
 func (s *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 	if !collegehub.CheckSameOrigin(r, s.Cfg.Production) {
 		writeAPIErr(w, http.StatusForbidden, "FORBIDDEN_ORIGIN", "跨站请求被拒绝")
@@ -824,45 +850,61 @@ func (s *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 		writeAPIErr(w, http.StatusBadRequest, "INVALID_JSON", "无效请求")
 		return
 	}
-	// Custom top-up: the user names the amount, one fen buys one credit. There is
-	// no online gateway yet, so the order lands in the manual channel and an
-	// operator confirms it once the money has actually arrived.
-	if strings.TrimSpace(body.ProductID) == "custom" {
-		order, err := s.Store.CreateCustomOrder(r.Context(), actor.User.ID, body.AmountFen, "manual", body.ReturnTo)
-		if err != nil {
-			writeAPIErr(w, http.StatusBadRequest, "CREATE_ORDER_FAILED", err.Error())
+	custom := strings.TrimSpace(body.ProductID) == "custom"
+	ch := strings.TrimSpace(body.Channel)
+	if ch == "" {
+		switch {
+		case s.Cfg.Checkout != nil:
+			ch = s.Cfg.Checkout.Channel()
+		case custom:
+			ch = "manual"
+		case s.Sandbox != nil:
+			ch = "sandbox"
+		}
+	}
+	manual := custom && ch == "manual" && s.Cfg.Checkout == nil
+	prov := s.Providers[ch]
+	if !manual && (prov == nil || ch == "redeem_code") {
+		writeAPIErr(w, http.StatusBadRequest, "UNSUPPORTED_CHANNEL", "支付通道暂不可用，请刷新后重试。")
+		return
+	}
+	if !manual {
+		if code, msg := s.checkoutNotice(r.Context()); code != "" {
+			writeAPIErr(w, http.StatusServiceUnavailable, code, msg)
 			return
 		}
-		writeJSON(w, http.StatusCreated, map[string]any{
-			"ok":      true,
-			"order":   order,
-			"payment": map[string]any{"channel": "manual", "awaitingConfirm": true},
-		})
-		return
 	}
-	ch := strings.TrimSpace(body.Channel)
-	if ch == "" && s.Sandbox != nil {
-		ch = "sandbox"
+	var order *OrderDTO
+	if custom {
+		order, err = s.Store.CreateCustomOrder(r.Context(), actor.User.ID, body.AmountFen, ch, body.ReturnTo)
+	} else {
+		order, err = s.Store.CreateOrder(r.Context(), actor.User.ID, body.ProductID, ch, body.ReturnTo)
 	}
-	prov, ok := s.Providers[ch]
-	if !ok || ch == "redeem_code" {
-		writeAPIErr(w, http.StatusBadRequest, "UNSUPPORTED_CHANNEL", "当前未开启该在线支付通道，请使用兑换码核销")
-		return
-	}
-	order, err := s.Store.CreateOrder(r.Context(), actor.User.ID, body.ProductID, ch, body.ReturnTo)
 	if err != nil {
 		writeAPIErr(w, http.StatusBadRequest, "CREATE_ORDER_FAILED", err.Error())
 		return
 	}
+	if manual {
+		writeJSON(w, http.StatusCreated, map[string]any{
+			"ok": true, "order": order,
+			"payment": map[string]any{"channel": "manual", "awaitingConfirm": true},
+		})
+		return
+	}
 	sess, err := prov.CreatePayment(r.Context(), order)
-	if err != nil {
-		writeAPIErr(w, http.StatusBadGateway, "PAYMENT_INIT_FAILED", err.Error())
+	if err != nil || sess == nil || (ch != "sandbox" && sess.CheckoutURL == "") {
+		// No redirect was sent to the buyer. Do not leave a payable manual order.
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		if _, closeErr := s.Store.db.ExecContext(ctx, "UPDATE orders SET status='closed', updated_at=? WHERE id=? AND status='pending'", s.Store.Now().Unix(), order.ID); closeErr != nil {
+			log.Printf("[college-hub] closing checkout %s: %v", order.ID, closeErr)
+		}
+		log.Printf("[college-hub] checkout failed channel=%s order=%s: %v", ch, order.ID, err)
+		writeAPIErr(w, http.StatusBadGateway, "PAYMENT_INIT_FAILED", "未能打开收银台，未扣款。请稍后重试。")
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"ok":      true,
-		"order":   order,
-		"payment": sess,
+		"ok": true, "order": order, "payment": sess,
 	})
 }
 
@@ -880,7 +922,7 @@ func (s *Server) handleGetOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	if order.Status == "pending" {
 		if prov, ok := s.Providers[order.PayChannel]; ok {
-			if st, err := prov.QueryOrder(r.Context(), order); err == nil && st != nil && st.Paid {
+			if st, err := prov.QueryOrder(r.Context(), order); err == nil && st != nil && st.Paid && st.OrderID == order.ID && st.AmountFen == order.AmountFen && st.ChannelTradeNo != "" {
 				if updated, _, err := s.Store.MarkOrderPaid(r.Context(), order.ID, st.ChannelTradeNo, st.AmountFen); err == nil && updated != nil {
 					order = updated
 				}
@@ -947,8 +989,33 @@ func (s *Server) handlePaymentWebhook(w http.ResponseWriter, r *http.Request) {
 		writeAPIErr(w, http.StatusUnauthorized, "INVALID_SIGNATURE", err.Error())
 		return
 	}
-	if ev.Status != "paid" {
+	if ev.Status != "paid" && ev.Status != "refunded" {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ignored": true})
+		return
+	}
+	target, err := s.Store.GetOrder(r.Context(), ev.OrderID)
+	if err != nil || target.PayChannel != ch || ev.AmountFen != target.AmountFen || ev.ChannelTradeNo == "" {
+		writeAPIErr(w, http.StatusBadRequest, "ORDER_MISMATCH", "支付信息与订单不一致")
+		return
+	}
+	if target.ChannelTradeNo != "" && target.ChannelTradeNo != ev.ChannelTradeNo {
+		writeAPIErr(w, http.StatusConflict, "TRADE_MISMATCH", "支付流水号不一致")
+		return
+	}
+	if target.Status == "refunded" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ignored": true})
+		return
+	}
+	if ev.Status == "refunded" {
+		if ch != "waffo" || target.Status != "paid" {
+			writeAPIErr(w, http.StatusConflict, "PAYMENT_PENDING", "原订单尚未完成")
+			return
+		}
+		if _, err := s.Store.RefundOrder(r.Context(), target.ID, ch, "Waffo 全额退款"); err != nil {
+			writeAPIErr(w, http.StatusConflict, "REFUND_PENDING", "退款冲正待处理")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 		return
 	}
 	order, alreadyPaid, err := s.Store.MarkOrderPaid(r.Context(), ev.OrderID, ev.ChannelTradeNo, ev.AmountFen)
@@ -1134,8 +1201,7 @@ func (s *Server) handleAdminListRedeemCodes(w http.ResponseWriter, r *http.Reque
 }
 
 // handleAdminConfirmOrder marks a manual (offline) order as paid once the
-// operator has actually received the money. Custom top-ups have no gateway, so
-// this is what releases their credits.
+// operator has actually received the money. Online orders are never eligible.
 func (s *Server) handleAdminConfirmOrder(w http.ResponseWriter, r *http.Request) {
 	orderID := strings.TrimSpace(r.PathValue("orderId"))
 	var body struct {
@@ -1179,6 +1245,10 @@ func (s *Server) handleAdminRefundOrder(w http.ResponseWriter, r *http.Request) 
 	order, err := s.Store.GetOrder(r.Context(), orderID)
 	if err != nil {
 		writeAPIErr(w, http.StatusNotFound, "ORDER_NOT_FOUND", "订单不存在")
+		return
+	}
+	if order.PayChannel == "waffo" && s.Providers["waffo"] == nil {
+		writeAPIErr(w, http.StatusServiceUnavailable, "CHECKOUT_OFFLINE", "请先核对 Waffo 退款状态")
 		return
 	}
 	if prov, ok := s.Providers[order.PayChannel]; ok {

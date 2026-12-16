@@ -330,6 +330,8 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 CREATE INDEX IF NOT EXISTS idx_hub_orders_user ON orders(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_hub_orders_status ON orders(status, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hub_waffo_trade ON orders(channel_trade_no)
+	WHERE pay_channel='waffo' AND channel_trade_no<>'';
 
 CREATE TABLE IF NOT EXISTS subscriptions (
 	id                    TEXT PRIMARY KEY,

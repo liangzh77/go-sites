@@ -75,7 +75,9 @@
 
     var orderRows = (ov.recentOrders || []).map(function (o) {
       var actBtn;
-      if (o.status === 'paid') {
+      if (o.status === 'paid' && o.payChannel === 'waffo') {
+        actBtn = '<span class="badge badge-ok">已支付 · 退款请到 Waffo</span>';
+      } else if (o.status === 'paid') {
         actBtn = '<button type="button" class="btn btn-sm" style="color:var(--danger);" data-refund-order="' + esc(o.id) + '">退款冲正</button>';
       } else if (o.status === 'pending' && o.payChannel === 'manual') {
         actBtn = '<button type="button" class="btn btn-sm btn-primary" data-confirm-order="' + esc(o.id) + '">确认到账</button>';

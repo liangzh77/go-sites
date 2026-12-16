@@ -448,11 +448,45 @@
       });
   }
 
+  function checkPayment(box, id, attempt) {
+    if (!box.isConnected || !/^ord_[a-z0-9]+$/.test(id)) return;
+    box.hidden = false;
+    box.className = 'alert alert-info';
+    box.textContent = '正在核对支付结果…';
+    api('/api/billing/orders/' + encodeURIComponent(id)).then(function (data) {
+      if (!box.isConnected || data.order.id !== id) return;
+      var order = data.order;
+      if (order.status === 'paid') {
+        box.className = 'alert alert-ok';
+        box.textContent = '支付成功，' + order.creditsAmount + ' 积分已到账。';
+        state.actor.balance = data.balance;
+        renderTopbar();
+        document.getElementById('billingAvailable').textContent = data.balance.available - (data.balance.trialLimited || 0);
+        document.getElementById('billingMonthly').textContent = data.balance.monthlyAvailable;
+        document.getElementById('billingPermanent').textContent = data.balance.permanentAvailable;
+        return;
+      }
+      if (order.status === 'pending') {
+        if (attempt < 5) {
+          setTimeout(function () { checkPayment(box, id, attempt + 1); }, 3000);
+          return;
+        }
+        box.textContent = '尚未确认付款。若已支付，请稍后刷新本页核对，勿重复支付。';
+      } else {
+        box.textContent = order.status === 'refunded' ? '该订单已退款。' : '该订单已关闭。';
+      }
+    }).catch(function (err) {
+      box.className = 'alert alert-warn';
+      box.textContent = '暂未核实付款结果，请稍后刷新。' + err.message;
+    });
+  }
+
   function renderBilling(root) {
     var act = state.actor || {};
     var logged = !!(act.loggedIn && act.user);
     var ret = qp('return_to') || '/college/account';
 
+    var online = state.paymentChannels.indexOf('waffo') >= 0;
     var prodHTML = state.products.map(function (p) {
       var isSub = p.productType === 'monthly_sub';
       return (
@@ -472,19 +506,21 @@
     root.innerHTML =
       '<div class="card" style="margin-bottom:20px;">' +
         '<h2>充值中心</h2>' +
+        '<div id="returnAlert" class="alert alert-info" role="status" hidden></div>' +
+        '<div id="paymentAlert" class="alert alert-info" role="status" hidden></div>' +
         '<p class="card-sub">1 分钱 = 1 积分。扣费先扣最早到期的积分。</p>' +
-        (logged ? '<div class="row"><span class="badge credit-badge">当前可用：<span class="n-credit">' + esc(act.balance.available - (act.balance.trialLimited || 0)) + '</span> 积分</span><span style="font-size:13px;color:var(--muted);">月度 <span class="n-credit">' + esc(act.balance.monthlyAvailable) + '</span> · 永久 <span class="n-credit">' + esc(act.balance.permanentAvailable) + '</span></span></div>'
+        (logged ? '<div class="row"><span class="badge credit-badge">当前可用：<span id="billingAvailable" class="n-credit">' + esc(act.balance.available - (act.balance.trialLimited || 0)) + '</span> 积分</span><span style="font-size:13px;color:var(--muted);">月度 <span id="billingMonthly" class="n-credit">' + esc(act.balance.monthlyAvailable) + '</span> · 永久 <span id="billingPermanent" class="n-credit">' + esc(act.balance.permanentAvailable) + '</span></span></div>'
                 : '<div class="alert alert-warn">请先 <a href="' + esc((BASE || '') + '/login?return_to=' + encodeURIComponent(window.location.pathname + window.location.search)) + '">登录账号</a> 后再下单或核销兑换码。</div>') +
       '</div>' +
       '<section class="grid-3" style="margin-bottom:20px;">' + prodHTML + '</section>' +
       '<section class="card" style="margin-bottom:20px;">' +
         '<h3>自定义充值</h3>' +
-        '<p class="card-sub">输入金额，生成待确认订单，运营确认收款后到账。</p>' +
+        '<p class="card-sub">' + (online ? '1 元 = 100 积分。通过 Waffo 支付，到账后四个工具通用。' : '输入金额，生成待确认订单，运营确认收款后到账。') + '</p>' +
         '<div id="customAlert" class="alert alert-info" hidden></div>' +
         '<div class="row">' +
-          '<input id="customYuanInput" class="input mono" type="number" min="1" max="5000" step="1" style="max-width:200px;" placeholder="充值金额（元）">' +
-          '<span style="font-size:13px;color:var(--muted);">元 ≈ <strong id="customCreditsPreview">0</strong> 积分</span>' +
-          '<button type="button" class="btn btn-primary" id="btnCustomRecharge">生成充值订单</button>' +
+          '<input id="customYuanInput" class="input mono" type="number" min="1" max="5000" step="0.01" style="max-width:200px;" placeholder="充值金额（元）">' +
+          '<span style="font-size:13px;color:var(--muted);">元 = <strong id="customCreditsPreview">0</strong> 积分</span>' +
+          '<button type="button" class="btn btn-primary" id="btnCustomRecharge">' + (online ? '去支付' : '生成充值订单') + '</button>' +
         '</div>' +
       '</section>' +
       '<section class="card">' +
@@ -497,6 +533,53 @@
         '</div>' +
       '</section>';
 
+    var notice = document.getElementById('paymentAlert');
+    var buttons = root.querySelectorAll('[data-buy-prod], #btnCustomRecharge');
+    function disableCheckout(disabled) {
+      buttons.forEach(function (el) { el.disabled = disabled; });
+    }
+    function showPaymentError(err) {
+      notice.className = 'alert alert-warn';
+      notice.textContent = err.message;
+      notice.hidden = false;
+      disableCheckout(false);
+    }
+    function checkAvailability() {
+      if (!notice.isConnected) return;
+      disableCheckout(true);
+      api('/api/billing/checkout').then(function (d) {
+        if (!notice.isConnected) return;
+        if (d.ready) {
+          notice.hidden = true;
+          disableCheckout(false);
+          return;
+        }
+        notice.className = 'alert alert-warn';
+        notice.textContent = d.message || '暂时无法连接收银台。';
+        notice.hidden = false;
+        setTimeout(checkAvailability, 60000);
+      }).catch(showPaymentError);
+    }
+    if (online) checkAvailability();
+    if (logged && qp('order_id')) checkPayment(document.getElementById('returnAlert'), qp('order_id'), 0);
+
+    function checkout(pid, fen) {
+      disableCheckout(true);
+      notice.hidden = false;
+      notice.className = 'alert alert-info';
+      notice.textContent = '正在打开 Waffo 收银台…';
+      api('/api/billing/orders', { method: 'POST', body: { productId: pid, amountFen: fen, channel: 'waffo', returnTo: ret } })
+        .then(function (d) {
+          if (!notice.isConnected) return;
+          var url = new URL(d.payment.checkoutUrl);
+          if (d.payment.channel !== 'waffo' || url.origin !== 'https://pancake.waffo.ai' || url.username || url.password) {
+            throw new Error('收银台地址无效，请稍后重试。');
+          }
+          history.replaceState(null, '', (BASE || '') + '/billing?order_id=' + encodeURIComponent(d.order.id));
+          window.location.assign(url.href);
+        }).catch(showPaymentError);
+    }
+
     var buyBtns = root.querySelectorAll('[data-buy-prod]');
     for (var i = 0; i < buyBtns.length; i++) {
       buyBtns[i].addEventListener('click', function () {
@@ -505,13 +588,17 @@
           return;
         }
         var pid = this.getAttribute('data-buy-prod');
-        openCheckoutModal(pid, ret);
+        if (online) checkout(pid, 0);
+        else openCheckoutModal(pid, ret);
       });
     }
 
     var yuanInput = document.getElementById('customYuanInput');
     var preview = document.getElementById('customCreditsPreview');
     if (yuanInput && preview) {
+      yuanInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') document.getElementById('btnCustomRecharge').click();
+      });
       yuanInput.addEventListener('input', function () {
         var yuan = Number(yuanInput.value);
         preview.textContent = (isFinite(yuan) && yuan > 0) ? String(Math.round(yuan * 100)) : '0';
@@ -526,11 +613,17 @@
           return;
         }
         var yuan = Number(yuanInput.value);
-        if (!isFinite(yuan) || yuan < 1) {
-          al.className = 'alert alert-danger'; al.textContent = '请输入不小于 1 元的充值金额。'; al.hidden = false;
+        if (!isFinite(yuan) || !yuanInput.checkValidity() || yuan < 1 || yuan > 5000) {
+          al.className = 'alert alert-danger'; al.textContent = '请输入 1 到 5000 元的金额，最多两位小数。'; al.hidden = false;
           return;
         }
         var fen = Math.round(yuan * 100);
+        al.hidden = true;
+        if (online) {
+          checkout('custom', fen);
+          notice.scrollIntoView({block:'nearest'});
+          return;
+        }
         al.className = 'alert alert-info'; al.textContent = '正在创建订单…'; al.hidden = false;
         api('/api/billing/orders', { method: 'POST', body: { productId: 'custom', amountFen: fen, returnTo: ret } })
           .then(function (d) {
@@ -881,6 +974,9 @@
     navigate(rt);
   });
   window.addEventListener('popstate', render);
+  window.addEventListener('pageshow', function (ev) {
+    if (ev.persisted && routePath() === '/billing') loadMe().then(render);
+  });
 
   loadMe().then(render).catch(function (e) {
     document.getElementById('appRoot').innerHTML = '<div class="card"><div class="alert alert-danger">加载失败：' + esc(e.message) + '</div></div>';

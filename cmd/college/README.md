@@ -23,7 +23,7 @@
   - `sub_monthly`：月度订阅 **¥49/月**（`4900` 分），发放 **10000 月度积分**（按北京时间 `Asia/Shanghai` 锚定开通日计算 1 个自然月，月末无对应日取当月最后一天；首版采用手动按月购买/续期叠加周期，预留 `auto_renew` 与 `channel_agreement_no`）。
   - `pack_small`：小积分包 **¥10**（`1000` 分），**1000 永久积分**。
   - `pack_large`：大积分包 **¥50**（`5000` 分），**5000 永久积分**。
-  - `custom`：自定义充值（`productId=custom` + `amountFen`），¥1–¥5000，按 `1 分 = 1 积分` 折算；无在线网关时落为 `manual` 待确认订单，运营在 `/college/admin/` 点「确认到账」后发积分。
+  - `custom`：自定义充值（`productId=custom` + `amountFen`），¥1–¥5000，按 `1 分 = 1 积分` 折算；启用 Waffo 时跳转科研中心收银台。停用线上网关的本地环境保留 `manual` 人工确认流程。
 - **扣减顺序与跨期保护**：优先扣最早到期批次（`expires_at IS NOT NULL` 升序）→ 同期限优先级（赠分/补偿 > 月度 > 历史迁入 > 永久积分包）→ 永久积分永远最后扣。提交时在有效期内的任务跨期完成后正常结算；若任务失败/取消时原月度批次已到期，自动补发 **7 天有效的等额 `compensate` 补偿批次**。
 
 ---
@@ -51,8 +51,15 @@ go run ./cmd/college/college-hub --addr=127.0.0.1:9060
 | `COLLEGE_ADMIN_PASSWORD` | `/college/admin/` 运营后台登录密码 |
 | `COLLEGE_PRODUCTION` | 设为 `1` 开启生产模式（Cookie 启用 `Secure` 且严格限定在科研套件 6 条路径，强制校验内部密钥与同源） |
 | `COLLEGE_COOKIE_DOMAIN` | 可选，预留未来迁移独立子域名时使用 |
+| `COLLEGE_ENABLE_WAFFO` | 启用科研中心独立 Waffo 店铺，强制关闭沙箱。生产配置从 `shared/waffo.env` 加载，权限 0600 |
+| `WAFFO_MERCHANT_ID` / `WAFFO_PRIVATE_KEY` / `WAFFO_STORE_ID` | 商户标识、签名私钥与科研中心店铺 ID，仅配置在科研中心服务端 |
+| `WAFFO_PRODUCT_CUSTOM` / `WAFFO_PRODUCT_SMALL` / `WAFFO_PRODUCT_LARGE` / `WAFFO_PRODUCT_MONTHLY` | 自定义充值、小积分包、大积分包和手动续期月度积分对应的一次性商品 ID |
 | `COLLEGE_SANDBOX_SECRET` | 沙箱支付通道回调验签密钥 |
 | `COLLEGE_SMTP_HOST` / `PORT` / `USER` / `PASS` / `FROM` | 验证码发信 SMTP（本地未配置时在非生产环境会返回 `devCode` 便于联调） |
+
+Waffo 正式环境订阅 `order.completed` 和 `refund.succeeded`，回调地址为 `https://liangz77.cn/college/api/payments/webhook/waffo`。仅认可本店正式环境签名，后台核对订单和人民币金额。买家返回充值页时再主动查询付款状态，同一笔交易仅入账一次。全额退款在 Waffo 办理，回调扣回未使用积分。部分退款需单独核账。
+
+`GET /college/api/billing/checkout` 检查店铺正式收款状态，缓存 1 分钟。平台未开通时拒绝创建新订单，保留兑换码通道。四个工具共用科研中心的积分账本。
 
 ### 2. 启动四个独立工作台（接入本地 `college-hub`）
 

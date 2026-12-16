@@ -103,6 +103,7 @@ function proxyRequest(req, res, targetPort, stripPrefix) {
     COLLEGE_ADMIN_PASSWORD: adminPassword,
     COLLEGE_PRODUCTION: 'false',
     COLLEGE_ENABLE_SANDBOX_PAY: 'false',
+    COLLEGE_ENABLE_WAFFO: 'false',
   });
   spawnSvc(nsfcBin, [], {
     NSFC_RADAR_ADDR: `127.0.0.1:${nsfcPort}`,
@@ -323,6 +324,48 @@ function proxyRequest(req, res, targetPort, stripPrefix) {
       document.querySelector('#btnDoReg').click();
     })()`);
     await wait("document.querySelector('#topbarUser')?.textContent.includes('290')");
+
+    // Serve checkout fixtures in the isolated test browser. No request reaches Waffo.
+    const checkoutTarget = 'https://pancake.waffo.ai/store/test/checkout/test-session';
+    const returned = siteOrigin + '/college/billing?order_id=ord_test';
+    let submitted;
+    const checkout = async e => {
+      const m = JSON.parse(e.data);
+      if (m.method !== 'Fetch.requestPaused') return;
+      const { requestId, request } = m.params;
+      const path = new URL(request.url).pathname;
+      let data;
+      if (request.url === checkoutTarget) {
+        await call('Fetch.fulfillRequest', { requestId, responseCode: 200,
+          responseHeaders: [{ name:'Content-Type', value:'text/html' }],
+          body:Buffer.from('<a id="backToHub" href="' + returned + '">Return</a>').toString('base64') });
+        return;
+      }
+      if (path === '/college/api/me') data = { actor:{ loggedIn:true, user:{ id:'test' }, balance:{available:290} }, products:[], paymentChannels:['waffo','redeem_code'] };
+      else if (path === '/college/api/billing/checkout') data = {ready:true};
+      else if (path === '/college/api/billing/orders') {
+        submitted = JSON.parse(request.postData);
+        data = {order:{id:'ord_test'},payment:{channel:'waffo',checkoutUrl:checkoutTarget}};
+      } else data = {order:{id:'ord_test',status:'paid',creditsAmount:200},balance:{available:490,monthlyAvailable:0,permanentAvailable:490}};
+      await call('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'}],
+        body:Buffer.from(JSON.stringify(data)).toString('base64')});
+    };
+    ws.addEventListener('message',checkout);
+    await call('Fetch.enable',{patterns:[siteOrigin+'/college/api/me',siteOrigin+'/college/api/billing/*',checkoutTarget].map(urlPattern => ({urlPattern}))});
+    await call('Page.navigate',{url:siteOrigin+'/college/billing'});
+    await wait("document.querySelector('#btnCustomRecharge')?.textContent === '去支付' && !document.querySelector('#btnCustomRecharge').disabled");
+    await ev("document.querySelector('#customYuanInput').value='2';document.querySelector('#btnCustomRecharge').click()");
+    await wait("!!document.querySelector('#backToHub')");
+    assert.equal(submitted.amountFen,200);
+    assert.equal(submitted.channel,'waffo');
+    await ev("document.querySelector('#backToHub').click()");
+    await wait("document.querySelector('#returnAlert')?.textContent.includes('200 积分已到账')");
+    assert.equal(await ev("document.querySelector('#billingAvailable').textContent"),'490');
+    await call('Fetch.disable');
+    ws.removeEventListener('message',checkout);
+    console.log('PASS simulated Waffo ¥2 checkout, redirect, confirmed return and balance');
+    await call('Page.navigate', { url: siteOrigin + '/college/' });
+    await wait("document.querySelectorAll('.tool-card').length === 4");
 
     // 3. Visit /college/billing -> test disabled-sandbox modal AND redeem code (+1000 -> 1290 credits)
     await call('Page.navigate', { url: `${siteOrigin}/college/billing` });
