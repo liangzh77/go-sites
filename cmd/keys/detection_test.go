@@ -200,7 +200,7 @@ func TestModelListParserHandlesOpenAIAndGemini(t *testing.T) {
 	}
 }
 
-func TestVolcengineModelParserKeepsChatModelsAndMetadata(t *testing.T) {
+func TestVolcengineModelParserKeepsChatAndImageModels(t *testing.T) {
 	payload := []byte(`{
 		"data": [
 			{
@@ -213,8 +213,8 @@ func TestVolcengineModelParserKeepsChatModelsAndMetadata(t *testing.T) {
 				"features": {"thinking": {"types": ["enabled", "disabled"]}, "tools": {"function_calling": true}}
 			},
 			{
-				"id": "doubao-image",
-				"name": "doubao-image",
+				"id": "doubao-seedream-5-5-261028",
+				"name": "doubao-seedream-5-5",
 				"api_supported": {"images/generations": true}
 			},
 			{
@@ -223,12 +223,21 @@ func TestVolcengineModelParserKeepsChatModelsAndMetadata(t *testing.T) {
 				"token_limits": {"context_window": "131072", "max_output_token_length": 32768},
 				"api_supported": {"chat/completions": true},
 				"features": {"thinking": {"types": []}}
-			}
+			},
+			{"id":"doubao-seedream-5-0-flash-260915","api_supported":{"images/generations":true}},
+			{"id":"doubao-seedream-5-0-pro-260628","domain":"ImageGeneration","task_type":["text_to_image","image_to_image"]},
+			{"id":"video","api_supported":{"videos/generations":true}},
+			{"id":"embedding","api_supported":{"chat/completions":false}}
 		]
 	}`)
 	models := parseVolcengineModels(payload)
-	if len(models) != 2 {
-		t.Fatalf("Volcengine chat models = %+v", models)
+	if len(models) != 5 {
+		t.Fatalf("Volcengine models = %+v", models)
+	}
+	for _, i := range []int{1, 3, 4} {
+		if !imageOnlyModel(models[i].Metadata) || models[i].Source != "volcengine.models" {
+			t.Fatalf("missing image metadata: %+v", models[i])
+		}
 	}
 	if models[0].ID != "doubao-chat-260101" ||
 		models[0].ContextWindow == nil || *models[0].ContextWindow != 262144 ||
@@ -237,9 +246,9 @@ func TestVolcengineModelParserKeepsChatModelsAndMetadata(t *testing.T) {
 		!strings.Contains(models[0].ThinkingLevel, "low high max") {
 		t.Fatalf("Volcengine metadata = %+v", models[0])
 	}
-	if models[1].ContextWindow == nil || *models[1].ContextWindow != 131072 ||
-		models[1].MaxOutput == nil || *models[1].MaxOutput != 32768 {
-		t.Fatalf("Volcengine string limits = %+v", models[1])
+	if models[2].ContextWindow == nil || *models[2].ContextWindow != 131072 ||
+		models[2].MaxOutput == nil || *models[2].MaxOutput != 32768 {
+		t.Fatalf("Volcengine string limits = %+v", models[2])
 	}
 }
 

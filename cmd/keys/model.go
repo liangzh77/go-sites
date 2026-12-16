@@ -161,6 +161,8 @@ type QuotaMeter struct {
 }
 
 type ModelConfig struct {
+	ImageOnly        bool            `json:"imageOnly,omitempty"`
+	DisplayName      string          `json:"displayName,omitempty"`
 	ID               string          `json:"id"`
 	ProviderID       string          `json:"providerId"`
 	ModelID          string          `json:"modelId"`

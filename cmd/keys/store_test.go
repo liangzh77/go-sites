@@ -226,6 +226,50 @@ func TestImportDiscoveredModelsEnrichesAndIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestImageCatalogDoesNotChangeChatTest(t *testing.T) {
+	store := testStore(t)
+	provider, chat, key := seedKey(t, store)
+	discovered := parseVolcengineModels([]byte(`{"data":[
+		{"id":"doubao-seedream-5-0-pro-260628","domain":"ImageGeneration"},
+		{"id":"hybrid","api_supported":{"images/generations":true,"chat/completions":true}}
+	]}`))
+	if len(discovered) != 2 {
+		t.Fatalf("unexpected discovery: %+v", discovered)
+	}
+	if _, err := store.importDiscoveredModels(provider.ID, discovered[:1]); err != nil {
+		t.Fatal(err)
+	}
+	unchanged, err := store.apiKeyByID(key.ID)
+	if err != nil || unchanged.ConfigRev != key.ConfigRev {
+		t.Fatalf("image import invalidated chat test: %v", err)
+	}
+	result, err := store.importDiscoveredModels(provider.ID, discovered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	image := modelByModelID(result.Models, "doubao-seedream-5-0-pro-260628")
+	if image == nil || !image.ImageOnly || image.DisplayName != "Seedream-5.0-pro" || image.DefaultTest {
+		t.Fatalf("image profile = %+v", image)
+	}
+	if hybrid := modelByModelID(result.Models, "hybrid"); hybrid == nil || hybrid.ImageOnly {
+		t.Fatalf("hybrid profile = %+v", hybrid)
+	}
+	if _, err := store.updateAPIKey(key.ID, APIKeyInput{Alias: key.Alias, TestModel: image.ModelID}); err == nil || !strings.Contains(err.Error(), imageTestError) {
+		t.Fatalf("image as test model: %v", err)
+	}
+	if _, err := store.updateModel(image.ID, ModelInput{ModelID: image.ModelID, DefaultTest: true}); err == nil || !strings.Contains(err.Error(), imageTestError) {
+		t.Fatalf("image as default: %v", err)
+	}
+	again, err := store.importDiscoveredModels(provider.ID, discovered)
+	if err != nil || again.Created != 0 || again.Updated != 0 {
+		t.Fatalf("repeated sync: %+v %v", again, err)
+	}
+	target, err := store.detectionTarget(key.ID)
+	if err != nil || target.Model.ID != chat.ID || !target.Model.DefaultTest {
+		t.Fatalf("chat test changed: %v", err)
+	}
+}
+
 func TestDetectionPersistsOpenCodeQuota(t *testing.T) {
 	store := testStore(t)
 	_, _, key := seedKey(t, store)

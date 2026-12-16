@@ -1246,6 +1246,19 @@ func isKimiProvider(provider Provider) bool {
 	return host == "api.moonshot.cn" || host == "api.moonshot.ai"
 }
 
+// Some Ark models (e.g. Seedream 5.0 Pro) publish a domain but omit api_supported.
+func volcengineSupport(fields map[string]json.RawMessage) (chat, image bool) {
+	apis := jsonObject(fields["api_supported"])
+	c := jsonBool(apis["chat/completions"])
+	i := jsonBool(apis["images/generations"])
+	return c != nil && *c, (i != nil && *i) || jsonString(fields["domain"]) == "ImageGeneration"
+}
+
+func imageOnlyModel(metadata json.RawMessage) bool {
+	chat, image := volcengineSupport(jsonObject(metadata))
+	return image && !chat
+}
+
 func parseVolcengineModels(data []byte) []DiscoveredModel {
 	var root struct {
 		Data []json.RawMessage `json:"data"`
@@ -1257,9 +1270,8 @@ func parseVolcengineModels(data []byte) []DiscoveredModel {
 	for _, rawModel := range root.Data {
 		fields := jsonObject(rawModel)
 		modelID := jsonString(fields["id"])
-		apiSupported := jsonObject(fields["api_supported"])
-		chatSupported := jsonBool(apiSupported["chat/completions"])
-		if modelID == "" || chatSupported == nil || !*chatSupported {
+		chat, image := volcengineSupport(fields)
+		if modelID == "" || (!chat && !image) {
 			continue
 		}
 		contextWindow := jsonInt64(fields["context_window"])

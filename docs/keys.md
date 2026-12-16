@@ -22,7 +22,7 @@
 - 模型 ID、上下文、最大输出、思考能力、思考等级 / 预算、额外测试参数、默认测试模型。
 - 从支持模型列表接口的 Provider 获取模型 ID；OpenCode Go 还会合并 Models.dev 官方目录中的上下文、最大输出、思考模式和附加能力。
 - OpenCode Go 创建 Provider 后自动导入全部当前模型；已有 Provider 可点击“同步模型”全量刷新，不需要逐个手工填写。
-- 火山方舟保存 Key 后自动调用 `GET /api/v3/models`，只导入支持 Chat Completions 的模型及参数。
+- 火山方舟保存 Key 后自动调用 `GET /api/v3/models`，导入聊天模型和图片生成模型。生图模型按 `api_supported["images/generations"]` 或 `domain=ImageGeneration` 识别，排在目录前面。仅支持生图的模型不参与聊天检测，目录同步不会生成图片，也不验证生图权限。
 - 测试模型字段始终允许直接输入 Model ID 或 Endpoint ID；同步失败或使用自定义接入点时不会被空下拉框阻塞。
 - AES-256-GCM 加密落库、列表脱敏、重新验证后临时查看完整 Key。
 - 服务端 bcrypt 密码校验、HttpOnly / SameSite=Strict 会话、CSRF 校验和敏感响应禁缓存。

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/liangzh77/go-sites/internal/arkimage"
 	_ "modernc.org/sqlite"
 )
 
@@ -361,6 +362,12 @@ func scanModel(scanner interface{ Scan(...any) error }) (ModelConfig, error) {
 	}
 	if json.Valid([]byte(metadata)) && strings.TrimSpace(metadata) != "" {
 		m.Metadata = json.RawMessage(metadata)
+		m.ImageOnly = imageOnlyModel(m.Metadata)
+		if m.ImageOnly {
+			if option, ok := arkimage.Find(m.ModelID); ok {
+				m.DisplayName = option.Label
+			}
+		}
 	} else {
 		m.Metadata = json.RawMessage(`{}`)
 	}
@@ -765,9 +772,9 @@ func (s *keyStore) updateModel(id string, input ModelInput) (ModelConfig, error)
 		return ModelConfig{}, err
 	}
 	defer tx.Rollback()
-	var providerID, oldModelID string
-	if err := tx.QueryRow(`SELECT provider_id, model_id FROM models WHERE id = ?`, id).
-		Scan(&providerID, &oldModelID); err != nil {
+	var providerID, oldModelID, metadata string
+	if err := tx.QueryRow(`SELECT provider_id, model_id, metadata_json FROM models WHERE id = ?`, id).
+		Scan(&providerID, &oldModelID, &metadata); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ModelConfig{}, errNotFound
 		}
@@ -775,6 +782,9 @@ func (s *keyStore) updateModel(id string, input ModelInput) (ModelConfig, error)
 	}
 	now := nowString()
 	if normalized.DefaultTest {
+		if imageOnlyModel(json.RawMessage(metadata)) {
+			return ModelConfig{}, invalid("defaultTest", imageTestError)
+		}
 		if _, err := tx.Exec(`UPDATE models SET default_test = 0 WHERE provider_id = ? AND id <> ?`, providerID, id); err != nil {
 			return ModelConfig{}, err
 		}
@@ -991,7 +1001,10 @@ func (s *keyStore) importDiscoveredModels(providerID string, discovered []Discov
 				return ModelImportResult{}, err
 			}
 			result.Created++
-			configurationChanged = true
+			// Adding an image-only profile cannot affect an existing chat test.
+			if !imageOnlyModel(metadata) {
+				configurationChanged = true
+			}
 			continue
 		}
 		if err != nil {
@@ -1182,6 +1195,9 @@ func (s *keyStore) detectionTarget(keyID string) (DetectionTarget, error) {
 	}
 	if err != nil {
 		return DetectionTarget{}, err
+	}
+	if model.ImageOnly {
+		return DetectionTarget{}, invalid("testModel", imageTestError)
 	}
 	target.Model = model
 	target.Secret, err = s.cipher.open(target.Key.ID, ciphertext)
@@ -1485,6 +1501,8 @@ func requireProvider(tx *sql.Tx, providerID string) error {
 	return err
 }
 
+const imageTestError = "图片生成模型不支持聊天检测，请选择聊天模型"
+
 func requireModel(tx *sql.Tx, providerID, modelID string) error {
 	modelID = strings.TrimSpace(modelID)
 	if modelID == "" {
@@ -1492,11 +1510,14 @@ func requireModel(tx *sql.Tx, providerID, modelID string) error {
 		// blocked later with a concrete validation error.
 		return nil
 	}
-	var exists int
-	err := tx.QueryRow(`SELECT 1 FROM models WHERE provider_id = ? AND model_id = ?`,
-		providerID, modelID).Scan(&exists)
+	var metadata string
+	err := tx.QueryRow(`SELECT metadata_json FROM models WHERE provider_id = ? AND model_id = ?`,
+		providerID, modelID).Scan(&metadata)
 	if errors.Is(err, sql.ErrNoRows) {
 		return invalid("testModel", "测试模型配置不存在")
+	}
+	if err == nil && imageOnlyModel(json.RawMessage(metadata)) {
+		return invalid("testModel", imageTestError)
 	}
 	return err
 }

@@ -166,7 +166,11 @@
   }
 
   function modelDisplayName(model) {
-    return modelMetadata(model).name || model?.modelId || "未命名模型";
+    return model?.displayName || modelMetadata(model).name || model?.modelId || "未命名模型";
+  }
+
+  function catalogOrder(models) {
+    return [...models].sort((a, b) => Number(!!b.imageOnly) - Number(!!a.imageOnly));
   }
 
   function tokenLimit(value) {
@@ -184,25 +188,37 @@
     return chips;
   }
 
+  function renderModelSpecs(model) {
+    if (model.imageOnly) {
+      const tasks = modelMetadata(model).task_type;
+      const capabilities = [];
+      if (Array.isArray(tasks) && tasks.includes("text_to_image")) capabilities.push("文生图");
+      if (Array.isArray(tasks) && tasks.includes("image_to_image")) capabilities.push("图生图");
+      return `<span>能力 <strong>${capabilities.join(" · ") || "图片生成"}</strong></span>
+        <span>密钥检测 <strong>不参与聊天检测</strong></span>`;
+    }
+    const chips = modelCapabilityChips(model);
+    return `
+        <span>上下文 <strong>${tokenLimit(model.contextWindow)}</strong></span>
+        <span>最大输出 <strong>${tokenLimit(model.maxOutput)}</strong></span>
+        <span>思考 <strong>${model.supportsThinking === true ? "支持" : model.supportsThinking === false ? "不支持" : "未知"}</strong></span>
+        ${model.thinkingLevel ? `<span>模式 <strong>${escapeHTML(model.thinkingLevel)}</strong></span>` : ""}
+        ${chips.length ? `<span>能力 <strong>${escapeHTML(chips.join(" · "))}</strong></span>` : ""}`;
+  }
+
   function renderModelCatalogItem(model) {
     const metadata = modelMetadata(model);
-    const chips = modelCapabilityChips(model);
     return `<article class="model-catalog-item">
       <div class="model-catalog-main">
         <div class="model-catalog-title">
           <strong>${escapeHTML(modelDisplayName(model))}</strong>
+          ${model.imageOnly ? '<span class="mini-badge">图片生成</span>' : ""}
           ${model.defaultTest ? '<span class="mini-badge">默认测试</span>' : ""}
         </div>
         <code>${escapeHTML(model.modelId)}</code>
         ${metadata.description ? `<p>${escapeHTML(metadata.description)}</p>` : ""}
       </div>
-      <div class="model-specs">
-        <span>上下文 <strong>${tokenLimit(model.contextWindow)}</strong></span>
-        <span>最大输出 <strong>${tokenLimit(model.maxOutput)}</strong></span>
-        <span>思考 <strong>${model.supportsThinking === true ? "支持" : model.supportsThinking === false ? "不支持" : "未知"}</strong></span>
-        ${model.thinkingLevel ? `<span>模式 <strong>${escapeHTML(model.thinkingLevel)}</strong></span>` : ""}
-        ${chips.length ? `<span>能力 <strong>${escapeHTML(chips.join(" · "))}</strong></span>` : ""}
-      </div>
+      <div class="model-specs">${renderModelSpecs(model)}</div>
     </article>`;
   }
 
@@ -239,7 +255,8 @@
         const providerMatch = [provider.name, provider.note, provider.category, provider.baseUrl]
           .join(" ")
           .toLowerCase()
-          .includes(query);
+          .includes(query) || provider.models.some((model) =>
+            [model.modelId, modelDisplayName(model)].join(" ").toLowerCase().includes(query));
         const keys = provider.keys.filter((key) => {
           const haystack = [key.alias, key.note, key.testModel, key.maskedKey]
             .join(" ")
@@ -679,11 +696,11 @@
   function renderProvider(provider, keys) {
     const providerIndex = state.providers.findIndex((item) => item.id === provider.id);
     const moving = state.pending.has(`move:${provider.id}`);
-    const visibleModels = provider.models.slice(0, 6);
+    const visibleModels = catalogOrder(provider.models).slice(0, 6);
     const hiddenModelCount = Math.max(0, provider.models.length - visibleModels.length);
     const models = provider.models.length
       ? visibleModels.map((model) => `<span class="model-pill-group">
-          <button class="model-pill ${model.defaultTest ? "default" : ""}" type="button" data-action="edit-model" data-model-id="${escapeAttr(model.id)}" title="${escapeAttr(modelDisplayName(model))}">${escapeHTML(modelDisplayName(model))}${model.defaultTest ? " · default" : ""}</button>
+          <button class="model-pill ${model.defaultTest ? "default" : ""}" type="button" data-action="edit-model" data-model-id="${escapeAttr(model.id)}" title="${escapeAttr(modelDisplayName(model))}">${model.imageOnly ? "生图 · " : ""}${escapeHTML(modelDisplayName(model))}${model.defaultTest ? " · default" : ""}</button>
           <button class="model-delete" type="button" data-action="delete-model" data-model-id="${escapeAttr(model.id)}" title="删除模型配置" aria-label="删除模型 ${escapeAttr(model.modelId)}">×</button>
         </span>`).join("") +
         (hiddenModelCount
@@ -874,10 +891,11 @@
   function populateKeyModelSelect(provider, selected = "") {
     const options = [];
     for (const model of provider.models) {
+      if (model.imageOnly) continue;
       options.push(`<option value="${escapeAttr(model.modelId)}" label="${escapeAttr(modelDisplayName(model))}${model.defaultTest ? " · 默认" : ""}"></option>`);
     }
     $("keyTestModelOptions").innerHTML = options.join("");
-    const fallback = provider.models.find((model) => model.defaultTest)?.modelId || "";
+    const fallback = provider.models.find((model) => !model.imageOnly && model.defaultTest)?.modelId || "";
     $("keyTestModel").value = selected || fallback;
   }
 
@@ -958,7 +976,6 @@
     setFormError("modelFormError");
     $("modelModalEyebrow").textContent = model ? "EDIT MODEL" : "MODEL PROFILE";
     $("modelModalTitle").textContent = model ? "编辑模型配置" : "新增模型配置";
-    $("modelProviderName").textContent = provider.name;
     $("modelID").value = model?.modelId || presetModelID || "";
     $("modelSource").value = state.modelSource;
     $("modelContext").value = model?.contextWindow ?? "";
@@ -968,7 +985,9 @@
     $("modelThinkingBudget").value = model?.thinkingBudget ?? "";
     const params = model?.testParams;
     $("modelTestParams").value = params && Object.keys(params).length ? JSON.stringify(params, null, 2) : "";
-    $("modelDefault").checked = Boolean(model?.defaultTest);
+    $("modelDefault").disabled = Boolean(model?.imageOnly);
+    $("modelDefault").checked = !model?.imageOnly && Boolean(model?.defaultTest);
+    $("modelProviderName").textContent = model?.imageOnly ? provider.name + " · 图片生成，不参与聊天检测" : provider.name;
     $("modelSubmitButton").textContent = model ? "保存修改" : "保存模型配置";
     openDialog($("modelDialog"));
     window.setTimeout(() => $("modelID").focus(), 20);
@@ -1234,7 +1253,7 @@
     $("discoveryProviderName").textContent = provider.name;
     $("discoverySummary").textContent = summary;
     $("discoveredModels").innerHTML = models.length
-      ? models.map(renderModelCatalogItem).join("")
+      ? catalogOrder(models).map(renderModelCatalogItem).join("")
       : '<p class="sensitive-copy">当前没有模型配置。</p>';
     if (!$("discoveryDialog").open) openDialog($("discoveryDialog"));
   }
