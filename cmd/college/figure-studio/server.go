@@ -148,6 +148,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 
 	// Projects & jobs
+	s.mux.HandleFunc("GET /api/image-models", s.handleImageModels)
 	s.mux.HandleFunc("GET /api/projects", s.handleListProjects)
 	s.mux.HandleFunc("POST /api/projects", s.handleCreateProject)
 	s.mux.HandleFunc("POST /api/projects/{projectId}/revise", s.handleReviseProject)

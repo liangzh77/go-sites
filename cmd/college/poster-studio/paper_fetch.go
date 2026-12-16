@@ -168,6 +168,10 @@ func isBlockedIP(ip net.IP) bool {
 }
 
 func PreparePaperInput(ctx context.Context, job *ClaimedJob, jobDir string, tr Transport, logFn func(string)) error {
+	return preparePaperInput(ctx, job, jobDir, tr, logFn, true)
+}
+
+func preparePaperInput(ctx context.Context, job *ClaimedJob, jobDir string, tr Transport, logFn func(string), renderPages bool) error {
 	inputDir := filepath.Join(jobDir, "input")
 	paperSrcDir := filepath.Join(inputDir, "paper_src")
 	if err := os.MkdirAll(inputDir, 0o755); err != nil {
@@ -221,7 +225,9 @@ func PreparePaperInput(ctx context.Context, job *ClaimedJob, jobDir string, tr T
 			if err := ensureValidPDF(pdfDst); err != nil {
 				return fmt.Errorf("arXiv 返回的文件不是有效 PDF: %w", err)
 			}
-			renderPDFPagesForAgent(ctx, pdfDst, filepath.Join(inputDir, "pdf_pages"), logFn)
+			if renderPages {
+				renderPDFPagesForAgent(ctx, pdfDst, filepath.Join(inputDir, "pdf_pages"), logFn)
+			}
 		}
 		return nil
 
@@ -235,7 +241,9 @@ func PreparePaperInput(ctx context.Context, job *ClaimedJob, jobDir string, tr T
 		if err := ensureValidPDF(pdfDst); err != nil {
 			return err
 		}
-		renderPDFPagesForAgent(ctx, pdfDst, filepath.Join(inputDir, "pdf_pages"), logFn)
+		if renderPages {
+			renderPDFPagesForAgent(ctx, pdfDst, filepath.Join(inputDir, "pdf_pages"), logFn)
+		}
 		return nil
 
 	case "upload_pdf":
@@ -247,7 +255,9 @@ func PreparePaperInput(ctx context.Context, job *ClaimedJob, jobDir string, tr T
 		if err := ensureValidPDF(pdfDst); err != nil {
 			return err
 		}
-		renderPDFPagesForAgent(ctx, pdfDst, filepath.Join(inputDir, "pdf_pages"), logFn)
+		if renderPages {
+			renderPDFPagesForAgent(ctx, pdfDst, filepath.Join(inputDir, "pdf_pages"), logFn)
+		}
 		return nil
 
 	case "upload_archive":

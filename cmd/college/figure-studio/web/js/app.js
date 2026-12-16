@@ -18,6 +18,8 @@
     deviceToken: localStorage.getItem("figure_device_token") || "",
     sse: null,
     cooldownTimer: null,
+    imageModelInfo: null,
+    imageModel: "",
   };
 
   const $ = (id) => document.getElementById(id);
@@ -161,7 +163,9 @@
   // ── 2. Render Skill Select, Work Mode Switch & Dynamic Options ────────────
   function renderSkillSelect() {
     const sel = $("skill-select");
+    const seedream = state.imageModelInfo?.backend === "seedream";
     sel.innerHTML = SKILLS.map((s) =>
+      seedream && s.id === "biorender-mechanism" ? '<option value="biorender-mechanism">BioRender 风机制图（PNG）</option>' :
       `<option value="${esc(s.id)}">${esc(s.origName || s.id)} — ${esc(s.name)}（${esc(s.badge)}）</option>`
     ).join("");
     sel.value = state.selectedSkillId;
@@ -169,7 +173,7 @@
     const sk = skillById(state.selectedSkillId);
     $("skill-info-box").innerHTML = `
       <div><b>${esc(sk.origName || sk.id)}</b> · ${esc(sk.bestFor)}</div>
-      <div style="color:var(--fg-2);margin-top:3px;">准确性机制：${esc(sk.accuracyMechanism)}</div>
+      <div style="color:var(--fg-2);margin-top:3px;">${seedream ? (sk.id === "biorender-mechanism" ? "Seedream 输出 PNG 图片，不含可编辑 SVG。" : "生成后请手动复核结构、引线位置和术语。") : esc(sk.accuracyMechanism)}</div>
     `;
   }
 
@@ -204,6 +208,8 @@
       $("revise-selector-wrap").hidden = true;
       $("revise-empty-box").hidden = false;
       $("submit-label").textContent = "请先新建一版作品";
+      const host = $("revise-mode-fields");
+      if (host) host.dataset.reviseSig = "empty";
       return;
     }
     $("revise-selector-wrap").hidden = false;
@@ -212,17 +218,29 @@
     if (!eligible.some((p) => p.id === state.reviseProjectId)) {
       state.reviseProjectId = eligible[0].id;
     }
+    const proj = eligible.find((p) => p.id === state.reviseProjectId) || eligible[0];
+    const okVers = (proj.versions || []).filter((v) => v.status === "succeeded");
+    if (!okVers.some((v) => v.versionNum === state.reviseVersionNum)) {
+      state.reviseVersionNum = okVers[0].versionNum;
+    }
+    const sig = JSON.stringify([
+      eligible.map((p) => [p.id, p.title, p.skillId, (p.versions || []).filter((v) => v.status === "succeeded").map((v) => [v.versionNum, v.userPrompt, v.thumbUrl])]),
+      state.reviseProjectId,
+      state.reviseVersionNum,
+      proj.latestVersion,
+    ]);
+    const host = $("revise-mode-fields");
+    if (host && host.dataset.reviseSig === sig) {
+      $("submit-label").textContent = `基于 v${state.reviseVersionNum} 生成修订版 v${proj.latestVersion + 1}`;
+      return;
+    }
+    if (host) host.dataset.reviseSig = sig;
     const projSel = $("revise-project-select");
     projSel.innerHTML = eligible.map((p) =>
       `<option value="${esc(p.id)}">${esc(p.title)}（${esc(skillById(p.skillId).origName || p.skillId)}）</option>`
     ).join("");
     projSel.value = state.reviseProjectId;
 
-    const proj = eligible.find((p) => p.id === state.reviseProjectId) || eligible[0];
-    const okVers = (proj.versions || []).filter((v) => v.status === "succeeded");
-    if (!okVers.some((v) => v.versionNum === state.reviseVersionNum)) {
-      state.reviseVersionNum = okVers[0].versionNum;
-    }
     const verSel = $("revise-version-select");
     verSel.innerHTML = okVers.map((v) =>
       `<option value="${v.versionNum}">v${v.versionNum} · ${esc((v.userPrompt || "").slice(0, 28))}</option>`
@@ -310,7 +328,7 @@
     } else if (id === "biorender-mechanism") {
       box.innerHTML = `
         <div>
-          <label class="field-label">矢量面板版式（100% 原生可编辑 SVG）</label>
+          <label class="field-label">机制图面板版式</label>
           <select id="opt-layoutType" class="select">
             <option value="3-panel mechanism flow">三面板分阶段机制流 (Panel A / B / C)</option>
             <option value="2-panel comparison">双面板机制对照 (Panel A / B)</option>
@@ -380,6 +398,28 @@
   // ── 3. Render Topbar, Billing Bar, Showcase & History ─────────────────────
   function renderProfile() {
     const me = state.me;
+    const hasHubBar = !!document.getElementById("college-account-bar");
+    const cost = (window.CollegeAccountBar && window.CollegeAccountBar.getUnitPrice()) || (me && me.pricing && me.pricing.creditsPerFigure) || 10;
+    const gift = (me && me.pricing && me.pricing.trialGiftCredits) || 30;
+    const profileSig = JSON.stringify([
+      state.workerOnline,
+      state.workerCount,
+      me ? {
+        credits: me.credits,
+        frozenCredits: me.frozenCredits,
+        loggedIn: me.loggedIn,
+        user: me.user,
+        pricing: me.pricing,
+        recentLedger: me.recentLedger,
+      } : null,
+      cost,
+      gift,
+      hasHubBar,
+    ]);
+    const profileHost = $("studio-shell");
+    if (profileHost && profileHost.dataset.profileSig === profileSig) return;
+    if (profileHost) profileHost.dataset.profileSig = profileSig;
+
     const pill = $("worker-pill");
     pill.classList.toggle("is-online", state.workerOnline);
     $("worker-pill-text").textContent = state.workerOnline ? `算力节点在线 (${state.workerCount})` : "算力节点离线（可排队）";
@@ -396,9 +436,6 @@
       frozenWrap.hidden = true;
     }
 
-    const hasHubBar = !!document.getElementById("college-account-bar");
-    const cost = (window.CollegeAccountBar && window.CollegeAccountBar.getUnitPrice()) || (me.pricing && me.pricing.creditsPerFigure) || 10;
-    const gift = (me.pricing && me.pricing.trialGiftCredits) || 30;
     const costPill = document.querySelector(".bs-cost");
     if (costPill) costPill.textContent = `✦${cost}`;
 
@@ -499,8 +536,139 @@
     });
   }
 
-  function renderHistoryAndActiveJobs() {
+  function generationError(message) {
+    if (message?.includes("AccountOverdueError")) {
+      return state.imageModelInfo?.selectable
+        ? "火山方舟账号欠费，三个模型均暂停出图。工作台积分与方舟余额相互独立。"
+        : "绘图服务的供应商账号欠费，请联系管理员。";
+    }
+    return message || "生成失败";
+  }
+
+  function modelBadge(ver) {
+    const label = ver.qaReport?.model || ver.params?.imageModel;
+    return label ? `<span class="mini-tag">${esc(label)}</span>` : "";
+  }
+
+  const histCards = new Map();
+
+  function statusBadgeHTML(latest) {
+    return latest.status === "succeeded"
+      ? `<span class="mini-tag ok">v${latest.versionNum} 已完成</span>`
+      : latest.status === "failed"
+        ? `<span class="mini-tag fail">失败已退分</span>`
+        : latest.status === "canceled"
+          ? `<span class="mini-tag">已取消</span>`
+          : `<span class="mini-tag">生成中 ${latest.pct || 5}%</span>`;
+  }
+
+  function updateActiveJobs(activeJobs) {
     const activeWrap = $("active-jobs-box");
+    if (!activeJobs.length) {
+      if (!activeWrap.hidden) activeWrap.hidden = true;
+      if (activeWrap.innerHTML !== "") activeWrap.innerHTML = "";
+      if (activeWrap.dataset.jobIds) delete activeWrap.dataset.jobIds;
+      return;
+    }
+    activeWrap.hidden = false;
+    const ids = activeJobs.map(({ ver }) => ver.jobId).join("\u0001");
+    if (activeWrap.dataset.jobIds !== ids) {
+      activeWrap.dataset.jobIds = ids;
+      activeWrap.innerHTML = activeJobs.map(({ project, ver }) => `
+        <div class="job-card" data-active-job="${esc(ver.jobId)}">
+          <div class="job-card-head">
+            <div>
+              <strong>${esc(project.title)} (v${ver.versionNum})</strong>
+              <span class="mini-tag" style="margin-left:6px;">${esc(skillById(ver.skillId).name)}</span> ${modelBadge(ver)}
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="job-stage"></span>
+              <button type="button" class="btn btn-sm btn-danger" data-cancel-job="${esc(ver.jobId)}">取消并退分</button>
+            </div>
+          </div>
+          <div class="progress-track"><div class="progress-fill"></div></div>
+          <div class="job-logs"></div>
+        </div>
+      `).join("");
+      activeWrap.querySelectorAll("[data-cancel-job]").forEach((btn) => {
+        btn.onclick = async () => {
+          const r = await apiFetch(`./api/jobs/${encodeURIComponent(btn.dataset.cancelJob)}/cancel`, { method: "POST" });
+          if (r.ok) {
+            toast("已取消任务，预留积分已退回");
+            refreshAll();
+          } else {
+            toast(r.data.error || "取消失败");
+          }
+        };
+      });
+    }
+    const cardByJob = new Map();
+    activeWrap.querySelectorAll("[data-active-job]").forEach((el) => cardByJob.set(el.dataset.activeJob, el));
+    for (const { ver } of activeJobs) {
+      const card = cardByJob.get(ver.jobId);
+      if (!card) continue;
+      const stageEl = card.querySelector(".job-stage");
+      const stageText = `${ver.stage || "排队中"} · ${ver.pct || 5}%`;
+      if (stageEl.textContent !== stageText) stageEl.textContent = stageText;
+      const width = `${Math.max(5, ver.pct || 5)}%`;
+      const fill = card.querySelector(".progress-fill");
+      if (fill.style.width !== width) fill.style.width = width;
+      const logsEl = card.querySelector(".job-logs");
+      const logsHtml = (ver.logs || []).slice(-4).map((l) => `<div>${esc(l)}</div>`).join("");
+      if (logsEl._html !== logsHtml) {
+        logsEl._html = logsHtml;
+        logsEl.innerHTML = logsHtml;
+      }
+    }
+  }
+
+  function buildProjectCard(p, index) {
+    const card = document.createElement("article");
+    card.className = "fig-card";
+    card.dataset.proj = p.id;
+    card.style.animationDelay = `${Math.min(index * 60, 420)}ms`; // 仅新建卡片交错渐入
+    card.innerHTML = `
+      <div class="fig-thumb-wrap"></div>
+      <div class="fig-body">
+        <h4 class="fig-title"></h4>
+        <p class="fig-desc"></p>
+        <div class="fig-foot">
+          <div class="badge-row"></div>
+          <span class="fig-cta">查看详情 →</span>
+        </div>
+      </div>`;
+    attachCardGlow(card);
+    card.onclick = () => openProjectLightbox(card.dataset.proj);
+    return card;
+  }
+
+  function updateProjectCard(card, p) {
+    const latest = (p.versions && p.versions[0]) || {};
+    const skillName = skillById(p.skillId).name;
+    const emptyText = latest.status === "failed" ? generationError(latest.errorMsg) : latest.stage || "准备中";
+    const thumbWrap = card.querySelector(".fig-thumb-wrap");
+    const thumbSig = `${latest.thumbUrl || ""}\u0001${latest.thumbUrl ? "" : emptyText}\u0001${skillName}\u0001${p.title}`;
+    if (thumbWrap._sig !== thumbSig) {
+      thumbWrap._sig = thumbSig;
+      const imgHtml = latest.thumbUrl
+        ? `<img src="${esc(latest.thumbUrl)}" alt="${esc(p.title)}" loading="lazy" />`
+        : `<div style="color:#475569;font-size:13px;line-height:1.7;padding:36px 18px 16px;text-align:center;overflow-wrap:anywhere;">${esc(emptyText)}</div>`;
+      thumbWrap.innerHTML = `${imgHtml}<span class="fig-tag-float">${esc(skillName)}</span>`;
+    }
+    const titleEl = card.querySelector(".fig-title");
+    if (titleEl.textContent !== p.title) titleEl.textContent = p.title;
+    const descEl = card.querySelector(".fig-desc");
+    const desc = latest.userPrompt || "";
+    if (descEl.textContent !== desc) descEl.textContent = desc;
+    const badgeRow = card.querySelector(".badge-row");
+    const badgeHtml = `${statusBadgeHTML(latest)} ${modelBadge(latest)}${latest.svgUrl ? `<span class="mini-tag">SVG</span>` : ""}${latest.pptxUrl ? `<span class="mini-tag">PPTX</span>` : ""}`;
+    if (badgeRow._sig !== badgeHtml) {
+      badgeRow._sig = badgeHtml;
+      badgeRow.innerHTML = badgeHtml;
+    }
+  }
+
+  function renderHistoryAndActiveJobs() {
     const histGrid = $("history-grid");
     const activeJobs = [];
     const doneProjects = [];
@@ -515,87 +683,53 @@
       doneProjects.push(p);
     }
 
-    $("hist-count-badge").textContent = String(doneProjects.length);
-
-    if (activeJobs.length > 0) {
-      activeWrap.hidden = false;
-      activeWrap.innerHTML = activeJobs.map(({ project, ver }) => `
-        <div class="job-card">
-          <div class="job-card-head">
-            <div>
-              <strong>${esc(project.title)} (v${ver.versionNum})</strong>
-              <span class="mini-tag" style="margin-left:6px;">${esc(skillById(ver.skillId).name)}</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span class="job-stage">${esc(ver.stage || "排队中")} · ${ver.pct || 5}%</span>
-              <button type="button" class="btn btn-sm btn-danger" data-cancel-job="${ver.jobId}">取消并退分</button>
-            </div>
-          </div>
-          <div class="progress-track"><div class="progress-fill" style="width:${Math.max(5, ver.pct || 5)}%"></div></div>
-          <div class="job-logs">${(ver.logs || []).slice(-4).map((l) => `<div>${esc(l)}</div>`).join("")}</div>
-        </div>
-      `).join("");
-      activeWrap.querySelectorAll("[data-cancel-job]").forEach((btn) => {
-        btn.onclick = async () => {
-          const r = await apiFetch(`./api/jobs/${encodeURIComponent(btn.dataset.cancelJob)}/cancel`, { method: "POST" });
-          if (r.ok) {
-            toast("已取消任务，100 积分已全额退回");
-            refreshAll();
-          } else {
-            toast(r.data.error || "取消失败");
-          }
-        };
-      });
-    } else {
-      activeWrap.hidden = true;
+    const badge = $("hist-count-badge");
+    const countText = String(doneProjects.length);
+    if (badge.textContent !== countText) {
+      badge.textContent = countText;
+      refreshGliders(); // 历史计数角标宽度可能变化
     }
+
+    updateActiveJobs(activeJobs);
 
     if (!doneProjects.length) {
-      histGrid.innerHTML = `<div style="grid-column:1/-1;padding:36px;text-align:center;color:var(--fg-2);background:var(--bg-1);border:1px dashed var(--border);border-radius:14px;">
-        还没有生成记录。请先在左侧选择 Skill 并提交科研绘图需求。
-      </div>`;
+      for (const el of histCards.values()) el.remove();
+      histCards.clear();
+      if (!histGrid.querySelector("[data-history-empty]")) {
+        histGrid.innerHTML = `<div data-history-empty style="grid-column:1/-1;padding:36px;text-align:center;color:var(--fg-2);background:var(--bg-1);border:1px dashed var(--border);border-radius:14px;">
+          还没有生成记录。请先在左侧选择 Skill 并提交科研绘图需求。
+        </div>`;
+      }
       return;
     }
+    const emptyEl = histGrid.querySelector("[data-history-empty]");
+    if (emptyEl) emptyEl.remove();
 
-    histGrid.innerHTML = doneProjects.map((p) => {
-      const latest = (p.versions && p.versions[0]) || {};
-      const statusBadge = latest.status === "succeeded"
-        ? `<span class="mini-tag ok">v${latest.versionNum} 已完成</span>`
-        : latest.status === "failed"
-          ? `<span class="mini-tag fail">失败已退分</span>`
-          : latest.status === "canceled"
-            ? `<span class="mini-tag">已取消</span>`
-            : `<span class="mini-tag">生成中 ${latest.pct || 5}%</span>`;
-      const imgHtml = latest.thumbUrl
-        ? `<img src="${esc(latest.thumbUrl)}" alt="${esc(p.title)}" loading="lazy" />`
-        : `<div style="color:var(--fg-2);font-size:12.5px;padding:16px;text-align:center;">${esc(latest.stage || latest.errorMsg || "准备中")}</div>`;
-      return `
-        <article class="fig-card" data-proj="${p.id}">
-          <div class="fig-thumb-wrap">
-            ${imgHtml}
-            <span class="fig-tag-float">${esc(skillById(p.skillId).name)}</span>
-          </div>
-          <div class="fig-body">
-            <h4 class="fig-title">${esc(p.title)}</h4>
-            <p class="fig-desc">${esc(latest.userPrompt || "")}</p>
-            <div class="fig-foot">
-              <div class="badge-row">
-                ${statusBadge}
-                ${latest.svgUrl ? `<span class="mini-tag">SVG</span>` : ""}
-                ${latest.pptxUrl ? `<span class="mini-tag">PPTX</span>` : ""}
-              </div>
-              <span class="fig-cta">查看详情 →</span>
-            </div>
-          </div>
-        </article>`;
-    }).join("");
-
-    histGrid.querySelectorAll(".fig-card").forEach((card, i) => {
-      card.style.animationDelay = `${Math.min(i * 60, 420)}ms`; // 交错渐入
-      attachCardGlow(card);
-      card.onclick = () => openProjectLightbox(card.dataset.proj);
+    const seen = new Set();
+    const desired = [];
+    doneProjects.forEach((p, index) => {
+      seen.add(p.id);
+      let card = histCards.get(p.id);
+      if (!card || !card.isConnected) {
+        card = buildProjectCard(p, index);
+        histCards.set(p.id, card);
+      }
+      updateProjectCard(card, p);
+      desired.push(card);
     });
-    refreshGliders(); // 历史计数角标宽度可能变化
+    for (const [id, el] of histCards) {
+      if (!seen.has(id)) {
+        el.remove();
+        histCards.delete(id);
+      }
+    }
+    const current = Array.from(histGrid.children).filter((el) => el.classList.contains("fig-card"));
+    const sameOrder = current.length === desired.length && current.every((el, i) => el === desired[i]);
+    if (!sameOrder) {
+      const frag = document.createDocumentFragment();
+      desired.forEach((el) => frag.appendChild(el));
+      histGrid.appendChild(frag);
+    }
   }
 
   function applyWallMode() {
@@ -663,16 +797,16 @@
       $("lightbox-content").innerHTML = `
         <div class="lightbox-grid">
           <div class="lightbox-img-box">
-            ${activeVer.mainImageUrl ? `<img src="${esc(activeVer.mainImageUrl)}" alt="${esc(p.title)}" />` : `<div style="padding:40px;text-align:center;color:var(--fg-2);">${esc(activeVer.errorMsg || activeVer.stage)}</div>`}
+            ${activeVer.mainImageUrl ? `<img src="${esc(activeVer.mainImageUrl)}" alt="${esc(p.title)}" />` : `<div style="padding:40px;text-align:center;color:var(--fg-2);">${esc(activeVer.status === "failed" ? generationError(activeVer.errorMsg) : activeVer.stage)}</div>`}
           </div>
           <div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
               ${p.versions.map((v) => `<button type="button" class="btn btn-sm ${v.versionNum === activeVer.versionNum ? "btn-primary" : ""}" data-ver="${v.versionNum}">v${v.versionNum} (${esc(v.status)})</button>`).join("")}
             </div>
-            <h2 style="margin:4px 0 6px;font-size:18px;">${esc(p.title)}</h2>
+            <h2 style="margin:4px 0 6px;font-size:18px;">${esc(p.title)} ${modelBadge(activeVer)}</h2>
             <p style="margin:0 0 10px;font-size:12.5px;color:var(--fg-2);">${esc(activeVer.userPrompt)}</p>
             ${qa ? `<div class="qa-box">
-              <strong>准确性自检报告 ${qa.score ? `(${esc(qa.score)})` : ""}</strong>
+              <strong>${qa.model ? "生成记录与复核建议" : "准确性自检报告"} ${qa.score ? `(${esc(qa.score)})` : ""}</strong>
               <p style="margin:4px 0;">${esc(qa.summary || "")}</p>
               <ul>${(qa.checks || []).map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
               ${(qa.caveats || []).length ? `<div style="margin-top:6px;color:var(--accent);"><b>复核建议：</b>${esc(qa.caveats.join("；"))}</div>` : ""}
@@ -714,6 +848,44 @@
     $("user-prompt").value = "";
     renderWorkMode();
     $("user-prompt").focus();
+  }
+
+  // ── 4.5 Image Model Picker (local debug only) ─────────────────────────────
+  function renderImageModelDesc() {
+    const info = state.imageModelInfo || {};
+    const m = (info.models || []).find((x) => x.key === state.imageModel);
+    const el = $("image-model-desc");
+    if (!el) return;
+    el.textContent = m ? `将调用方舟 ${m.id}。每次生成都会消耗真实 API 额度，作品中会标注模型。` : "";
+  }
+
+  async function loadImageModels() {
+    try {
+      const r = await apiFetch("./api/image-models");
+      if (!r.ok) return;
+      const d = r.data || {};
+      state.imageModelInfo = d;
+      renderSkillSelect();
+      state.imageModel = d.default || "";
+      const block = $("image-model-block");
+      const sel = $("image-model-select");
+      if (!block || !sel) return;
+      if (d.selectable && Array.isArray(d.models) && d.models.length > 0) {
+        sel.innerHTML = d.models
+          .map((m) => `<option value="${esc(m.key)}">${esc(m.label)}${m.note ? " · " + esc(m.note) : ""}</option>`)
+          .join("");
+        sel.value = d.default || d.models[0].key;
+        state.imageModel = sel.value;
+        sel.onchange = () => {
+          state.imageModel = sel.value;
+          renderImageModelDesc();
+        };
+        block.hidden = false;
+        renderImageModelDesc();
+      } else {
+        block.hidden = true;
+      }
+    } catch (_) {}
   }
 
   // ── 5. Submit Job ─────────────────────────────────────────────────────────
@@ -766,6 +938,7 @@
       layoutType: $("opt-layoutType")?.value || "",
       coverTitle: $("opt-coverTitle")?.value?.trim() || "",
       labels: ($("opt-coverLabels")?.value || "").split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+      imageModel: state.imageModel || "",
     };
 
     $("submit-btn").disabled = true;
@@ -779,6 +952,7 @@
             baseVersionNum: state.reviseVersionNum,
             userPrompt: promptText,
             params,
+            imageModel: state.imageModel || "",
           }),
         });
       } else if (hasDoc) {
@@ -786,6 +960,7 @@
         fd.append("skillId", state.selectedSkillId);
         fd.append("userPrompt", promptText);
         fd.append("params", JSON.stringify(params));
+        if (state.imageModel) fd.append("imageModel", state.imageModel);
         fd.append("document", docInput.files[0]);
         resp = await apiFetch("./api/projects", { method: "POST", body: fd });
       } else {
@@ -796,6 +971,7 @@
             skillId: state.selectedSkillId,
             userPrompt: promptText,
             params,
+            imageModel: state.imageModel || "",
           }),
         });
       }
@@ -817,7 +993,7 @@
       if (resp.data.credits && window.CollegeAccountBar) {
         window.CollegeAccountBar.updateBalance(resp.data.credits);
       }
-      toast(`任务已提交（已预冻结 ${cost} 积分），本机算力节点开始绘图...`);
+      toast(`任务已提交（已预冻结 ${cost} 积分），开始绘图...`);
       state.wallMode = "history";
       applyWallMode();
       await refreshAll();
@@ -970,20 +1146,52 @@
       try {
         const msg = JSON.parse(ev.data);
         if (msg.type === "job_complete") {
-          toast("科研插画生成完成！已通过视觉准确性自检");
+          toast("科研插画生成完成，请复核标注和结构");
           refreshAll();
           if (window.CollegeAccountBar) window.CollegeAccountBar.refresh();
         } else if (msg.type === "job_failed") {
-          toast("任务生成失败，预留积分已全额退回");
+          toast(generationError(msg.payload?.errorMsg));
           refreshAll();
           if (window.CollegeAccountBar) window.CollegeAccountBar.refresh();
-        } else if (msg.type === "job_progress" || msg.type === "job_canceled") {
+        } else if (msg.type === "job_progress") {
+          applyJobProgress(msg.payload || {});
+        } else if (msg.type === "job_canceled") {
           refreshProjects();
-          if (msg.type === "job_canceled" && window.CollegeAccountBar) window.CollegeAccountBar.refresh();
+          if (window.CollegeAccountBar) window.CollegeAccountBar.refresh();
         }
       } catch (_) {}
     };
     state.sse = es;
+  }
+
+  function applyJobProgress(p) {
+    let found = false;
+    for (const proj of state.projects) {
+      for (const v of proj.versions || []) {
+        if (v.jobId !== p.jobId) continue;
+        found = true;
+        if (p.status) v.status = p.status;
+        if (p.stage) v.stage = p.stage;
+        const prevPct = Number(v.pct) || 0;
+        if (typeof p.pct === "number") v.pct = Math.max(prevPct, Math.min(99, p.pct));
+        if (Array.isArray(p.lines) && p.lines.length) {
+          const logs = Array.isArray(v.logs) ? v.logs.slice() : [];
+          for (const line of p.lines) {
+            const text = String(line || "").trim();
+            if (text) logs.push(text);
+          }
+          v.logs = logs.slice(-80);
+        }
+        break;
+      }
+      if (found) break;
+    }
+    if (!found) {
+      refreshProjects();
+      return;
+    }
+    renderHistoryAndActiveJobs();
+    saveSWRCache();
   }
 
   const SWR_CACHE_KEY = "figure_studio_swr_v1";
@@ -1019,14 +1227,17 @@
     } catch (_) {}
   }
 
+  function applyProjects(nextProjects) {
+    if (JSON.stringify(nextProjects) === JSON.stringify(state.projects)) return;
+    state.projects = nextProjects;
+    renderHistoryAndActiveJobs();
+    if (state.workMode === "revise") renderReviseSelectors();
+    saveSWRCache();
+  }
+
   async function refreshProjects() {
     const r = await apiFetch("./api/projects");
-    if (r.ok) {
-      state.projects = r.data.projects || [];
-      renderHistoryAndActiveJobs();
-      if (state.workMode === "revise") renderReviseSelectors();
-      saveSWRCache();
-    }
+    if (r.ok) applyProjects(r.data.projects || []);
   }
 
   async function refreshAll() {
@@ -1168,6 +1379,7 @@
     wireUI();
     hydrateFromCache();
     state.deviceFP = await computeDeviceFP();
+    await loadImageModels();
     if (window.CollegeAccountBar && document.getElementById("college-account-bar")) {
       window.CollegeAccountBar.init({
         appId: "figure-studio",
@@ -1181,6 +1393,7 @@
         unitLabel: "张",
         getDraft: () => ({
           workMode: state.workMode,
+          imageModel: state.imageModel,
           skillId: state.selectedSkillId,
           aspectRatio: state.aspectRatio,
           labelLang: state.labelLang,
@@ -1193,6 +1406,10 @@
             renderSkillSelect();
             renderSkillOptions();
             renderInspirations();
+          }
+          if (state.imageModelInfo?.selectable && state.imageModelInfo.models.some(m => m.key === d.imageModel)) {
+            $("image-model-select").value = state.imageModel = d.imageModel;
+            renderImageModelDesc();
           }
           if (d.aspectRatio) setAspect(d.aspectRatio);
           if (d.labelLang) setLang(d.labelLang);
@@ -1219,7 +1436,12 @@
       await refreshAll();
       connectSSE();
     }
-    setInterval(() => refreshAll(), 30000);
+    setInterval(() => {
+      if (!document.hidden) refreshAll();
+    }, 30000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshAll();
+    });
   }
 
   boot();

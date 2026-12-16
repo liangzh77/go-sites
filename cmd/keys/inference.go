@@ -261,6 +261,7 @@ func (a *app) startLocalInference() error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/chat/completions", a.localChat)
 	srv := http.Server{Handler: mux, ReadTimeout: 8 * time.Second, WriteTimeout: 125 * time.Second, IdleTimeout: 10 * time.Second, MaxHeaderBytes: 8192}
+	a.enableASR(&srv, mux)
 	go func() {
 		if err := srv.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal("local inference listener failed")

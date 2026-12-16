@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/liangzh77/go-sites/internal/arkimage"
 	"github.com/liangzh77/go-sites/internal/collegehub"
 )
 
@@ -350,7 +351,7 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var title, skillID, userPrompt, paramsJSON, docRelPath string
+	var title, skillID, userPrompt, paramsJSON, docRelPath, requestedImageModel string
 	ct := r.Header.Get("Content-Type")
 	if strings.HasPrefix(ct, "multipart/form-data") {
 		if err := r.ParseMultipartForm(12 << 20); err != nil {
@@ -361,6 +362,7 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		skillID = strings.TrimSpace(r.FormValue("skillId"))
 		userPrompt = strings.TrimSpace(r.FormValue("userPrompt"))
 		paramsJSON = strings.TrimSpace(r.FormValue("params"))
+		requestedImageModel = strings.TrimSpace(r.FormValue("imageModel"))
 		if file, hdr, err := r.FormFile("document"); err == nil && file != nil {
 			defer file.Close()
 			ext := strings.ToLower(filepath.Ext(hdr.Filename))
@@ -385,6 +387,7 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 			SkillID    string          `json:"skillId"`
 			UserPrompt string          `json:"userPrompt"`
 			Params     json.RawMessage `json:"params"`
+			ImageModel string          `json:"imageModel"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&req); err != nil {
 			writeErr(w, http.StatusBadRequest, "无效的 JSON 请求")
@@ -396,6 +399,7 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		if len(req.Params) > 0 {
 			paramsJSON = string(req.Params)
 		}
+		requestedImageModel = strings.TrimSpace(req.ImageModel)
 	}
 
 	if !validSkills[skillID] {
@@ -410,6 +414,7 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "描述内容过长，请控制在 12000 字符以内")
 		return
 	}
+	paramsJSON = s.applyImageModelParam(paramsJSON, requestedImageModel)
 
 	jobID := newID("job")
 	reservedCost := CreditsPerFigure
@@ -418,6 +423,13 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 	if s.CollegeHub != nil {
 		if s.Store.CountUserActiveJobs(r.Context(), prof.User.ID) >= MaxActiveJobsPerUser {
 			writeErr(w, http.StatusTooManyRequests, fmt.Sprintf("同时最多运行 %d 个绘图任务，请等待当前任务完成", MaxActiveJobsPerUser))
+			return
+		}
+		if err := s.CollegeHub.ScreenPrompt(r.Context(), userPrompt); err != nil {
+			if docRelPath != "" {
+				_ = os.Remove(filepath.Join(s.Cfg.UploadsDir, docRelPath))
+			}
+			writeHubErr(w, err)
 			return
 		}
 		resResp, err := s.CollegeHub.Reserve(r.Context(), collegehub.ReserveRequest{
@@ -499,6 +511,7 @@ func (s *Server) handleReviseProject(w http.ResponseWriter, r *http.Request) {
 		BaseVersionNum int             `json:"baseVersionNum"`
 		UserPrompt     string          `json:"userPrompt"`
 		Params         json.RawMessage `json:"params"`
+		ImageModel     string          `json:"imageModel"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10)).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "无效的 JSON 请求")
@@ -520,6 +533,10 @@ func (s *Server) handleReviseProject(w http.ResponseWriter, r *http.Request) {
 		}
 		if s.Store.CountUserActiveJobs(r.Context(), prof.User.ID) >= MaxActiveJobsPerUser {
 			writeErr(w, http.StatusTooManyRequests, fmt.Sprintf("同时最多运行 %d 个绘图任务", MaxActiveJobsPerUser))
+			return
+		}
+		if err := s.CollegeHub.ScreenPrompt(r.Context(), req.UserPrompt); err != nil {
+			writeHubErr(w, err)
 			return
 		}
 		resResp, err := s.CollegeHub.Reserve(r.Context(), collegehub.ReserveRequest{
@@ -545,7 +562,7 @@ func (s *Server) handleReviseProject(w http.ResponseWriter, r *http.Request) {
 		UserID:          prof.User.ID,
 		DeviceID:        prof.DeviceID,
 		UserPrompt:      strings.TrimSpace(req.UserPrompt),
-		ParamsJSON:      string(req.Params),
+		ParamsJSON:      s.applyImageModelParam(string(req.Params), strings.TrimSpace(req.ImageModel)),
 		ReservedCredits: reservedCost,
 	})
 	if err != nil {
@@ -663,4 +680,49 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			flusher.Flush()
 		}
 	}
+}
+
+// handleImageModels reports which image generation models this deployment may
+// use. Only local (non-production) pages may select a model; cloud
+// deployments always use the server-configured model.
+func (s *Server) handleImageModels(w http.ResponseWriter, r *http.Request) {
+	selectable := s.Cfg.ImageModelSelectable()
+	defaultModel := s.Cfg.EffectiveImageModel("")
+	models := ImageModelOptions()
+	if !selectable {
+		filtered := make([]arkimage.ModelOption, 0, 1)
+		if opt, ok := arkimage.Find(defaultModel); ok {
+			filtered = append(filtered, opt)
+		}
+		models = filtered
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"selectable": selectable,
+		"default":    defaultModel,
+		"models":     models,
+		"backend":    map[bool]string{true: "seedream", false: "agy"}[s.Cfg.UseSeedream()],
+	})
+}
+
+// applyImageModelParam stores the effective image model into params JSON.
+// Cloud deployments ignore any model supplied by the page.
+func (s *Server) applyImageModelParam(paramsJSON, requested string) string {
+	obj := map[string]json.RawMessage{}
+	if trimmed := strings.TrimSpace(paramsJSON); trimmed != "" {
+		if err := json.Unmarshal([]byte(trimmed), &obj); err != nil || obj == nil {
+			obj = map[string]json.RawMessage{}
+		}
+	}
+	if requested == "" {
+		_ = json.Unmarshal(obj["imageModel"], &requested)
+	}
+	if s.Cfg.UseSeedream() {
+		obj["imageModel"], _ = json.Marshal(s.Cfg.EffectiveImageModel(requested))
+	} else {
+		delete(obj, "imageModel")
+	}
+	if b, err := json.Marshal(obj); err == nil {
+		return string(b)
+	}
+	return paramsJSON
 }

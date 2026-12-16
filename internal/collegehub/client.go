@@ -228,6 +228,11 @@ func (c *Client) Release(ctx context.Context, taskID, reason string) (*ReleaseRe
 	return &out, nil
 }
 
+// ScreenPrompt checks user instructions before an AI generation task is queued.
+func (c *Client) ScreenPrompt(ctx context.Context, prompt string) error {
+	return c.postJSON(ctx, "/internal/v1/safety/screen-prompt", map[string]string{"prompt": prompt}, nil, 0)
+}
+
 // ApplyActorCookies ensures college_did is persisted in the browser.
 func (c *Client) ApplyActorCookies(w http.ResponseWriter, r *http.Request, actor *Actor) {
 	if w == nil || actor == nil || actor.DeviceToken == "" {

@@ -88,6 +88,17 @@ go run ./cmd/college/poster-studio --mode=server --addr=127.0.0.1:9048
 
 ---
 
+## 本地模型联调
+
+本地启动统一账户服务后，为工作台设置相同的 `COLLEGE_HUB_URL` 和 `COLLEGE_INTERNAL_TOKEN`，用 `--mode=all` 同时运行网页和任务队列。工作台与科研中心需要使用配套版本，提交任务前会请求科研中心的 `/internal/v1/safety/screen-prompt`。
+
+- 插画工作台设置 `FIGURE_IMAGE_BACKEND=seedream`，通过服务端环境注入 `FIGURE_ARK_API_KEY` 或 `ARK_API_KEY`。在非生产环境下，可在页面选择 `seedream-5.0-flash`、`seedream-5.0-pro` 或 `seedream-5.5`。默认使用 `seedream-5.5`，可由 `FIGURE_IMAGE_MODEL` 覆盖。设置 `FIGURE_PRODUCTION=1` 后，服务端忽略提交的模型参数，页面隐藏选择框。Seedream 生成 PNG，封面可附带分层 PPTX，机制图没有原生可编辑 SVG。每次真实生成均会消耗方舟额度。
+- 海报工作台设置 `POSTER_TEXT_BACKEND=deepseek`，使用模型归纳论文内容，工作台将结果转义后填入固定模板并用 `tectonic --untrusted` 编译。源码包内的原图按相对路径匹配。直接上传 PDF 只提取文本，扫描件需先做 OCR。Mac 预览需要 Tectonic、Git 和 Swift，首次编译要联网下载宏包。未启用该模式时保留旧版 agy 流程。
+- 文本服务优先使用 `INFERENCE_SOCKET` 或主站推理套接字。本地按北京时间由 `internal/aiprovider` 在 `DEEPSEEK_*` 与 `OLLAMA_*` 两套配置间路由。插画在文本通道不可用时会显示模板回退提示。海报需要可用的文本模型。凭据仅保存在工作区外。
+- 常规检查使用 `go test ./...`。只有显式设置 `ARK_LIVE_TEST=1` 和 `ARK_API_KEY` 时才运行付费生图测试。设置 `POSTER_LIVE_TEST=1` 后可用 `go test -run TestLocalPosterModel -count=1 ./cmd/college/poster-studio` 验证样例生成与修订，会消耗文本模型额度。
+
+---
+
 ## 老用户与历史余额无损迁移命令
 
 在正式切换上线前，先使用 `--dry-run` 试跑对账，再执行正式迁移（正式执行前会自动使用 SQLite `VACUUM INTO` 对 `figure.db` 和 `poster.db` 创建热备快照）：

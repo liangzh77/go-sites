@@ -35,7 +35,7 @@
         <span class="brand-title">Figure Studio</span>
         <span class="brand-sub">学术论文科研插画工作台</span>
       </div>
-      <span id="worker-pill" class="worker-pill" title="本机 Mac 算力节点心跳状态">
+      <span id="worker-pill" class="worker-pill" title="绘图服务心跳状态">
         <span class="worker-dot"></span>
         <span id="worker-pill-text">检测算力节点...</span>
       </span>
@@ -82,7 +82,7 @@
       <div class="workbench-scroll">
         <div class="workbench-header">
           <h2 id="workbench-heading">创作工作台</h2>
-          <div id="workbench-sub" class="workbench-sub">明确选择「新建生图」或「微调修订」，本机算力节点自动完成渲染与自检</div>
+          <div id="workbench-sub" class="workbench-sub">明确选择「新建生图」或「微调修订」，请在使用前复核图中的标注和结构</div>
         </div>
 
         <!-- 明确的二选一模式切换：新建生图 vs 微调修订 -->
@@ -128,6 +128,16 @@
           </section>
         </div>
 
+        <!-- 仅本地调试可选的生图模型（云端部署自动隐藏） -->
+        <section class="step-block" id="image-model-block" hidden>
+          <div class="step-label">
+            <span>生图模型</span>
+            <span id="image-model-hint">本地调试可选 · 云端固定</span>
+          </div>
+          <select id="image-model-select" class="select" aria-label="选择 Seedream 生图模型"></select>
+          <div id="image-model-desc" class="skill-info-box" style="margin-top:8px;"></div>
+        </section>
+
         <!-- 共用 STEP：课题描述 / 修改意见 -->
         <section class="step-block">
           <div class="step-label">
@@ -171,6 +181,7 @@
           <span id="billing-text"><b>一口价 ✦100 积分</b> · 失败/取消全额退回</span>
           <span id="billing-sub" style="color:var(--fg-2)">新用户赠 ✦30</span>
         </div>
+        <small>生成前，文字指令会发送给 Waffo 进行安全检查。<a href="/college/generation-policy.html" target="_blank" rel="noopener">查看说明</a></small>
         <button type="button" id="submit-btn" class="btn-submit">
           <span id="submit-label">开始生成论文插画</span>
           <span class="bs-cost">✦10</span>
@@ -292,6 +303,6 @@
 
   <script src="./college-assets/account-bar.js" defer></script>
   <script src="./js/showcase-data.js?v=20261212a" defer></script>
-  <script src="./js/app.js?v=20261216a" defer></script>
+  <script src="./js/app.js?v=20261217-no-flicker" defer></script>
 </body>
 </html>

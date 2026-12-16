@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/liangzh77/go-sites/internal/arkimage"
 )
 
 type Config struct {
@@ -31,6 +33,13 @@ type Config struct {
 	AgyBin    string
 	AgyModel  string
 	ChromeBin string
+
+	// Image generation backend. "auto" uses Seedream when an Ark key is
+	// configured and falls back to the legacy agy CLI otherwise.
+	ImageBackend string // FIGURE_IMAGE_BACKEND: auto | seedream | agy
+	ImageModel   string // FIGURE_IMAGE_MODEL: seedream-5.0-flash | seedream-5.0-pro | seedream-5.5
+	ArkAPIKey    string // FIGURE_ARK_API_KEY / ARK_API_KEY / VOLCENGINE_API_KEY
+	ArkBaseURL   string // FIGURE_ARK_BASE_URL / ARK_BASE_URL
 
 	CookieSecretPath string
 	AdminPassword    string
@@ -91,6 +100,19 @@ func LoadConfig() *Config {
 
 	chromeBin := envStr("FIGURE_CHROME_BIN", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
+	imageModel := envStr("FIGURE_IMAGE_MODEL", "seedream-5.5")
+	if normalized, ok := arkimage.NormalizeKey(imageModel); ok {
+		imageModel = normalized
+	}
+	imageBackend := strings.ToLower(envStr("FIGURE_IMAGE_BACKEND", "auto"))
+	switch imageBackend {
+	case "auto", "seedream", "agy":
+	default:
+		imageBackend = "auto"
+	}
+	arkKey := envStr("FIGURE_ARK_API_KEY", envStr("ARK_API_KEY", envStr("VOLCENGINE_API_KEY", "")))
+	arkBase := envStr("FIGURE_ARK_BASE_URL", envStr("ARK_BASE_URL", arkimage.DefaultBaseURL))
+
 	return &Config{
 		Mode:             mode,
 		Addr:             envStr("FIGURE_ADDR", defaultAddr),
@@ -111,6 +133,10 @@ func LoadConfig() *Config {
 		AgyBin:           envStr("FIGURE_AGY_BIN", "agy"),
 		AgyModel:         envStr("FIGURE_AGY_MODEL", "gemini-4-neon-medium"),
 		ChromeBin:        chromeBin,
+		ImageBackend:     imageBackend,
+		ImageModel:       imageModel,
+		ArkAPIKey:        arkKey,
+		ArkBaseURL:       arkBase,
 		CookieSecretPath: filepath.Join(sharedDir, "data", "cookie.secret"),
 		AdminPassword:    envStr("FIGURE_ADMIN_PASSWORD", ""),
 		SMTP: SMTPConfig{
@@ -160,4 +186,38 @@ func envBool(key string, fallback bool) bool {
 		return fallback
 	}
 	return v == "1" || v == "true" || v == "yes"
+}
+
+// EffectiveImageModel resolves a requested model key. Client input is only
+// honored outside production; deployed cloud instances always use the
+// server-configured model.
+func (c *Config) EffectiveImageModel(requested string) string {
+	if c == nil {
+		return arkimage.DefaultModelKey
+	}
+	if !c.Production {
+		if key, ok := arkimage.NormalizeKey(requested); ok {
+			return key
+		}
+	}
+	if key, ok := arkimage.NormalizeKey(c.ImageModel); ok {
+		return key
+	}
+	return arkimage.DefaultModelKey
+}
+
+// ImageModelSelectable reports whether the page may offer a model picker.
+func (c *Config) ImageModelSelectable() bool { return c != nil && !c.Production && c.UseSeedream() }
+
+// UseSeedream reports whether workers should generate images via Ark.
+func (c *Config) UseSeedream() bool {
+	if c == nil || strings.TrimSpace(c.ArkAPIKey) == "" {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(c.ImageBackend)) {
+	case "agy":
+		return false
+	default:
+		return true
+	}
 }

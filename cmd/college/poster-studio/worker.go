@@ -423,8 +423,12 @@ func (wm *WorkspaceManager) CommitAndTag(ctx context.Context, projectID string, 
 
 	jobDir := wm.JobDir(projectID, versionNum)
 	tag := fmt.Sprintf("v%d", versionNum)
-	_ = wm.runGit(ctx, jobDir, "add", "-A")
-	_ = wm.runGit(ctx, jobDir, "commit", "-q", "--allow-empty", "-m", "poster "+tag)
+	if err := wm.runGit(ctx, jobDir, "add", "-A"); err != nil {
+		return "", err
+	}
+	if err := wm.runGit(ctx, jobDir, "commit", "-q", "--allow-empty", "-m", "poster "+tag); err != nil {
+		return "", err
+	}
 	if err := wm.runGit(ctx, jobDir, "tag", "-f", tag); err != nil {
 		return "", err
 	}
@@ -913,7 +917,7 @@ func FinalizePosterOutputs(ctx context.Context, jobDir, tectonicBin string, logF
 		return nil, renderErr
 	}
 	if pages > 1 {
-		logFn(fmt.Sprintf("[warn] 检测到生成 PDF 为 %d 页，仅渲染第 1 页作为海报主画面", pages))
+		return nil, fmt.Errorf("生成了 %d 页，海报必须为单页", pages)
 	}
 
 	outZip := filepath.Join(outDir, "source.zip")
@@ -1221,9 +1225,24 @@ func (wr *WorkerRunner) executeJob(parentCtx context.Context, job *ClaimedJob) {
 	}
 	defer wr.Workspace.CleanupJobWorktree(context.Background(), job.ProjectID, job.VersionNum)
 
-	if err := PreparePaperInput(jobCtx, job, jobDir, wr.Transport, func(line string) {
+	useModel := wr.Cfg.TextBackend == "deepseek" && wr.CustomExecHook == nil
+	if useModel {
+		go func() {
+			ticker := time.NewTicker(15 * time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-jobCtx.Done():
+					return
+				case <-ticker.C:
+					report("", 0, "", "")
+				}
+			}
+		}()
+	}
+	if err := preparePaperInput(jobCtx, job, jobDir, wr.Transport, func(line string) {
 		report("1/5 获取论文源码与提取原图...", 16, "", line)
-	}); err != nil {
+	}, !useModel); err != nil {
 		fail(err.Error())
 		return
 	}
@@ -1231,7 +1250,7 @@ func (wr *WorkerRunner) executeJob(parentCtx context.Context, job *ClaimedJob) {
 		return
 	}
 
-	hasSeed := promoteSeedPosterIfPresent(jobDir)
+	hasSeed := !useModel && promoteSeedPosterIfPresent(jobDir)
 
 	var convID string
 	if wr.CustomExecHook != nil {
@@ -1243,6 +1262,14 @@ func (wr *WorkerRunner) executeJob(parentCtx context.Context, job *ClaimedJob) {
 			return
 		}
 		convID = cid
+	} else if useModel {
+		ctx, cancel := context.WithTimeout(jobCtx, wr.Cfg.JobTimeout)
+		defer cancel()
+		if err := generatePoster(ctx, jobDir, wr.Cfg, job, report); err != nil {
+			log.Printf("[poster-worker] 生成失败 job=%s: %v", job.JobID, err)
+			fail("海报生成失败：" + err.Error())
+			return
+		}
 	} else {
 		prompt := BuildPosterExecutionPrompt(job, wr.Cfg.TectonicBin, hasSeed)
 		agyRes, aErr := RunAgyPoster(jobCtx, AgyRunConfig{
@@ -1267,7 +1294,11 @@ func (wr *WorkerRunner) executeJob(parentCtx context.Context, job *ClaimedJob) {
 	}
 
 	report("5/5 最终 PDF 预检与打包源码...", 92, convID, "[finalize] 正在校验 PDF 页数、高清预览图与打包 LaTeX 源码包...")
-	finalArt, err := FinalizePosterOutputs(jobCtx, jobDir, wr.Cfg.TectonicBin, func(line string) {
+	finalDir := jobDir
+	if useModel {
+		finalDir = filepath.Join(jobDir, "layout")
+	}
+	finalArt, err := FinalizePosterOutputs(jobCtx, finalDir, wr.Cfg.TectonicBin, func(line string) {
 		report("5/5 最终 PDF 预检与打包源码...", 94, convID, line)
 	})
 	if err != nil {
@@ -1275,7 +1306,15 @@ func (wr *WorkerRunner) executeJob(parentCtx context.Context, job *ClaimedJob) {
 		return
 	}
 
-	gitTag, _ := wr.Workspace.CommitAndTag(jobCtx, job.ProjectID, job.VersionNum)
+	if useModel && finalArt.SourceZipPath == "" {
+		fail("打包海报源码失败")
+		return
+	}
+	gitTag, tagErr := wr.Workspace.CommitAndTag(jobCtx, job.ProjectID, job.VersionNum)
+	if useModel && tagErr != nil {
+		fail("保存海报修订版本失败")
+		return
+	}
 
 	uCtx, cancelUp := context.WithTimeout(parentCtx, 3*time.Minute)
 	defer cancelUp()

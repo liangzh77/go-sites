@@ -20,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Waffo production webhook key distributed with @waffo/pancake-ts 0.30.0.
@@ -148,6 +150,52 @@ func (p *WaffoProvider) post(ctx context.Context, path string, body any, idempot
 		return fmt.Errorf("Waffo %s failed (HTTP %d)", path, resp.StatusCode)
 	}
 	return json.Unmarshal(env.Data, result)
+}
+
+func (s *Server) handleScreenPrompt(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Prompt string }
+	if err := decodeJSON(w, r, &in, 128<<10); err != nil {
+		writeAPIErr(w, http.StatusBadRequest, "INVALID_PROMPT", "无法读取生成要求")
+		return
+	}
+	prompt := strings.TrimSpace(in.Prompt)
+	if utf8.RuneCountInString(prompt) > 10000 {
+		writeAPIErr(w, http.StatusBadRequest, "PROMPT_TOO_LONG", "请将生成要求缩短至 10000 字符以内")
+		return
+	}
+	provider, configured := s.Cfg.Checkout.(*WaffoProvider)
+	if !configured && !s.Cfg.Production {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if !configured {
+		writeAPIErr(w, http.StatusServiceUnavailable, "PROMPT_SCAN_UNAVAILABLE", "内容安全检查暂不可用，请稍后重试")
+		return
+	}
+	if prompt == "" {
+		prompt = "根据用户提供的学术资料制作科研图表。"
+	}
+	locale := "en"
+	for _, char := range prompt {
+		if unicode.Is(unicode.Han, char) {
+			locale = "zh"
+			break
+		}
+	}
+	var result struct{ Action string }
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	if err := provider.post(ctx, "/v1/actions/verification/scan-prompt", map[string]string{
+		"prompt": prompt, "locale": locale,
+	}, "", &result); err != nil {
+		writeAPIErr(w, http.StatusServiceUnavailable, "PROMPT_SCAN_UNAVAILABLE", "内容安全检查暂不可用，请稍后重试")
+		return
+	}
+	if result.Action != "allow" {
+		writeAPIErr(w, http.StatusUnprocessableEntity, "PROMPT_NOT_ALLOWED", "生成要求未通过内容安全检查，请修改后重试")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (p *WaffoProvider) CreatePayment(ctx context.Context, o *OrderDTO) (*PaymentSession, error) {

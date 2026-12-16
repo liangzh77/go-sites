@@ -26,6 +26,7 @@ type JobParams struct {
 	LayoutType  string   `json:"layoutType"` // happy-figure / biorender
 	Labels      []string `json:"labels"`     // optional explicit labels / cover callouts
 	CoverTitle  string   `json:"coverTitle"`
+	ImageModel  string   `json:"imageModel"` // seedream-5.0-flash | seedream-5.0-pro | seedream-5.5 (local selection; server-fixed in production)
 }
 
 type WorkerRunner struct {
@@ -146,6 +147,52 @@ func (r *WorkerRunner) executeJob(parentCtx context.Context, job *ClaimedJob) {
 		if err == nil && cancelReq {
 			cancel()
 		}
+	}
+
+	if r.cfg.UseSeedream() {
+		// Keep the job lease alive and propagate user cancellation during slow API requests.
+		go func() {
+			ticker := time.NewTicker(15 * time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-jobCtx.Done():
+					return
+				case <-ticker.C:
+					onProgress("", 0, "", "")
+				}
+			}
+		}()
+		out, gErr := generateWithSeedream(jobCtx, r.cfg, job, params, outDir, docLocalPath, baseImgLocalPath, func(stage string, pct int, line string) {
+			onProgress(stage, pct, "", line)
+		})
+		if gErr != nil {
+			if jobCtx.Err() != nil && parentCtx.Err() == nil {
+				return
+			}
+			_ = r.transport.FailJob(parentCtx, job.JobID, gErr.Error())
+			return
+		}
+		art := WorkerArtifact{
+			MainImagePath:  out.MainImagePath,
+			CompiledPrompt: out.CompiledPrompt,
+			QAReportJSON:   out.QAReportJSON,
+		}
+		if job.SkillID == "sci-cover-layered" {
+			pptxPath := filepath.Join(outDir, "layered_editable.pptx")
+			coverTitle := params.CoverTitle
+			if coverTitle == "" {
+				coverTitle = job.Title
+			}
+			if pErr := BuildLayeredPPTX(art.MainImagePath, coverTitle, "Editable Layered Scientific Cover · Figure Studio", params.Labels, pptxPath); pErr == nil {
+				art.PPTXPath = pptxPath
+			}
+		}
+		if err := r.transport.CompleteJob(parentCtx, job, art); err != nil {
+			log.Printf("[figure-worker] 回传成品失败 job=%s: %v", job.JobID, err)
+			_ = r.transport.FailJob(parentCtx, job.JobID, "成品回传失败: "+err.Error())
+		}
+		return
 	}
 
 	convMode := "new"

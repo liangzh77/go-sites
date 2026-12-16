@@ -32,6 +32,8 @@ type Config struct {
 	LeaseTTL      time.Duration
 	PollWait      time.Duration
 
+	TextBackend string // POSTER_TEXT_BACKEND: deepseek | agy
+
 	// External tool binaries (used by worker)
 	AgyBin      string
 	AgyModel    string
@@ -115,6 +117,7 @@ func LoadConfig() Config {
 		LeaseTTL:      envDuration("POSTER_LEASE_TTL", 2*time.Minute),
 		PollWait:      envDuration("POSTER_POLL_WAIT", 20*time.Second),
 
+		TextBackend: strings.ToLower(envOr("POSTER_TEXT_BACKEND", "agy")),
 		AgyBin:      resolveBin(os.Getenv("POSTER_AGY_BIN"), "agy", filepath.Join(homeDir(), ".local", "bin", "agy"), "/usr/local/bin/agy", "/opt/homebrew/bin/agy"),
 		AgyModel:    envOr("POSTER_AGY_MODEL", "gemini-4-neon-xhigh"),
 		TectonicBin: resolveBin(os.Getenv("POSTER_TECTONIC_BIN"), "tectonic", filepath.Join(homeDir(), ".local", "bin", "tectonic"), "/opt/homebrew/bin/tectonic", "/usr/local/bin/tectonic"),

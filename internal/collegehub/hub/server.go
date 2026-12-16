@@ -140,6 +140,7 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("POST /internal/v1/credits/reserve", s.requireInternalAuth(http.HandlerFunc(s.handleInternalReserve)))
 	s.mux.Handle("POST /internal/v1/credits/settle", s.requireInternalAuth(http.HandlerFunc(s.handleInternalSettle)))
 	s.mux.Handle("POST /internal/v1/credits/release", s.requireInternalAuth(http.HandlerFunc(s.handleInternalRelease)))
+	s.mux.Handle("POST /internal/v1/safety/screen-prompt", s.requireInternalAuth(http.HandlerFunc(s.handleScreenPrompt)))
 	s.mux.Handle("POST /internal/v1/trial/radar", s.requireInternalAuth(http.HandlerFunc(s.handleGuestRadar)))
 
 	// Public hub APIs

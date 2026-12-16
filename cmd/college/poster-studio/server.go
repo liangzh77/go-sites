@@ -919,6 +919,11 @@ func (s *Server) handleCreateShowcaseRevision(w http.ResponseWriter, r *http.Req
 			writeErr(w, http.StatusTooManyRequests, "您当前已有 3 个任务正在进行中，请稍候再试")
 			return
 		}
+		if err := s.CollegeHub.ScreenPrompt(r.Context(), prompt); err != nil {
+			_ = os.Remove(filepath.Join(s.Cfg.InputsDir, filepath.FromSlash(savedRel)))
+			writeHubErr(w, err)
+			return
+		}
 		resResp, rErr := s.CollegeHub.Reserve(r.Context(), collegehub.ReserveRequest{
 			AppID:      collegehub.AppPosterStudio,
 			TaskID:     "poster-studio:" + jobID,
@@ -1118,6 +1123,13 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 				_ = os.Remove(filepath.Join(s.Cfg.InputsDir, filepath.FromSlash(in.InputFileRel)))
 			}
 			writeErr(w, http.StatusTooManyRequests, "您当前已有 3 个海报任务正在排队或生成中，请等待其中一个完成后再提交")
+			return
+		}
+		if err := s.CollegeHub.ScreenPrompt(r.Context(), in.Options.ExtraNotes); err != nil {
+			if in.InputFileRel != "" {
+				_ = os.Remove(filepath.Join(s.Cfg.InputsDir, filepath.FromSlash(in.InputFileRel)))
+			}
+			writeHubErr(w, err)
 			return
 		}
 		resResp, rErr := s.CollegeHub.Reserve(r.Context(), collegehub.ReserveRequest{
@@ -1321,6 +1333,14 @@ func (s *Server) handleCreateRevision(w http.ResponseWriter, r *http.Request) {
 		}
 		if s.Store.CountActiveJobsForActor(r.Context(), actor) >= 3 {
 			writeErr(w, http.StatusTooManyRequests, "您当前已有 3 个任务正在进行中，请稍候再试")
+			return
+		}
+		prompt := strings.TrimSpace(req.UserPrompt)
+		if prompt == "" && req.Options != nil {
+			prompt = NormalizePosterOptions(*req.Options).ExtraNotes
+		}
+		if err := s.CollegeHub.ScreenPrompt(r.Context(), prompt); err != nil {
+			writeHubErr(w, err)
 			return
 		}
 		resResp, rErr := s.CollegeHub.Reserve(r.Context(), collegehub.ReserveRequest{
