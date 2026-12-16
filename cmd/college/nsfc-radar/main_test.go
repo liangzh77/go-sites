@@ -163,12 +163,12 @@ func TestNSFCRadarUnifiedBillingAnd30MinPass(t *testing.T) {
 		t.Fatalf("expected /api/overview 200 anonymously, got %d", rec.Code)
 	}
 
-	// 2. /api/radar and /api/decode-grant reject anonymous requests with 401 AUTH_REQUIRED
-	if rec := doReq("/api/radar?q=大模型", false); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("expected /api/radar 401 anonymously, got %d", rec.Code)
+	// 2. New visitors first bind a device via /api/me. Decoding is public.
+	if rec := doReq("/api/radar?q=大模型", false); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "DEVICE_REQUIRED") {
+		t.Fatalf("expected device handshake, got %d", rec.Code)
 	}
-	if rec := doReq("/api/decode-grant?id=62601001", false); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("expected /api/decode-grant 401 anonymously, got %d", rec.Code)
+	if rec := doReq("/api/decode-grant?id=62601001", false); rec.Code != http.StatusOK {
+		t.Fatalf("expected public decoding, got %d", rec.Code)
 	}
 
 	checkPass := func(query string, want int64) {
@@ -383,5 +383,87 @@ func TestTitleRelevance(t *testing.T) {
 		if r.Stars != tc.stars {
 			t.Errorf("%q: got %+v, want %d stars", tc.title, r, tc.stars)
 		}
+	}
+}
+
+func TestVisitorSearchSharesDeviceAndSiteBudget(t *testing.T) {
+	ctx := context.Background()
+	th := hubtest.New(t)
+	now := time.Date(2026, 12, 16, 15, 59, 0, 0, time.UTC)
+	th.SetClock(func() time.Time { return now })
+	st, err := OpenStore(filepath.Join(t.TempDir(), "guest.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	srv, err := NewServer(st, NewSyncer(st), embeddedWebFS, th.NewClient(collegehub.AppNSFCRadar))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.nowFunc = func() time.Time { return now }
+	if err := th.Store.SetDailyTrialLimit(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	fp := "a1bfd24e7d8ac4ff"
+	var cookies []*http.Cookie
+	request := func(path string, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("X-Device-FP", fp)
+		for _, cookie := range cookies {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, r)
+		if w.Code != status {
+			t.Fatalf("%s: got %d want %d %s", path, w.Code, status, w.Body.String())
+		}
+		return w
+	}
+	cookies = request("/api/me", 200).Result().Cookies()
+	request("/api/radar/pass?q=one", 200)
+	request("/api/radar?q=one&free_only=1", 409)
+	req := request("/api/radar?q=one&guest_only=1", 200)
+	var out struct {
+		Guest collegehub.GuestRadarResult `json:"guest"`
+	}
+	if err := json.Unmarshal(req.Body.Bytes(), &out); err != nil || out.Guest.Used != 10 || out.Guest.Remaining != 290 {
+		t.Fatal(out, err)
+	}
+	request("/api/radar?q=one&dept=C&free_only=1", 200)
+	request("/api/radar?q=one&layer=l2&offset=20&free_only=1", 200)
+	request("/api/decode-grant?id=62601001", 200)
+	if !strings.Contains(request("/api/radar?q=two", 429).Body.String(), collegehub.ErrCodeTrialLimit) {
+		t.Fatal("missing limit message")
+	}
+	u, err := th.Store.DailyTrialUsage(ctx)
+	if err != nil || u.Used != 10 || u.GuestUsed != 10 || u.Remaining != 0 {
+		t.Fatal(u, err)
+	}
+	// A different device still gets all 300 points but cannot use them yet.
+	_, _, other := th.CreateUserAndSession(t, "other@test.edu", "fecdb1234567", 0)
+	guestCookies := cookies
+	cookies = other
+	request("/api/radar?q=other", 429)
+	cookies = guestCookies
+	now = now.Add(time.Minute)
+	request("/api/radar?q=one&free_only=1", 200)
+	request("/api/radar?q=two", 200)
+	// Registration can use the matching fingerprint even on a fresh session.
+	uid, _, userCookies := th.CreateUserAndSession(t, "guest@test.edu", fp, 0)
+	b, err := th.Store.GetBalance(ctx, uid)
+	if err != nil || b.Available != 280 || b.TrialLimited != 280 {
+		t.Fatal(b, err)
+	}
+	request("/api/radar?q=three", 401)
+	cookies = append(guestCookies, userCookies[0])
+	request("/api/radar?q=two&free_only=1", 200)
+	request("/api/radar?q=three&guest_only=1", 409)
+	request("/api/radar?q=three", 429)
+	now = now.Add(24 * time.Hour)
+	request("/api/radar?q=three", 200)
+	u, err = th.Store.DailyTrialUsage(ctx)
+	if err != nil || u.Used != 10 || u.GuestUsed != 0 || u.Remaining != 0 {
+		t.Fatal(u, err)
 	}
 }

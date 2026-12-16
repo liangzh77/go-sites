@@ -24,11 +24,11 @@ import (
 )
 
 const (
-	codeCooldownSec   = 60
-	codeTTLSec        = 600
-	codeMaxAttempts   = 5
-	ticketTTLSec      = 600
-	sessionTTLSec     = 30 * 86400
+	codeCooldownSec = 60
+	codeTTLSec      = 600
+	codeMaxAttempts = 5
+	ticketTTLSec    = 600
+	sessionTTLSec   = 30 * 86400
 )
 
 type AuthManager struct {
@@ -215,23 +215,6 @@ func (s *Store) ensureDeviceTx(ctx context.Context, tx *sql.Tx, verifiedDevID, f
 	return devID, nil
 }
 
-func isDeviceTrialClaimedTx(ctx context.Context, q queryRunner, deviceID, fpHash string) bool {
-	if deviceID != "" {
-		var tmp string
-		if err := q.QueryRowContext(ctx, `SELECT device_id FROM device_trial_claims WHERE device_id = ?`, deviceID).Scan(&tmp); err == nil {
-			return true
-		}
-	}
-	fpHash = sanitizeHash(fpHash)
-	if fpHash != "" {
-		var tmp string
-		if err := q.QueryRowContext(ctx, `SELECT device_id FROM device_trial_claims WHERE fp_hash = ? LIMIT 1`, fpHash).Scan(&tmp); err == nil {
-			return true
-		}
-	}
-	return false
-}
-
 func (s *Store) getUserSubscriptionTx(ctx context.Context, q queryRunner, userID string, now int64) *collegehub.SubscriptionSummary {
 	var sub collegehub.SubscriptionSummary
 	var autoRenew int
@@ -280,22 +263,19 @@ func (s *Store) ResolveActor(ctx context.Context, auth *AuthManager, req college
 	if fp == "" {
 		fp = storedFP
 	}
-	deviceClaimed := isDeviceTrialClaimedTx(ctx, tx, devID, fp)
+	gift, deviceClaimed, err := deviceTrial(ctx, tx, devID, fp)
+	if err != nil {
+		return nil, err
+	}
 
 	actor := &collegehub.Actor{
 		DeviceID:           devID,
 		DeviceTrialClaimed: deviceClaimed,
-		TrialGiftCredits:   30,
+		TrialGiftCredits:   gift,
 		HubBaseURL:         "/college",
 	}
 	if auth != nil {
 		actor.DeviceToken = auth.SignDeviceToken(devID)
-	}
-	var giftVal string
-	if tx.QueryRowContext(ctx, `SELECT value FROM hub_settings WHERE key = 'trial_gift_credits'`).Scan(&giftVal) == nil {
-		if n, err := strconv.Atoi(strings.TrimSpace(giftVal)); err == nil && n >= 0 {
-			actor.TrialGiftCredits = n
-		}
 	}
 
 	// Load app pricing rules if requested.
@@ -337,6 +317,20 @@ func (s *Store) ResolveActor(ctx context.Context, auth *AuthManager, req college
 			bal, _ := s.getBalanceQuery(ctx, tx, u.ID, now)
 			actor.Balance = bal
 			actor.Subscription = s.getUserSubscriptionTx(ctx, tx, u.ID, now)
+		}
+	}
+
+	if !actor.LoggedIn && req.AppID == collegehub.AppNSFCRadar {
+		if cost := actor.AppPricing[collegehub.ActionQuery].Credits; cost > 0 && gift >= cost {
+			u, err := dailyTrialUsage(ctx, tx, now)
+			if err != nil {
+				return nil, err
+			}
+			if u.Limit == 0 {
+				actor.GuestTrialNotice = "免费体验已暂停，设备余额保留。"
+			} else if u.Remaining < cost {
+				actor.GuestTrialNotice = "今日全站免费额度不足，北京时间明天 0 点重置。"
+			}
 		}
 	}
 
@@ -413,14 +407,11 @@ func (s *Store) PrepareEmailCode(ctx context.Context, auth *AuthManager, req col
 	if fp == "" {
 		fp = storedFP
 	}
-	trialAvail := !isDeviceTrialClaimedTx(ctx, tx, devID, fp)
-	gift := 30
-	var giftVal string
-	if tx.QueryRowContext(ctx, `SELECT value FROM hub_settings WHERE key = 'trial_gift_credits'`).Scan(&giftVal) == nil {
-		if n, err := strconv.Atoi(strings.TrimSpace(giftVal)); err == nil && n >= 0 {
-			gift = n
-		}
+	gift, _, err := deviceTrial(ctx, tx, devID, fp)
+	if err != nil {
+		return "", nil, err
 	}
+	trialAvail := gift > 0
 
 	if err := tx.Commit(); err != nil {
 		return "", nil, err
@@ -554,14 +545,11 @@ func (s *Store) VerifyCodeForWorkbench(ctx context.Context, auth *AuthManager, r
 	if fp == "" {
 		fp = storedFP
 	}
-	trialAvail := !isDeviceTrialClaimedTx(ctx, tx, devID, fp)
-	gift := 30
-	var giftVal string
-	if tx.QueryRowContext(ctx, `SELECT value FROM hub_settings WHERE key = 'trial_gift_credits'`).Scan(&giftVal) == nil {
-		if n, err := strconv.Atoi(strings.TrimSpace(giftVal)); err == nil && n >= 0 {
-			gift = n
-		}
+	gift, _, err := deviceTrial(ctx, tx, devID, fp)
+	if err != nil {
+		return nil, err
 	}
+	trialAvail := gift > 0
 
 	var signedDev string
 	if auth != nil {
@@ -676,12 +664,16 @@ func (s *Store) InspectAuthTicket(ctx context.Context, rawTicket, fpHash string)
 	if fp == "" {
 		fp = storedFP
 	}
+	gift, _, err := deviceTrial(ctx, s.db, devID, fp)
+	if err != nil {
+		return nil, err
+	}
 	info := &TicketInspection{
 		Kind:                 kind,
 		Email:                email,
 		ReturnTo:             collegehub.SanitizeReturnTo(returnTo),
-		DeviceTrialAvailable: !isDeviceTrialClaimedTx(ctx, s.db, devID, fp),
-		TrialGiftCredits:     s.GetTrialGiftCredits(ctx),
+		DeviceTrialAvailable: gift > 0,
+		TrialGiftCredits:     gift,
 	}
 	if kind == "recover" && uid != "" {
 		var deactAt int64
@@ -839,20 +831,13 @@ func (s *Store) CompleteRegistration(ctx context.Context, auth *AuthManager, in 
 		fp = storedFP
 	}
 
-	deviceAlreadyClaimed := isDeviceTrialClaimedTx(ctx, tx, devID, fp)
-	giftAmount := 30
-	var giftVal string
-	if tx.QueryRowContext(ctx, `SELECT value FROM hub_settings WHERE key = 'trial_gift_credits'`).Scan(&giftVal) == nil {
-		if n, err := strconv.Atoi(strings.TrimSpace(giftVal)); err == nil && n >= 0 {
-			giftAmount = n
-		}
+	granted, deviceAlreadyClaimed, err := deviceTrial(ctx, tx, devID, fp)
+	if err != nil {
+		return nil, err
 	}
-
 	trialFlag := 0
-	granted := 0
-	if !deviceAlreadyClaimed && giftAmount > 0 {
+	if granted > 0 {
 		trialFlag = 1
-		granted = giftAmount
 	}
 
 	if _, err := tx.ExecContext(ctx, `
@@ -893,8 +878,8 @@ func (s *Store) CompleteRegistration(ctx context.Context, auth *AuthManager, in 
 	}
 
 	msg := fmt.Sprintf("注册成功，已赠送 %d 永久体验积分！", granted)
-	if deviceAlreadyClaimed {
-		msg = "注册成功！当前设备已领取过全平台体验赠分，本次不再重复赠送。"
+	if granted == 0 {
+		msg = "注册成功，本次未新增体验积分。"
 	}
 	return &CompleteRegistrationResult{
 		Action:           "registered",

@@ -2,6 +2,8 @@ package collegehub
 
 import "errors"
 
+const RadarPassSeconds = 30 * 60
+
 // App IDs for the four integrated tools and the central hub.
 const (
 	AppHub           = "college-hub"
@@ -31,6 +33,7 @@ const (
 const (
 	ErrCodeAuthRequired        = "AUTH_REQUIRED"
 	ErrCodeInsufficientCredits = "INSUFFICIENT_CREDITS"
+	ErrCodeTrialLimit          = "DAILY_TRIAL_LIMIT"
 	ErrCodePriceChanged        = "PRICE_CHANGED"
 	ErrCodeUserDeactivated     = "USER_DEACTIVATED"
 	ErrCodeUserDeleted         = "USER_DELETED"
@@ -77,6 +80,7 @@ type UserSummary struct {
 }
 
 type CreditBalance struct {
+	TrialLimited         int    `json:"trialLimited,omitempty"`
 	Available            int    `json:"available"`
 	MonthlyAvailable     int    `json:"monthlyAvailable"`
 	PermanentAvailable   int    `json:"permanentAvailable"`
@@ -86,6 +90,21 @@ type CreditBalance struct {
 	NearestExpiryUnix    int64  `json:"nearestExpiryUnix,omitempty"`
 	NearestExpiryBJ      string `json:"nearestExpiryBj,omitempty"`
 	NearestExpiryCredits int    `json:"nearestExpiryCredits,omitempty"`
+}
+
+// GuestRadarRequest is only sent by the radar service over the internal hub API.
+// DeviceID comes from ResolveActor, never from browser-provided identifiers.
+type GuestRadarRequest struct {
+	DeviceID  string `json:"deviceId"`
+	QueryHash string `json:"queryHash"`
+	Check     bool   `json:"check"`
+	Commit    bool   `json:"commit"`
+}
+
+type GuestRadarResult struct {
+	FreeUntil int64 `json:"freeUntil"`
+	Used      int   `json:"used"`
+	Remaining int   `json:"remaining"`
 }
 
 type SubscriptionSummary struct {
@@ -115,6 +134,7 @@ type Actor struct {
 	DeviceToken        string                 `json:"deviceToken,omitempty"`
 	DeviceTrialClaimed bool                   `json:"deviceTrialClaimed"`
 	TrialGiftCredits   int                    `json:"trialGiftCredits"`
+	GuestTrialNotice   string                 `json:"guestTrialNotice,omitempty"`
 	User               *UserSummary           `json:"user,omitempty"`
 	Balance            CreditBalance          `json:"balance"`
 	Subscription       *SubscriptionSummary   `json:"subscription,omitempty"`

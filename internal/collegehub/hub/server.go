@@ -133,6 +133,7 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("POST /internal/v1/credits/reserve", s.requireInternalAuth(http.HandlerFunc(s.handleInternalReserve)))
 	s.mux.Handle("POST /internal/v1/credits/settle", s.requireInternalAuth(http.HandlerFunc(s.handleInternalSettle)))
 	s.mux.Handle("POST /internal/v1/credits/release", s.requireInternalAuth(http.HandlerFunc(s.handleInternalRelease)))
+	s.mux.Handle("POST /internal/v1/trial/radar", s.requireInternalAuth(http.HandlerFunc(s.handleGuestRadar)))
 
 	// Public hub APIs
 	s.mux.HandleFunc("GET /api/me", s.handlePublicMe)
@@ -167,6 +168,7 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("POST /api/admin/pricing", s.requireAdmin(http.HandlerFunc(s.handleAdminUpdatePricing)))
 	s.mux.Handle("POST /api/admin/products", s.requireAdmin(http.HandlerFunc(s.handleAdminUpsertProduct)))
 	s.mux.Handle("POST /api/admin/settings/trial", s.requireAdmin(http.HandlerFunc(s.handleAdminUpdateTrial)))
+	s.mux.Handle("POST /api/admin/settings/daily-trial", s.requireAdmin(http.HandlerFunc(s.handleAdminDailyTrial)))
 	s.mux.Handle("POST /api/admin/redeem-codes/generate", s.requireAdmin(http.HandlerFunc(s.handleAdminGenerateRedeemCodes)))
 	s.mux.Handle("GET /api/admin/redeem-codes", s.requireAdmin(http.HandlerFunc(s.handleAdminListRedeemCodes)))
 	s.mux.Handle("POST /api/admin/orders/{orderId}/refund", s.requireAdmin(http.HandlerFunc(s.handleAdminRefundOrder)))
@@ -328,6 +330,20 @@ func (s *Server) handleInternalLogout(w http.ResponseWriter, r *http.Request) {
 	_ = decodeJSON(w, r, &req, 16<<10)
 	_ = s.Store.LogoutSession(r.Context(), req.SessionToken)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleGuestRadar(w http.ResponseWriter, r *http.Request) {
+	var req collegehub.GuestRadarRequest
+	if err := decodeJSON(w, r, &req, 8<<10); err != nil {
+		writeAPIErr(w, http.StatusBadRequest, "INVALID_REQUEST", "无效请求")
+		return
+	}
+	out, err := s.Store.GuestRadar(r.Context(), req)
+	if err != nil {
+		writeDomainErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleInternalReserve(w http.ResponseWriter, r *http.Request) {
@@ -1052,6 +1068,25 @@ func (s *Server) handleAdminUpsertProduct(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "product": out})
+}
+
+func (s *Server) handleAdminDailyTrial(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Limit *int `json:"limit"`
+	}
+	if !collegehub.CheckSameOrigin(r, s.Cfg.Production) {
+		writeAPIErr(w, http.StatusForbidden, "FORBIDDEN_ORIGIN", "跨站请求被拒绝")
+		return
+	}
+	if err := decodeJSON(w, r, &body, 8<<10); err != nil || body.Limit == nil {
+		writeAPIErr(w, http.StatusBadRequest, "INVALID_REQUEST", "请填写每日上限")
+		return
+	}
+	if err := s.Store.SetDailyTrialLimit(r.Context(), *body.Limit); err != nil {
+		writeAPIErr(w, http.StatusBadRequest, "UPDATE_LIMIT_FAILED", "保存失败，请检查每日上限")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "limit": *body.Limit})
 }
 
 func (s *Server) handleAdminUpdateTrial(w http.ResponseWriter, r *http.Request) {

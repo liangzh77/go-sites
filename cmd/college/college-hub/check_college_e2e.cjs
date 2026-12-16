@@ -2,7 +2,7 @@
 // - Spawns real compiled college-hub, nsfc-radar, figure-studio, poster-studio binaries
 //   behind a local same-origin reverse proxy mirroring Caddyfile path routing.
 // - Verifies:
-//   1. college-hub lobby, /college/register (+300 credits), /college/billing (redeem code -> +1000 = 1300,
+//   1. college-hub lobby, /college/register (+290 credits), /college/billing (redeem code -> +1000 = 1290,
 //      disabled-sandbox checkout modal), /college/account/ (trailing slash CSS load), /college/ledger
 //   2. Cross-tool SSO across /nsfc-radar/, /figure-studio/, /poster-studio/ (shared balance after radar search,
 //      no duplicate legacy logout button on poster-studio, dynamic billing bar on figure-studio)
@@ -287,7 +287,29 @@ function proxyRequest(req, res, targetPort, stripPrefix) {
     const figure = await cardBrand('figure-studio');
     const poster = await cardBrand('poster-studio');
 
-    // 2. Register new user via /college/register -> gets 300 permanent trial credits
+    // A guest spends from the same device allowance with full results.
+    const setTrialLimit = async limit => {
+      const r = await fetch(`${siteOrigin}/college/api/admin/settings/daily-trial`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: admCookie },
+        body: JSON.stringify({ limit })
+      });
+      assert.equal(r.status, 200);
+    };
+    await call('Page.navigate', { url: `${siteOrigin}/nsfc-radar/?q=脑机接口` });
+    await wait("document.querySelector('#trialPolicy')?.textContent.includes('300')");
+    await checkViewports('/nsfc-radar/');
+    await ev("document.querySelector('#searchGoBtn').click()");
+    await wait("document.querySelector('#searchReceipt')?.textContent.includes('剩余 290')");
+    assert(await ev("document.querySelectorAll('.card-list .rcard').length > 0"));
+    await setTrialLimit(10);
+    await ev("document.querySelector('[data-filter=dept] [data-val=C]').click()");
+    await wait("document.querySelector('#searchReceipt')?.textContent.includes('未扣分')");
+    await ev("document.querySelector('#qInput').value='新关键词'; document.querySelector('#searchGoBtn').click()");
+    await wait("document.querySelector('#searchReceipt')?.textContent.includes('全站免费额度不足')");
+    await wait("document.querySelector('#trialPolicy')?.textContent.includes('全站免费额度不足') && document.querySelector('#trialPolicy').textContent.includes('290')");
+    await setTrialLimit(1000);
+
+    // 2. Register new user via /college/register -> gets 290 permanent trial credits
     await call('Page.navigate', { url: `${siteOrigin}/college/register` });
     await wait("!!document.querySelector('#regEmail')");
     await ev(`(() => {
@@ -300,9 +322,9 @@ function proxyRequest(req, res, targetPort, stripPrefix) {
       document.querySelector('#regCode').value = m[1];
       document.querySelector('#btnDoReg').click();
     })()`);
-    await wait("document.querySelector('#topbarUser')?.textContent.includes('300')");
+    await wait("document.querySelector('#topbarUser')?.textContent.includes('290')");
 
-    // 3. Visit /college/billing -> test disabled-sandbox modal AND redeem code (+1000 -> 1300 credits)
+    // 3. Visit /college/billing -> test disabled-sandbox modal AND redeem code (+1000 -> 1290 credits)
     await call('Page.navigate', { url: `${siteOrigin}/college/billing` });
     await wait("!!document.querySelector('#redeemCodeInput') && document.querySelectorAll('[data-buy-prod]').length === 3");
     await ev("document.querySelector('[data-buy-prod=\"pack_small\"]').click()");
@@ -312,9 +334,9 @@ function proxyRequest(req, res, targetPort, stripPrefix) {
       document.querySelector('#redeemCodeInput').value = ${JSON.stringify(redeemCode)};
       document.querySelector('#btnRedeem').click();
     })()`);
-    await wait("document.querySelector('#topbarUser')?.textContent.includes('1300')");
+    await wait("document.querySelector('#topbarUser')?.textContent.includes('1290')");
 
-    // 3b. Custom top-up: ¥5 -> 500 credits, pending manual order, admin confirms -> 1800 total
+    // 3b. Custom top-up: ¥5 -> 500 credits, pending manual order, admin confirms -> 1790 total
     await ev(`(() => {
       const input = document.querySelector('#customYuanInput');
       input.value = '5';
@@ -333,10 +355,10 @@ function proxyRequest(req, res, targetPort, stripPrefix) {
     assert.equal(confirmResp.ok, true, 'admin confirm failed: ' + JSON.stringify(confirmResp));
     assert.equal(confirmResp.order.creditsAmount, 500, 'custom order must credit 500 for ¥5');
     await call('Page.navigate', { url: `${siteOrigin}/college/billing` });
-    await wait("document.querySelector('#topbarUser')?.textContent.includes('1800')");
+    await wait("document.querySelector('#topbarUser')?.textContent.includes('1790')");
     await checkViewports('/college/billing');
 
-    // 4. Visit /college/account/ (trailing slash!) -> confirm CSS loaded from /college/hub.css & balance shows 1300
+    // 4. Visit /college/account/ (trailing slash!) -> confirm CSS loaded from /college/hub.css & balance shows 1290
     await call('Page.navigate', { url: `${siteOrigin}/college/account/` });
     await wait("document.querySelector('#appRoot')?.textContent.includes('suite-e2e@univ.edu')");
     const cssHref = await ev("document.querySelector('#hubCssLink')?.getAttribute('href')");
@@ -347,9 +369,9 @@ function proxyRequest(req, res, targetPort, stripPrefix) {
     await call('Page.navigate', { url: `${siteOrigin}/college/ledger` });
     await wait("document.querySelector('#ledgerTbody')?.textContent.includes('100')");
 
-    // 6. Cross-tool SSO: /nsfc-radar/ shows 1800 credits (1300 + 500 custom top-up)
+    // 6. Cross-tool SSO: /nsfc-radar/ shows 1790 credits (1290 + 500 custom top-up)
     await call('Page.navigate', { url: `${siteOrigin}/nsfc-radar/` });
-    await wait("document.querySelector('#college-account-bar .cab-credits-num')?.textContent.trim() === '1800'");
+    await wait("document.querySelector('#college-account-bar .cab-credits-num')?.textContent.trim() === '1790'");
     assert.deepEqual(radar, await readBrand('#brandReset', '.brand-ic', '.brand-name', '.brand-sub'));
     await checkViewports('/nsfc-radar/');
 
@@ -362,19 +384,19 @@ function proxyRequest(req, res, targetPort, stripPrefix) {
     assert.equal(await ev("document.querySelector('#decodeRunBtn').textContent"), '破译');
     assert.deepEqual(await ev("Array.from(document.querySelectorAll('.match-counts b'), el => el.textContent)"), ['130', '107']);
     assert(await ev(freeButton));
-    assert.equal(await ev("document.querySelector('.cab-credits-num').textContent.trim()"), '1790');
+    assert.equal(await ev("document.querySelector('.cab-credits-num').textContent.trim()"), '1780');
     await ev("document.querySelector('#searchGoBtn').click()");
     await wait("document.querySelector('#searchReceipt')?.textContent.includes('扣 0 积分')");
-    assert.equal(await ev("document.querySelector('.cab-credits-num').textContent.trim()"), '1790');
+    assert.equal(await ev("document.querySelector('.cab-credits-num').textContent.trim()"), '1780');
     for (const selector of ['[data-filter=dept] [data-val=C]', '[data-filter=dept] [data-val=H]', '#resetAllBtn']) {
       await ev(`document.querySelector('${selector}').click()`);
       await wait("document.querySelector('#searchReceipt').textContent.includes('免费筛选')");
       assert(await ev(freeButton));
-      assert.equal(await ev("document.querySelector('.cab-credits-num').textContent.trim()"), '1790');
+      assert.equal(await ev("document.querySelector('.cab-credits-num').textContent.trim()"), '1780');
     }
     await ev("document.querySelector('#openDecoderTop').click(); document.querySelector('#decodeRunBtn').click()");
     await wait("!!document.querySelector('#decoderResult .dec-hero-num')");
-    assert.equal(await ev("document.querySelector('.cab-credits-num').textContent.trim()"), '1790');
+    assert.equal(await ev("document.querySelector('.cab-credits-num').textContent.trim()"), '1780');
     await ev("document.querySelector('#decoderClose').click()");
     assert.equal(await ev("document.querySelectorAll('#viewSwitch [role=tab]').length"), 4);
     for (const layer of ['l1','l3','l4','l2']) {
@@ -388,23 +410,23 @@ function proxyRequest(req, res, targetPort, stripPrefix) {
     assert.equal(await ev("document.querySelector('#listL2').scrollTop"), 0);
     await ev("document.querySelector('#listL2 [data-more]').scrollIntoView({behavior:'instant'})");
     await wait("document.querySelectorAll('#listL2 .rcard').length > 40");
-    assert.equal(await ev("document.querySelector('.cab-credits-num').textContent.trim()"), '1790');
+    assert.equal(await ev("document.querySelector('.cab-credits-num').textContent.trim()"), '1780');
     await call('Page.reload');
     await wait("document.querySelector('#stripTotalBadge')?.textContent === '待检索' && " + freeButton);
     await ev("document.querySelector('#qInput').value = '大模型'; document.querySelector('#qInput').dispatchEvent(new Event('input'))");
     assert.equal(await ev("document.querySelector('#searchGoBtn .n-credit')?.textContent"), '10');
 
-    // 7. Cross-tool SSO: /figure-studio/ shows 1790 credits, updated billing bar, no stale +50 copy
+    // 7. Cross-tool SSO: /figure-studio/ shows 1780 credits, updated billing bar, no stale +50 copy
     await call('Page.navigate', { url: `${siteOrigin}/figure-studio/` });
-    await wait("document.querySelector('#college-account-bar .cab-credits-num')?.textContent.trim() === '1790'");
+    await wait("document.querySelector('#college-account-bar .cab-credits-num')?.textContent.trim() === '1780'");
     const figBilling = await ev("document.querySelector('#billing-bar')?.textContent || ''");
-    assert(figBilling.includes('1790') && !figBilling.includes('✦50'), 'unexpected figure billing-bar: ' + figBilling);
+    assert(figBilling.includes('1780') && !figBilling.includes('✦50'), 'unexpected figure billing-bar: ' + figBilling);
     assert.deepEqual(figure, await readBrand('#studio-topbar', '.brand-mark', '.brand-title', '.brand-sub'));
     await checkViewports('/figure-studio/');
 
     // 8. Cross-tool SSO + Draft Preservation + Logout Wipe on /poster-studio/
     await call('Page.navigate', { url: `${siteOrigin}/poster-studio/` });
-    await wait("document.querySelector('#college-account-bar .cab-credits-num')?.textContent.trim() === '1790'");
+    await wait("document.querySelector('#college-account-bar .cab-credits-num')?.textContent.trim() === '1780'");
     // Confirm legacy #btnLogout is hidden (no duplicate logout button!)
     assert.equal(await ev("document.querySelector('#btnLogout').hidden"), true, 'legacy poster #btnLogout must stay hidden');
     assert.deepEqual(poster, await readBrand('.brand-link', '.brand-icon', '.brand-title', '.brand-sub'));
@@ -449,8 +471,20 @@ function proxyRequest(req, res, targetPort, stripPrefix) {
     })`);
     assert.deepEqual(wiped, { url: '', title: '', venue: '', notes: '' }, 'logout must wipe previous user draft');
 
+    // Admin view includes guest usage and the registered search. Changing
+    // the spending limit must not change the device grant.
+    await call('Page.navigate', { url: `${siteOrigin}/college/admin/` });
+    await wait("!!document.querySelector('#adminPass')");
+    await ev(`document.querySelector('#adminPass').value=${JSON.stringify(adminPassword)}; document.querySelector('#btnAdminLogin').click()`);
+    await wait("document.querySelector('#dailyTrialInput')?.value === '1000'");
+    const report = await ev("document.querySelector('#dailyTrialPanel').textContent");
+    assert(report.includes('已用 20 / 1000') && report.includes('访客 10') && report.includes('剩余 980'), report);
+    await ev("document.querySelector('#dailyTrialInput').value='0'; document.querySelector('#btnSaveDailyTrial').click()");
+    await wait("document.querySelector('#dailyTrialPanel').textContent.includes('已用 20 / 0')");
+    assert.equal(await ev("document.querySelector('#trialGiftInput').value"), '300');
+
     assert.deepEqual(errors, [], 'browser console/runtime errors: ' + errors.join('; '));
-    console.log('PASS college-hub full suite E2E: register (+300), redeem (+1000 -> 1300), custom ¥5 -> 500 + admin confirm -> 1800, radar debit and free repeat (1790), disabled-sandbox modal, trailing-slash CSS, cross-tool SSO (/nsfc-radar, /figure-studio, /poster-studio), draft restore & logout wipe, 375/768/1440 zero overflow, 0 JS errors');
+    console.log('PASS college-hub full suite E2E: guest trial, site-wide cap and admin controls, register (+290), redeem (+1000 -> 1290), custom ¥5 -> 500 + admin confirm -> 1790, radar debit and free repeat (1780), disabled-sandbox modal, trailing-slash CSS, cross-tool SSO (/nsfc-radar, /figure-studio, /poster-studio), draft restore & logout wipe, 375/768/1440 zero overflow, 0 JS errors');
   } finally {
     if (ws) ws.close();
     if (chrome && chrome.exitCode === null) {

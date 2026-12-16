@@ -27,7 +27,8 @@
   var activeKey = '';
   var hasResults = false;
   var queryPrice = 10;
-  var passUser = '';
+  var passUser = null;
+  var accountReady = Promise.resolve();
   var passes = new Map();
   var expiryTimer;
   var pageState = {
@@ -251,6 +252,12 @@
   }
 
   function handleBillingFailure(resStatus, data, actionDesc) {
+    if (data && (data.code === 'DAILY_TRIAL_LIMIT' || data.code === 'ACCOUNT_CHANGED' || data.code === 'DEVICE_REQUIRED')) {
+      $('searchReceipt').textContent = data.error;
+      showToast(data.error);
+      if (window.CollegeAccountBar) window.CollegeAccountBar.refresh();
+      return true;
+    }
     if (resStatus === 401 || (data && data.code === 'AUTH_REQUIRED')) {
       if (window.CollegeAccountBar) {
         window.CollegeAccountBar.saveDraft();
@@ -299,7 +306,8 @@
       expiryTimer = setTimeout(updateSearchButton, remaining);
     } else {
       passes.delete(key);
-      btn.innerHTML = '检索情报（<span class="n-credit">' + queryPrice + '</span> 积分）';
+      btn.innerHTML = '检索情报（<span class="n-credit">' + queryPrice + '</span> ' +
+        (passUser === '' ? '体验分' : '积分') + '）';
     }
   }
 
@@ -328,6 +336,7 @@
     var sp = new URLSearchParams(requestKey);
     sp.set('limit', String(state.limit));
     if (action !== 'submit' || passes.has(key)) sp.set('free_only', '1');
+    if (passUser === '') sp.set('guest_only', '1');
 
     if (activeCtrl) activeCtrl.abort();
     var ctrl = activeCtrl = new AbortController();
@@ -337,7 +346,10 @@
     updateSearchButton();
     $('searchReceipt').textContent = '';
 
-    fetch('./api/radar?' + sp.toString(), { signal: ctrl.signal, credentials: 'same-origin' })
+    fetch('./api/radar?' + sp.toString(), {
+      signal: ctrl.signal, credentials: 'same-origin',
+      headers: window.CollegeAccountBar ? { 'X-Device-FP': window.CollegeAccountBar.getFP() } : {}
+    })
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (data) {
           if (ctrl.signal.aborted) return null;
@@ -363,6 +375,12 @@
         hasResults = true;
         renderStrip(data);
         renderLayers(data);
+        if (data.guest) {
+          var note = data.guest.used ? '本次用去 ' + data.guest.used + ' 体验分' : '本次未扣分';
+          $('searchReceipt').textContent = note + ' · 本设备剩余 ' + data.guest.remaining + ' 体验分';
+          if (action === 'submit') showToast($('searchReceipt').textContent);
+          if (window.CollegeAccountBar && data.guest.used) window.CollegeAccountBar.refresh();
+        }
         if (data.credits) {
           var receipt = data.charged
             ? '本次已扣 ' + data.chargedCredits + ' 积分'
@@ -773,7 +791,7 @@
       e.preventDefault();
       state.q = $('qInput').value.trim();
       $('clearBtn').hidden = !state.q;
-      runRadarSearch('submit');
+      accountReady.then(function () { runRadarSearch('submit'); });
     });
 
     $('qInput').addEventListener('input', function () {
@@ -942,7 +960,7 @@
   renderIdlePrompt();
 
   if (window.CollegeAccountBar && document.getElementById('college-account-bar')) {
-    window.CollegeAccountBar.init({
+    accountReady = window.CollegeAccountBar.init({
       appId: 'nsfc-radar',
       mountSelector: '#college-account-bar',
       meEndpoint: './api/me',
@@ -997,9 +1015,18 @@
         if (passUser !== user) {
           passUser = user;
           passes.clear();
-          if (user) restoreSearchPass(user);
+          if (user || state.q) restoreSearchPass(user);
         }
         queryPrice = window.CollegeAccountBar.getUnitPrice();
+        var hint = '';
+        if (actor && !user) {
+          hint = actor.trialGiftCredits >= queryPrice
+            ? (actor.guestTrialNotice || '免登录可检索。') + '本设备剩余 ' + actor.trialGiftCredits + ' 体验分。'
+            : '本设备体验分已领取或不足，登录可用账号积分。';
+        } else if (actor && actor.balance && actor.balance.trialLimited) {
+          hint = '受全站额度限制，' + actor.balance.trialLimited + ' 体验分暂不可用。付费积分可正常使用。';
+        }
+        $('trialPolicy').textContent = hint;
         updateSearchButton();
       }
     });

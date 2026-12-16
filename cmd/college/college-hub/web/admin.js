@@ -42,6 +42,7 @@
   }
 
   function renderDashboard(ov) {
+    var trial = ov.dailyTrial;
     document.getElementById('adminLoginCard').hidden = true;
     document.getElementById('btnAdminLogout').hidden = false;
     var dash = document.getElementById('adminDashboard');
@@ -107,6 +108,21 @@
         '<div class="card"><div class="balance-label">已付订单金额 / 笔数</div><div class="kpi-num"><span class="n-money">' + esc(fenToYuan(ov.paidAmountFen)) + '</span> <small style="font-size:13px;color:var(--muted);">(' + esc(ov.paidOrdersCount) + ')</small></div></div>' +
       '</section>' +
 
+      '<section class="card" style="margin-bottom:20px;" id="dailyTrialPanel">' +
+        '<h3>全站免费积分用量 · ' + esc(trial.day) + '</h3>' +
+        '<div class="row" style="gap:20px;margin-bottom:12px;">' +
+          '<strong>已用 <span class="n-credit">' + esc(trial.used) + '</span> / ' + esc(trial.limit) + ' 分</strong>' +
+          '<span>其中访客 ' + esc(trial.guestUsed) + ' 分</span><span>预扣中 ' + esc(trial.reserved) + ' 分</span>' +
+          '<strong>剩余 ' + esc(trial.remaining) + ' 分</strong>' +
+          '<button type="button" class="btn btn-sm" id="btnRefreshTrial">刷新用量</button>' +
+        '</div>' +
+        '<div class="row">' +
+          '<label for="dailyTrialInput">每日使用上限</label>' +
+          '<input id="dailyTrialInput" class="input mono" type="number" min="0" max="100000000" required style="width:120px;padding:6px 8px;" value="' + esc(trial.limit) + '">' +
+          '<button type="button" class="btn btn-sm btn-primary" id="btnSaveDailyTrial">保存上限</button>' +
+        '</div>' +
+        '<p class="card-sub" style="margin:10px 0 0;">北京时间 0 点重置，四个工具和访客共用。设为 0 暂停使用体验分，不影响发放、余额和付费积分。</p>' +
+      '</section>' +
       '<section class="card" style="margin-bottom:20px;">' +
         '<h3>用户检索与人工调账（强制记录操作人与原因）</h3>' +
         '<div class="row" style="margin-bottom:12px;">' +
@@ -184,6 +200,15 @@
         flash('调账成功！当前可用总积分：' + d.balance.available);
         loadOverview();
       }).catch(function (e) { flash(e.message, true); });
+    });
+
+    document.getElementById('btnRefreshTrial').addEventListener('click', loadOverview);
+    document.getElementById('btnSaveDailyTrial').addEventListener('click', function () {
+      var input = document.getElementById('dailyTrialInput');
+      if (!input.reportValidity()) return;
+      api('/api/admin/settings/daily-trial', {method: 'POST', body: {limit: input.valueAsNumber}})
+        .then(function () { loadOverview(); })
+        .catch(function (e) { flash(e.message, true); });
     });
 
     document.getElementById('btnSaveTrial').addEventListener('click', function () {

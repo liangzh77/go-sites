@@ -17,7 +17,7 @@ import (
 	"github.com/liangzh77/go-sites/internal/collegehub"
 )
 
-const queryPassTTL = 30 * time.Minute
+const queryPassTTL = collegehub.RadarPassSeconds * time.Second
 
 type Server struct {
 	store      *Store
@@ -274,8 +274,28 @@ func parseRadarQuery(r *http.Request) RadarQuery {
 	}
 }
 
-// A page reload may restore a paid search from the URL. Check it without
-// running a search or reserving credits.
+// Use the account pass first. A device pass can also follow its visitor
+// through registration; a logged-out browser never borrows an account pass.
+func (s *Server) searchPass(ctx context.Context, actor *collegehub.Actor, rq RadarQuery, check bool) (int64, *collegehub.GuestRadarResult, error) {
+	logged := actor.LoggedIn && actor.User != nil
+	if logged {
+		expiry, err := s.store.QueryPassExpiry(ctx, radarQueryHash(actor.User.ID, rq))
+		if err != nil || expiry > s.now().Unix() {
+			return expiry, nil, err
+		}
+	}
+	pass, err := s.hub.GuestRadar(ctx, collegehub.GuestRadarRequest{
+		DeviceID: actor.DeviceID, QueryHash: radarQueryHash(actor.DeviceID, rq), Check: check && !logged,
+	})
+	if err != nil {
+		return 0, nil, err
+	}
+	if logged {
+		return pass.FreeUntil, nil, nil
+	}
+	return pass.FreeUntil, pass, nil
+}
+
 func (s *Server) handleRadarPass(w http.ResponseWriter, r *http.Request) {
 	var expiry int64
 	if s.hub != nil {
@@ -284,15 +304,11 @@ func (s *Server) handleRadarPass(w http.ResponseWriter, r *http.Request) {
 			writeHubErr(w, err)
 			return
 		}
-		if actor.LoggedIn && actor.User != nil {
-			expiry, err = s.store.QueryPassExpiry(r.Context(), radarQueryHash(actor.User.ID, parseRadarQuery(r)))
-			if err != nil {
-				writeHubErr(w, err)
-				return
-			}
-			if expiry <= s.now().Unix() {
-				expiry = 0
-			}
+		s.hub.ApplyActorCookies(w, r, actor)
+		expiry, _, err = s.searchPass(r.Context(), actor, parseRadarQuery(r), false)
+		if err != nil {
+			writeHubErr(w, err)
+			return
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]int64{"freeUntil": expiry})
@@ -303,69 +319,83 @@ func (s *Server) handleRadar(w http.ResponseWriter, r *http.Request) {
 	var chargedCredits int
 	var freeUntil int64
 	var latestCredits *collegehub.CreditBalance
-	var qHash, userID, taskID string
-	var needCharge bool
+	var guest *collegehub.GuestRadarResult
+	var userID, taskID, deviceID string
 	nowTime := s.now()
 	nowUnix := nowTime.Unix()
-
+	freeOnly := r.URL.Query().Get("free_only") == "1"
 	if s.hub != nil {
+		if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "请从雷达页面发起检索"})
+			return
+		}
 		actor, err := s.hub.ResolveActor(r.Context(), r)
 		if err != nil {
 			writeHubErr(w, err)
 			return
 		}
 		s.hub.ApplyActorCookies(w, r, actor)
-		if !actor.LoggedIn || actor.User == nil {
-			writeJSON(w, http.StatusUnauthorized, map[string]any{
-				"ok":    false,
-				"code":  collegehub.ErrCodeAuthRequired,
-				"error": "请先登录统一科研账号后进行多维检索。同一关键词 30 分钟内筛选、翻页和刷新免费。",
-			})
+		deviceID = actor.DeviceID
+		if !actor.LoggedIn && (actor.DeviceToken == "" || collegehub.ExtractDeviceToken(r) != actor.DeviceToken) {
+			writeJSON(w, http.StatusConflict, map[string]string{"code": "DEVICE_REQUIRED", "error": "请允许网站保存设备信息，再试一次。未扣积分。"})
 			return
 		}
-		userID = actor.User.ID
-		qHash = radarQueryHash(userID, rq)
-		freeUntil, err = s.store.QueryPassExpiry(r.Context(), qHash)
+		freeUntil, guest, err = s.searchPass(r.Context(), actor, rq, !freeOnly)
 		if err != nil {
 			writeHubErr(w, err)
 			return
 		}
-		if freeUntil <= nowUnix {
-			// A click advertised as free must never turn into a paid request in transit.
-			if r.URL.Query().Get("free_only") == "1" {
-				writeJSON(w, http.StatusConflict, map[string]any{
-					"code": "PASS_EXPIRED", "error": "免费复查已到期，本次未扣积分。请确认价格后重新检索。",
-				})
-				return
+		if freeUntil == 0 && freeOnly {
+			writeJSON(w, http.StatusConflict, map[string]any{
+				"code": "PASS_EXPIRED", "error": "免费复查已到期，本次未扣积分。请确认价格后重新检索。",
+			})
+			return
+		}
+		if guest == nil {
+			userID = actor.User.ID
+			latestCredits = &actor.Balance
+			if freeUntil == 0 {
+				// Another tab may have signed in since this tab showed a guest offer.
+				if r.URL.Query().Get("guest_only") == "1" {
+					writeJSON(w, http.StatusConflict, map[string]string{"code": "ACCOUNT_CHANGED", "error": "登录状态已更新，请确认后重新检索。未扣积分。"})
+					return
+				}
+				taskID = newRadarTaskID("qry")
+				if _, err := s.hub.Reserve(r.Context(), collegehub.ReserveRequest{
+					AppID:      collegehub.AppNSFCRadar,
+					TaskID:     taskID,
+					UserID:     userID,
+					ActionType: collegehub.ActionQuery,
+					Note:       fmt.Sprintf("国自然检索：%s", strings.TrimSpace(rq.Q)),
+				}); err != nil {
+					writeHubErr(w, err)
+					return
+				}
 			}
-			needCharge = true
-			taskID = newRadarTaskID("qry")
-			if _, err := s.hub.Reserve(r.Context(), collegehub.ReserveRequest{
-				AppID:      collegehub.AppNSFCRadar,
-				TaskID:     taskID,
-				UserID:     userID,
-				ActionType: collegehub.ActionQuery,
-				Note:       fmt.Sprintf("国自然检索：%s", strings.TrimSpace(rq.Q)),
-			}); err != nil {
-				writeHubErr(w, err)
-				return
-			}
-		} else {
-			b := actor.Balance
-			latestCredits = &b
 		}
 	}
 
 	resp, err := s.store.QueryRadar(r.Context(), rq)
 	if err != nil {
-		if needCharge && s.hub != nil && taskID != "" {
+		if taskID != "" {
 			_, _ = s.hub.Release(context.Background(), taskID, "国自然雷达检索异常退回积分")
 		}
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
 
-	if needCharge && s.hub != nil && taskID != "" {
+	if guest != nil && freeUntil == 0 {
+		guest, err = s.hub.GuestRadar(r.Context(), collegehub.GuestRadarRequest{
+			DeviceID: deviceID, QueryHash: radarQueryHash(deviceID, rq), Commit: true,
+		})
+		if err != nil {
+			writeHubErr(w, err)
+			return
+		}
+		freeUntil = guest.FreeUntil
+		chargedCredits = guest.Used
+	}
+	if taskID != "" {
 		setResp, setErr := s.hub.Settle(context.Background(), taskID, fmt.Sprintf("国自然关键词检索（命中 %d 条）", resp.Analytics.TotalHits))
 		if setErr != nil {
 			_, _ = s.hub.Release(context.Background(), taskID, "国自然检索结算异常")
@@ -375,19 +405,21 @@ func (s *Server) handleRadar(w http.ResponseWriter, r *http.Request) {
 		chargedCredits = setResp.SettledCredits
 		latestCredits = &setResp.Balance
 		freeUntil = nowTime.Add(queryPassTTL).Unix()
-		if err := s.store.SaveQueryPass(context.Background(), qHash, userID, freeUntil, nowUnix); err != nil {
+		if err := s.store.SaveQueryPass(context.Background(), radarQueryHash(userID, rq), userID, freeUntil, nowUnix); err != nil {
 			freeUntil = 0
 		}
 	}
 
 	writeJSON(w, http.StatusOK, struct {
 		*RadarResponse
-		Charged        bool                      `json:"charged"`
-		ChargedCredits int                       `json:"chargedCredits"`
-		FreeUntil      int64                     `json:"freeUntil"`
-		Credits        *collegehub.CreditBalance `json:"credits,omitempty"`
+		Guest          *collegehub.GuestRadarResult `json:"guest,omitempty"`
+		Charged        bool                         `json:"charged"`
+		ChargedCredits int                          `json:"chargedCredits"`
+		FreeUntil      int64                        `json:"freeUntil"`
+		Credits        *collegehub.CreditBalance    `json:"credits,omitempty"`
 	}{
 		RadarResponse:  resp,
+		Guest:          guest,
 		Charged:        chargedCredits > 0,
 		ChargedCredits: chargedCredits,
 		FreeUntil:      freeUntil,
@@ -397,25 +429,6 @@ func (s *Server) handleRadar(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDecodeGrant(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.URL.Query().Get("id"))
-
-	var actor *collegehub.Actor
-	if s.hub != nil {
-		var err error
-		actor, err = s.hub.ResolveActor(r.Context(), r)
-		if err != nil {
-			writeHubErr(w, err)
-			return
-		}
-		s.hub.ApplyActorCookies(w, r, actor)
-		if !actor.LoggedIn || actor.User == nil {
-			writeJSON(w, http.StatusUnauthorized, map[string]any{
-				"ok":    false,
-				"code":  collegehub.ErrCodeAuthRequired,
-				"error": "登录后即可免费破译 8 位批准号。",
-			})
-			return
-		}
-	}
 
 	dec := DecodeGrantID(id)
 	var pub []PublicProject
@@ -441,9 +454,6 @@ func (s *Server) handleDecodeGrant(w http.ResponseWriter, r *http.Request) {
 		"benchmarks":     bm,
 		"charged":        false,
 		"chargedCredits": 0,
-	}
-	if actor != nil {
-		out["credits"] = actor.Balance
 	}
 	writeJSON(w, http.StatusOK, out)
 }

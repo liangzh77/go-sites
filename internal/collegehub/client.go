@@ -179,6 +179,14 @@ func (c *Client) Logout(ctx context.Context, r *http.Request) error {
 	return c.postJSON(ctx, "/internal/v1/auth/logout", LogoutRequest{SessionToken: tok}, nil, 1)
 }
 
+func (c *Client) GuestRadar(ctx context.Context, req GuestRadarRequest) (*GuestRadarResult, error) {
+	var out GuestRadarResult
+	if err := c.postJSON(ctx, "/internal/v1/trial/radar", req, &out, 1); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // Reserve atomically freezes credits for (AppID, TaskID). Idempotent on retry.
 func (c *Client) Reserve(ctx context.Context, req ReserveRequest) (*ReserveResponse, error) {
 	if req.AppID == "" {

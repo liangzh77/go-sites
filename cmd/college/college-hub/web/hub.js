@@ -68,7 +68,15 @@
       var saved = localStorage.getItem('college_fp_v1');
       if (saved && /^[0-9a-f]{16,64}$/.test(saved)) { state.fpHash = saved; return saved; }
     } catch (_) {}
-    var raw = [navigator.userAgent || '', navigator.language || '', screen.width + 'x' + screen.height, new Date().getTimezoneOffset(), navigator.platform || ''].join('|');
+    var raw = [
+      navigator.userAgent || '',
+      navigator.language || '',
+      String(screen.width || 0) + 'x' + String(screen.height || 0),
+      String(screen.colorDepth || 0),
+      String(new Date().getTimezoneOffset()),
+      navigator.platform || '',
+      String(navigator.hardwareConcurrency || 0)
+    ].join('|');
     var h1 = 0x811c9dc5, h2 = 0x01000193;
     for (var i = 0; i < raw.length; i++) {
       var c = raw.charCodeAt(i);
@@ -178,7 +186,7 @@
     } else {
       box.innerHTML =
         '<a class="btn btn-sm" href="' + esc((BASE || '') + '/login') + '" data-route="/login">登录</a>' +
-        '<a class="btn btn-sm btn-primary" href="' + esc((BASE || '') + '/register') + '" data-route="/register">注册领 ' + esc((act && act.trialGiftCredits) || 30) + ' 分</a>';
+        '<a class="btn btn-sm btn-primary" href="' + esc((BASE || '') + '/register') + '" data-route="/register">' + (act && act.trialGiftCredits ? '注册领 ' + esc(act.trialGiftCredits) + ' 分' : '注册账号') + '</a>';
     }
   }
 
@@ -186,13 +194,14 @@
     var act = state.actor || {};
     var logged = !!(act.loggedIn && act.user);
     var bal = act.balance || {};
-    var avail = Number(bal.available || 0);
-    var giftN = act.trialGiftCredits || 30;
+    var avail = Number(bal.available || 0) - (bal.trialLimited || 0);
+    var giftN = act.trialGiftCredits || 0;
 
     var balBox = logged ? (
       '<div class="balance-card">' +
         '<div class="balance-label">统一可用总积分（四工具通用）</div>' +
         '<div class="balance-big"><span class="n-credit">' + esc(avail) + '</span></div>' +
+        (bal.trialLimited ? '<p class="card-sub">全站体验额度受限，暂有 ' + esc(bal.trialLimited) + ' 体验分保留在账户中。付费积分照常使用。</p>' : '') +
         '<div class="balance-meta">' +
           '<div>月度积分：<span class="n-credit">' + esc(bal.monthlyAvailable || 0) + '</span>' + (bal.nearestExpiryBj ? (' · 最近到期 ' + esc(bal.nearestExpiryBj)) : '') + '</div>' +
           '<div>永久积分：<span class="n-credit">' + esc(bal.permanentAvailable || 0) + '</span>' + (bal.compensateAvailable ? (' · 补偿积分 <span class="n-credit">' + esc(bal.compensateAvailable) + '</span>') : '') + '</div>' +
@@ -206,9 +215,9 @@
     ) : (
       '<div class="balance-card">' +
         '<div class="balance-label">统一科研通行证</div>' +
-        '<div class="balance-big" style="font-size:24px;">' + (act.deviceTrialClaimed ? '欢迎登录使用' : ('注册立赠 <span class="n-credit">' + giftN + '</span> 永久积分')) + '</div>' +
+        '<div class="balance-big" style="font-size:24px;">' + (!giftN ? '欢迎登录使用' : ('注册可领 <span class="n-credit">' + giftN + '</span> 永久积分')) + '</div>' +
         '<p class="card-sub" style="margin-bottom:12px;">' +
-          (act.deviceTrialClaimed ? '本设备已领过赠分，可直接登录。' : '一账号通用四个工具，支持多设备登录。') +
+          (act.deviceTrialClaimed ? '本设备的体验分已用完或已领取。' : '一账号通用四个工具，支持多设备登录。') +
         '</p>' +
         '<div class="row">' +
           '<a class="btn btn-primary btn-sm" href="' + esc((BASE || '') + '/login') + '" data-route="/login">邮箱登录</a>' +
@@ -311,7 +320,7 @@
     var ticket = qp('ticket');
     var ret = qp('return_to') || '/college/';
     var act = state.actor || {};
-    var giftN = act.trialGiftCredits || 30;
+    var giftN = act.trialGiftCredits || 0;
 
     if (ticket) {
       root.innerHTML = '<div class="card auth-shell"><p class="card-sub">正在核验邮箱注册票据…</p></div>';
@@ -319,8 +328,8 @@
         .then(function (d) {
           var t = d.ticket;
           var trialNotice = t.deviceTrialAvailable
-            ? '<div class="alert alert-ok">本次注册将立赠 <strong>' + esc(t.trialGiftCredits) + ' 永久体验积分</strong>（四工具通用，永不过期）。每台设备全平台限领 1 次。</div>'
-            : '<div class="alert alert-warn">提示：当前设备已被其他账号领取过全平台体验赠分，本次注册<strong>不再重复赠送</strong>体验积分，您仍可正常建号并在四工具自由切换使用。</div>';
+            ? '<div class="alert alert-ok">注册可领本设备剩余的 <strong>' + esc(t.trialGiftCredits) + ' 永久体验积分</strong>（四工具通用，永不过期）。每台设备全平台限领 1 次。</div>'
+            : '<div class="alert alert-warn">本次注册不再赠送体验分，仍可正常创建账号。</div>';
           root.innerHTML =
             '<div class="card auth-shell">' +
               '<h2>确认创建科研中心账号</h2>' +
@@ -350,9 +359,9 @@
       return;
     }
 
-    var devNotice = act.deviceTrialClaimed
-      ? '<div class="alert alert-warn">提示：当前设备已被其他账号领取过体验赠分，本次注册<strong>不再重复赠送</strong>（每个账号且每台设备全平台限领 1 次）。</div>'
-      : '<div class="alert alert-ok">新用户注册立赠 <strong>' + esc(giftN) + ' 永久体验积分</strong>（四工具通用）。同设备可自由登录多个账号，体验赠分每账号且每设备限领 1 次。</div>';
+    var devNotice = !giftN
+      ? '<div class="alert alert-warn">本次注册不再赠送体验分，仍可正常创建账号。</div>'
+      : '<div class="alert alert-ok">注册可领本设备剩余的 <strong>' + esc(giftN) + ' 永久体验积分</strong>（四工具通用）。访客检索与注册共用同一份体验分，每台设备限领一次。</div>';
 
     root.innerHTML =
       '<div class="card auth-shell">' +
@@ -464,7 +473,7 @@
       '<div class="card" style="margin-bottom:20px;">' +
         '<h2>充值中心</h2>' +
         '<p class="card-sub">1 分钱 = 1 积分。扣费先扣最早到期的积分。</p>' +
-        (logged ? '<div class="row"><span class="badge credit-badge">当前可用：<span class="n-credit">' + esc(act.balance.available) + '</span> 积分</span><span style="font-size:13px;color:var(--muted);">月度 <span class="n-credit">' + esc(act.balance.monthlyAvailable) + '</span> · 永久 <span class="n-credit">' + esc(act.balance.permanentAvailable) + '</span></span></div>'
+        (logged ? '<div class="row"><span class="badge credit-badge">当前可用：<span class="n-credit">' + esc(act.balance.available - (act.balance.trialLimited || 0)) + '</span> 积分</span><span style="font-size:13px;color:var(--muted);">月度 <span class="n-credit">' + esc(act.balance.monthlyAvailable) + '</span> · 永久 <span class="n-credit">' + esc(act.balance.permanentAvailable) + '</span></span></div>'
                 : '<div class="alert alert-warn">请先 <a href="' + esc((BASE || '') + '/login?return_to=' + encodeURIComponent(window.location.pathname + window.location.search)) + '">登录账号</a> 后再下单或核销兑换码。</div>') +
       '</div>' +
       '<section class="grid-3" style="margin-bottom:20px;">' + prodHTML + '</section>' +

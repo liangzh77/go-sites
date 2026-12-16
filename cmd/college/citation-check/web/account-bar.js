@@ -214,8 +214,8 @@ function hubBase() {
     var priceTag = unitPrice > 0 ? ('<span class="n-credit">' + unitPrice + '</span> 分/' + esc(cfg.unitLabel || '次')) : '';
 
     if (!actor || !actor.loggedIn || !actor.user) {
-      var giftN = (actor && actor.trialGiftCredits) ? actor.trialGiftCredits : 300;
-      var regLabel = (actor && actor.deviceTrialClaimed) ? '注册账号' : ('注册领 ' + giftN + ' 分');
+      var giftN = actor && actor.trialGiftCredits;
+      var regLabel = !giftN || actor.deviceTrialClaimed || cfg.appId === 'nsfc-radar' ? '注册账号' : ('注册领 ' + giftN + ' 分');
       el.innerHTML =
         '<a class="cab-link" href="' + esc(hubBase() + '/') + '" data-cab-nav>' + HUB_LOGO_SVG + '科研中心</a>' +
         (priceTag ? '<span class="cab-pill" title="当前工具计费标准">' + priceTag + '</span>' : '') +
@@ -231,7 +231,8 @@ function hubBase() {
     var monthly = Number(bal.monthlyAvailable || 0);
     var perm = Number(bal.permanentAvailable || 0);
     var comp = Number(bal.compensateAvailable || 0);
-    var approx = unitPrice > 0 ? Math.floor(avail / unitPrice) : 0;
+    var limited = Number(bal.trialLimited || 0);
+    var approx = unitPrice > 0 ? Math.floor((avail - limited) / unitPrice) : 0;
 
     el.innerHTML =
       '<a class="cab-link" href="' + esc(hubBase() + '/') + '" data-cab-nav>' + HUB_LOGO_SVG + '科研中心</a>' +
@@ -240,11 +241,13 @@ function hubBase() {
           '<span>✦</span>' +
           '<span class="cab-credits-num">' + esc(avail) + '</span>' +
           '<span>积分</span>' +
-          (unitPrice > 0 ? '<span class="cab-approx">· 约可用 ' + esc(approx) + ' ' + esc(cfg.unitLabel || '次') + '</span>' : '') +
+          (limited ? '<span class="cab-approx">· 当前可用 ' + esc(avail - limited) + ' 分</span>' :
+            (unitPrice > 0 ? '<span class="cab-approx">· 约可用 ' + esc(approx) + ' ' + esc(cfg.unitLabel || '次') + '</span>' : '')) +
         '</button>' +
         '<div class="cab-popover" data-cab-popover' + (state.popoverOpen ? '' : ' hidden') + '>' +
           '<div class="cab-pop-title">' + esc(actor.user.email) + '</div>' +
-          '<div class="cab-pop-total">✦ ' + esc(avail) + ' <span style="font-size:13px;font-weight:500;">可用积分</span></div>' +
+          '<div class="cab-pop-total">✦ ' + esc(avail - limited) + ' <span style="font-size:13px;font-weight:500;">可用积分</span></div>' +
+          (limited ? '<div>全站体验额度受限，' + esc(limited) + ' 体验分暂不可用。付费积分照常使用。</div>' : '') +
           '<div class="cab-pop-rows">' +
             '<div class="cab-pop-row"><span>月度订阅积分</span><strong>' + esc(monthly) + ' 分</strong></div>' +
             (bal.nearestExpiryBj ? '<div class="cab-pop-row"><span>最近到期（北京时间）</span><strong>' + esc(bal.nearestExpiryBj) + '</strong></div>' : '') +
@@ -399,8 +402,8 @@ function hubBase() {
         var info = '验证码已发送至 ' + email + '（10 分钟内有效）。';
         if (data.userStatus === 'new') {
           info += data.deviceTrialAvailable
-            ? ' 首次使用该邮箱，验证后可前往中心领取 ' + (data.trialGiftCredits || 30) + ' 体验积分。'
-            : ' 该邮箱尚未注册，验证后将前往中心完成建号（当前设备已领取过体验分，不再重复赠送）。';
+            ? ' 验证后可注册并领取本设备剩余的 ' + data.trialGiftCredits + ' 体验积分。'
+            : ' 验证后可前往科研中心完成注册，本次不再赠送体验分。';
         } else if (data.userStatus === 'deactivated') {
           info += ' 检测到该账号已停用，验证后将引导恢复原账号及有效积分。';
         }

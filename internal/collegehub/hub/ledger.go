@@ -135,6 +135,7 @@ type queryRunner interface {
 
 func (s *Store) getBalanceQuery(ctx context.Context, q queryRunner, userID string, now int64) (collegehub.CreditBalance, error) {
 	var bal collegehub.CreditBalance
+	var trial int
 	if userID == "" {
 		return bal, nil
 	}
@@ -163,6 +164,9 @@ func (s *Store) getBalanceQuery(ctx context.Context, q queryRunner, userID strin
 			continue
 		}
 		bal.Available += avail
+		if src == "trial_gift" {
+			trial += avail
+		}
 		if !exp.Valid {
 			bal.PermanentAvailable += avail
 		} else {
@@ -182,10 +186,22 @@ func (s *Store) getBalanceQuery(ctx context.Context, q queryRunner, userID strin
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return bal, err
+	}
+	if trial > 0 {
+		u, err := dailyTrialUsage(ctx, q, now)
+		if err != nil {
+			return bal, err
+		}
+		// Keep account and ledger balances intact. Indicate the temporary
+		// restriction separately, as it can change with another user's task.
+		bal.TrialLimited = max(0, trial-u.Remaining)
+	}
 	if bal.NearestExpiryUnix > 0 {
 		bal.NearestExpiryBJ = FormatBJ(bal.NearestExpiryUnix)
 	}
-	return bal, rows.Err()
+	return bal, nil
 }
 
 func insertLedgerTx(ctx context.Context, tx *sql.Tx, userID, appID, kind string, delta, availAfter int, refID, operator, note string, now int64) error {
@@ -367,13 +383,14 @@ func (s *Store) ReserveCredits(ctx context.Context, req collegehub.ReserveReques
 	// 5. Walk active, unexpired grants in strict order:
 	//    earliest expires_at ASC (non-NULL before NULL) -> priority ASC -> created_at ASC.
 	type grantCandidate struct {
-		id    string
-		avail int
+		id     string
+		avail  int
+		source string
 	}
 	var cands []grantCandidate
 	totalAvail := 0
 	rows, err := tx.QueryContext(ctx, `
-		SELECT id, available_credits
+		SELECT id, available_credits, source_type
 		FROM credit_grants
 		WHERE user_id = ?
 		  AND status = 'active'
@@ -390,12 +407,16 @@ func (s *Store) ReserveCredits(ctx context.Context, req collegehub.ReserveReques
 	}
 	for rows.Next() {
 		var c grantCandidate
-		if err := rows.Scan(&c.id, &c.avail); err != nil {
+		if err := rows.Scan(&c.id, &c.avail, &c.source); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		cands = append(cands, c)
 		totalAvail += c.avail
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
 	}
 	rows.Close()
 
@@ -407,6 +428,31 @@ func (s *Store) ReserveCredits(ctx context.Context, req collegehub.ReserveReques
 			Required:   price,
 			Available:  totalAvail,
 		}
+	}
+
+	// Apply one shared spending ceiling to the trial portions only. A paid
+	// batch later in the normal priority order can cover the difference.
+	var usage *DailyTrialUsage
+	left := 0
+	for i := range cands {
+		c := &cands[i]
+		if c.source != "trial_gift" {
+			continue
+		}
+		if usage == nil {
+			u, err := dailyTrialUsage(ctx, tx, now)
+			if err != nil {
+				return nil, err
+			}
+			usage, left = &u, u.Remaining
+		}
+		allowed := min(left, c.avail)
+		totalAvail -= c.avail - allowed
+		c.avail = allowed
+		left -= allowed
+	}
+	if totalAvail < price {
+		return nil, dailyLimitError(*usage)
 	}
 
 	resID := newID("res")
@@ -423,6 +469,9 @@ func (s *Store) ReserveCredits(ctx context.Context, req collegehub.ReserveReques
 			break
 		}
 		take := c.avail
+		if take == 0 {
+			continue
+		}
 		if take > remaining {
 			take = remaining
 		}

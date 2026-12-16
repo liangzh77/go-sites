@@ -169,6 +169,19 @@ CREATE TABLE IF NOT EXISTS device_trial_claims (
 );
 CREATE INDEX IF NOT EXISTS idx_hub_trial_fp ON device_trial_claims(fp_hash);
 
+-- Guest searches consume the same lifetime offer as registration. Store
+-- only the query digest, never a visitor's raw search terms.
+CREATE TABLE IF NOT EXISTS guest_radar_usage (
+	device_id  TEXT NOT NULL REFERENCES devices(id),
+	fp_hash    TEXT NOT NULL,
+	query_hash TEXT NOT NULL,
+	credits    INTEGER NOT NULL CHECK (credits >= 0),
+	used_at    INTEGER NOT NULL,
+	PRIMARY KEY (device_id, query_hash, used_at)
+);
+CREATE INDEX IF NOT EXISTS idx_guest_radar_fp ON guest_radar_usage(fp_hash);
+CREATE INDEX IF NOT EXISTS idx_guest_radar_time ON guest_radar_usage(used_at);
+
 CREATE TABLE IF NOT EXISTS user_sessions (
 	token_hash TEXT PRIMARY KEY,
 	user_id    TEXT NOT NULL REFERENCES users(id),
@@ -243,6 +256,7 @@ CREATE TABLE IF NOT EXISTS credit_reservations (
 	finalized_at   INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_hub_res_user ON credit_reservations(user_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hub_res_finalized ON credit_reservations(status, finalized_at);
 
 CREATE TABLE IF NOT EXISTS credit_reservation_items (
 	id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -409,7 +423,11 @@ func (s *Store) seedDefaults(ctx context.Context) error {
 	}
 	defer tx.Rollback()
 
-	// Default trial gift: 300 permanent credits (credit unit is 1 fen: 1 CNY = 100 credits).
+	// Issuance per device and site-wide daily consumption are independent.
+	if _, err := tx.ExecContext(ctx, `
+		INSERT OR IGNORE INTO hub_settings (key, value, updated_at) VALUES ('daily_trial_limit', '1000', ?)`, now); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT OR IGNORE INTO hub_settings (key, value, updated_at) VALUES ('trial_gift_credits', '300', ?)`, now); err != nil {
 		return err

@@ -8,22 +8,23 @@ import (
 )
 
 type AdminUserRow struct {
-	ID                 string                          `json:"id"`
-	Email              string                          `json:"email"`
-	Status             string                          `json:"status"`
-	TrialClaimed       bool                            `json:"trialClaimed"`
-	AvailableCredits   int                             `json:"availableCredits"`
-	MonthlyCredits     int                             `json:"monthlyCredits"`
-	PermanentCredits   int                             `json:"permanentCredits"`
-	FrozenCredits      int                             `json:"frozenCredits"`
-	TotalSpentCredits  int                             `json:"totalSpentCredits"`
-	Subscription       *collegehub.SubscriptionSummary `json:"subscription,omitempty"`
-	CreatedAtUnix      int64                           `json:"createdAtUnix"`
-	CreatedAtBJ        string                          `json:"createdAtBj"`
-	LastSeenAtUnix     int64                           `json:"lastSeenAtUnix"`
+	ID                string                          `json:"id"`
+	Email             string                          `json:"email"`
+	Status            string                          `json:"status"`
+	TrialClaimed      bool                            `json:"trialClaimed"`
+	AvailableCredits  int                             `json:"availableCredits"`
+	MonthlyCredits    int                             `json:"monthlyCredits"`
+	PermanentCredits  int                             `json:"permanentCredits"`
+	FrozenCredits     int                             `json:"frozenCredits"`
+	TotalSpentCredits int                             `json:"totalSpentCredits"`
+	Subscription      *collegehub.SubscriptionSummary `json:"subscription,omitempty"`
+	CreatedAtUnix     int64                           `json:"createdAtUnix"`
+	CreatedAtBJ       string                          `json:"createdAtBj"`
+	LastSeenAtUnix    int64                           `json:"lastSeenAtUnix"`
 }
 
 type AdminOverview struct {
+	DailyTrial           DailyTrialUsage          `json:"dailyTrial"`
 	TotalUsers           int                      `json:"totalUsers"`
 	ActiveUsers          int                      `json:"activeUsers"`
 	DeactivatedUsers     int                      `json:"deactivatedUsers"`
@@ -93,7 +94,12 @@ func (s *Store) SearchAdminUsers(ctx context.Context, query string, limit int) (
 
 func (s *Store) GetAdminOverview(ctx context.Context) (*AdminOverview, error) {
 	now := s.Now().Unix()
+	usage, err := dailyTrialUsage(ctx, s.db, now)
+	if err != nil {
+		return nil, err
+	}
 	ov := &AdminOverview{
+		DailyTrial:       usage,
 		TrialGiftCredits: s.GetTrialGiftCredits(ctx),
 	}
 	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&ov.TotalUsers)
