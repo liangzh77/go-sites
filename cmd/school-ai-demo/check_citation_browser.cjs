@@ -91,17 +91,21 @@ async function waitHTTP(url, timeoutMs = 15000) {
 (async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'citation-e2e.'));
   const binPath = path.join(tmpDir, 'school-ai-demo');
+  const hubBinPath = path.join(tmpDir, 'college-hub');
   const dataDir = path.join(tmpDir, 'data');
+  const hubDataDir = path.join(tmpDir, 'hub-data');
   const profile = path.join(tmpDir, 'chrome-profile');
   const docxPath = path.join(tmpDir, 'sample-paper.docx');
   fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(hubDataDir, { recursive: true });
   fs.mkdirSync(profile, { recursive: true });
   fs.writeFileSync(docxPath, createMinimalDocxBuffer(
     '[1] Zawacki-Richter O, et al. Systematic review of research on artificial intelligence applications in higher education. Int J Educ Technol High Educ, 2019. DOI:10.1186/s41239-019-0171-0'
   ));
 
-  // Build real Go binary to /tmp so git workspace remains clean.
+  // Build real Go binaries to /tmp so git workspace remains clean.
   execFileSync(goBin, ['build', '-o', binPath, './cmd/school-ai-demo'], { cwd: repoRoot, stdio: 'inherit' });
+  execFileSync(goBin, ['build', '-o', hubBinPath, './cmd/college/college-hub'], { cwd: repoRoot, stdio: 'inherit' });
 
   let aiCallCount = 0;
   // Mock AI + Academic DB server.
@@ -234,12 +238,31 @@ async function waitHTTP(url, timeoutMs = 15000) {
   await new Promise(r => mockServer.listen(0, '127.0.0.1', r));
   const mockOrigin = `http://127.0.0.1:${mockServer.address().port}`;
 
-  // Pick a free port for school-ai-demo.
-  const portProbe = http.createServer();
-  await new Promise(r => portProbe.listen(0, '127.0.0.1', r));
-  const appPort = portProbe.address().port;
-  await new Promise(r => portProbe.close(r));
+  // Pick free ports for college-hub and school-ai-demo.
+  const getFreePort = async () => {
+    const p = http.createServer();
+    await new Promise(r => p.listen(0, '127.0.0.1', r));
+    const port = p.address().port;
+    await new Promise(r => p.close(r));
+    return port;
+  };
+  const hubPort = await getFreePort();
+  const appPort = await getFreePort();
+  const hubOrigin = `http://127.0.0.1:${hubPort}`;
   const appOrigin = `http://127.0.0.1:${appPort}`;
+  const internalToken = 'citation-e2e-internal-token';
+
+  const hubProc = spawn(hubBinPath, [], {
+    env: {
+      ...process.env,
+      COLLEGE_ADDR: `127.0.0.1:${hubPort}`,
+      COLLEGE_DB_PATH: path.join(hubDataDir, 'college_hub.db'),
+      COLLEGE_INTERNAL_TOKEN: internalToken,
+      COLLEGE_ADMIN_PASSWORD: 'e2e-admin-password',
+      COLLEGE_PRODUCTION: 'false',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 
   const appProc = spawn(binPath, [], {
     env: {
@@ -248,6 +271,8 @@ async function waitHTTP(url, timeoutMs = 15000) {
       SCHOOL_AI_DEMO_BASE_PATH: '/ai-demo',
       SCHOOL_AI_DEMO_DATA_DIR: dataDir,
       SCHOOL_AI_DAILY_LIMIT: '2',
+      COLLEGE_HUB_URL: hubOrigin,
+      COLLEGE_INTERNAL_TOKEN: internalToken,
       DEEPSEEK_BASE_URL: `${mockOrigin}/v1`,
       DEEPSEEK_API_KEY: 'mock-test-key',
       DEEPSEEK_MODEL: 'mock-deepseek',
@@ -260,6 +285,9 @@ async function waitHTTP(url, timeoutMs = 15000) {
       CITATION_ARXIV_BASE: `${mockOrigin}/arxiv`,
       CITATION_PUBMED_BASE: `${mockOrigin}/pubmed`,
       CITATION_EUROPEPMC_BASE: `${mockOrigin}/europepmc`,
+      OPENALEX_API_KEY: '',
+      WFDATA_APP_KEY: '',
+      BAIDU_QIANFAN_API_KEY: '',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -267,7 +295,32 @@ async function waitHTTP(url, timeoutMs = 15000) {
   let chrome;
   let ws;
   try {
+    await waitHTTP(`${hubOrigin}/health`);
     await waitHTTP(`${appOrigin}/ai-demo/health`);
+
+    // Pre-register a unified test user on college-hub so they start with 30 permanent trial credits.
+    const regSend = await fetch(`${hubOrigin}/api/auth/send-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-FP': '1111222233334444' },
+      body: JSON.stringify({ email: 'e2e-cit@univ.edu', purpose: 'register' }),
+    }).then(r => r.json());
+    assert(regSend.ok && regSend.devCode, 'send-code for registration failed: ' + JSON.stringify(regSend));
+    const regResp = await fetch(`${hubOrigin}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-FP': '1111222233334444' },
+      body: JSON.stringify({ email: 'e2e-cit@univ.edu', code: regSend.devCode, returnTo: '/citation-check/' }),
+    });
+    const regDone = await regResp.json();
+    assert.equal(regDone.ok, true, 'register failed: ' + JSON.stringify(regDone));
+    assert.equal(regDone.trialGranted, 300, 'new user must receive 300 trial credits');
+    const regCookies = (typeof regResp.headers.getSetCookie === 'function' ? regResp.headers.getSetCookie() : [])
+      .map(sc => {
+        const pair = sc.split(';')[0];
+        const idx = pair.indexOf('=');
+        return idx > 0 ? { name: pair.slice(0, idx).trim(), value: pair.slice(idx + 1).trim() } : null;
+      })
+      .filter(c => c && c.value);
+    assert(regCookies.some(c => c.name === 'college_sess'), 'register must issue college_sess cookie');
 
     chrome = spawn(chromeBin, [
       '--headless=new',
@@ -413,7 +466,20 @@ async function waitHTTP(url, timeoutMs = 15000) {
     await key('ArrowUp', 38);
     assert.equal(await ev("document.activeElement.dataset.ref"), '1');
 
-    // 5. Live Workbench: Sample A -> run -> verify meter, cards, feedback draft (uses quota 1/2).
+    // 5. Attach unified SSO cookies from college-hub registration (30 trial credits),
+    //    refresh #college-account-bar, then run Sample A (300 -> 270 credits, quota 1/2).
+    for (const c of regCookies) {
+      await call('Network.setCookie', {
+        name: c.name,
+        value: c.value,
+        url: appOrigin,
+        path: '/',
+        httpOnly: true,
+      });
+    }
+    await ev("window.CollegeAccountBar && window.CollegeAccountBar.refresh()");
+    await wait("document.querySelector('#college-account-bar .cab-credits-num')?.textContent.trim() === '300'");
+
     // The consent checkbox was removed at the user's request; the page sends consent implicitly.
     assert.equal(await ev("document.querySelector('#consent')"), null);
     assert.equal(await ev("document.querySelector('#run').disabled"), true);
@@ -421,6 +487,7 @@ async function waitHTTP(url, timeoutMs = 15000) {
     assert.equal(await ev("document.querySelector('#run').disabled"), false);
     await ev("document.querySelector('#run').click()");
     await wait("document.querySelectorAll('#liveCards .card').length === 3");
+    await wait("document.querySelector('#college-account-bar .cab-credits-num')?.textContent.trim() === '270'");
 
     const liveSummary = await ev(`({
       totalText: document.querySelector('#liveMeter .total').textContent,
@@ -434,7 +501,20 @@ async function waitHTTP(url, timeoutMs = 15000) {
     assert.equal(aiCallCount, 1, 'bibliographic-only check must make exactly 1 AI call');
     assert.equal(await ev("document.querySelectorAll('.said, [data-f=\"quote\"], [data-st=\"quote\"]').length"), 0);
 
-    // 6. Live Workbench: .docx upload check (uses quota 2/2)
+    // The standalone tool and the demo must use the same API, SSO session (27 credits), and counter.
+    await ev("document.querySelector('a[href=\"/citation-check/\"]').click()");
+    await wait("location.pathname === '/citation-check/' && document.querySelector('#modelStatus')?.textContent.includes('核查引擎：')");
+    await wait("document.querySelector('#college-account-bar .cab-credits-num')?.textContent.trim() === '270'");
+    for (const width of [375, 768, 1440]) {
+      await call('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 500 });
+      assert.equal(await ev('document.documentElement.scrollWidth <= window.innerWidth'), true, `workbench overflow at ${width}`);
+    }
+    await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await ev("document.querySelector('#fillA').click()");
+    assert.equal(await ev("document.querySelector('#run').disabled"), false);
+    await ev("document.querySelector('#clear').click()");
+    assert.equal(await ev("document.querySelector('#run').disabled"), true);
+    // 6. Standalone workbench: .docx upload check (270 -> 240 credits, uses quota 2/2)
     await ev("document.querySelector('#tab-file').click()");
     const docNode = await call('DOM.getDocument', { depth: -1 });
     const fileInputNode = await call('DOM.querySelector', { nodeId: docNode.root.nodeId, selector: '#file' });
@@ -442,6 +522,7 @@ async function waitHTTP(url, timeoutMs = 15000) {
     await wait("!document.querySelector('#filechip').hidden");
     await ev("document.querySelector('#run').click()");
     await wait("document.querySelectorAll('#liveCards .card').length === 1 && document.querySelector('#liveMeter .total').textContent.includes('1 条')");
+    await wait("document.querySelector('#college-account-bar .cab-credits-num')?.textContent.trim() === '240'");
     assert.equal(await ev("document.querySelector('#liveCards .card').dataset.verdict"), 'verified');
     // Since daily limit is 2 and 2 checks ran, quota is now spent -> button disabled
     await wait("document.querySelector('#run').disabled && document.querySelector('#run').textContent.includes('用完')");
@@ -449,7 +530,7 @@ async function waitHTTP(url, timeoutMs = 15000) {
     // Also verify direct 429 QUOTA_EXCEEDED UI handling by reloading (status reports remaining=0)
     // and testing POST response directly via fetch.
     const quota429 = await ev(`(async () => {
-      const r = await fetch('../../api/citation-check', {
+      const r = await fetch('/ai-demo/api/citation-check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: '[1] Test 2024', consent: true }),
@@ -459,6 +540,8 @@ async function waitHTTP(url, timeoutMs = 15000) {
     assert.equal(quota429.status, 429);
     assert.equal(quota429.body.code, 'QUOTA_EXCEEDED');
 
+    await ev("document.querySelector('.examples-link').click()");
+    await wait("location.pathname.endsWith('/cases/citation-check/') && location.hash === '#sample' && document.querySelectorAll('#cardList .card').length === 6");
     // 7. Click top-right ← 全部案例 -> returns to #college with zero /api/state requests
     await ev("document.querySelector('.case-nav .case-return').click()");
     await wait("location.pathname.endsWith('/ai-demo/') && location.hash === '#college'");
@@ -467,7 +550,7 @@ async function waitHTTP(url, timeoutMs = 15000) {
     assert.equal(stateRequests, 0, 'returning to #college must not trigger /api/state');
 
     assert.deepEqual(errors, [], 'browser console/runtime errors: ' + errors.join('; '));
-    console.log('PASS citation-check E2E: #college pill/card, 375/768/1440 layout & nav contract, 6 sample cards bidirectional highlight & keyboard nav, live Sample A check, .docx upload check, 429 quota exhaustion, return to #college with 0 /api/state calls, 0 JS errors');
+    console.log('PASS citation-check E2E: catalog, case and standalone workbench at 375/768/1440, samples, keyboard navigation, text and DOCX checks, shared quota, return to #college, 0 JS errors');
   } finally {
     if (ws) ws.close();
     if (chrome && chrome.exitCode === null) {
@@ -478,6 +561,11 @@ async function waitHTTP(url, timeoutMs = 15000) {
     if (appProc && appProc.exitCode === null) {
       const exited = new Promise(r => appProc.once('exit', r));
       appProc.kill('SIGTERM');
+      await exited;
+    }
+    if (hubProc && hubProc.exitCode === null) {
+      const exited = new Promise(r => hubProc.once('exit', r));
+      hubProc.kill('SIGTERM');
       await exited;
     }
     mockServer.close();

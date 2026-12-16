@@ -8,7 +8,8 @@
 <meta name="description" content="论文参考文献核查工具：只贴参考文献就能查，实时联查万方数据 / Crossref / OpenAlex / DOI / PubMed，输出差异证据与核对清单。">
 <link rel="icon" href="../../favicon.svg?v=mark-1" type="image/svg+xml">
 <link rel="stylesheet" href="../../case-nav.css">
-<link rel="stylesheet" href="citation.css?v=3">
+<link rel="stylesheet" href="/citation-check/citation.css?v=3">
+<link rel="stylesheet" href="/citation-check/account-bar.css">
 </head>
 <body id="top">
 
@@ -33,7 +34,8 @@
     </ol>
 
     <div class="hero-cta">
-      <a class="btn btn-ink" href="#workbench">核查参考文献 ↓</a>
+      <a class="btn btn-ink" href="/citation-check/">打开论文引用核查工作台 ↗</a>
+      <a class="btn btn-ghost" href="#workbench">在本页核查 ↓</a>
       <a class="btn btn-ghost" href="#sample">先看一份典型样本 ↓</a>
     </div>
   </section>
@@ -89,10 +91,13 @@
         <h2 id="wbH">实时核查参考文献真伪</h2>
         <p>直接粘贴文末参考文献列表（或 BibTeX），或上传整篇论文文档（自动定位参考文献区，忽略正文内容，不核对正文引述文字）。单次最多核查前 <span id="capItems">15</span> 条文献，文本上限 <span id="capChars">12,000</span> 字。</p>
       </div>
-      <span class="modelstat" id="modelStatus" role="status">
-        <span class="pulse" aria-hidden="true"></span>
-        正在读取核查引擎状态…
-      </span>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:100%;">
+        <div id="college-account-bar"></div>
+        <span class="modelstat" id="modelStatus" role="status">
+          <span class="pulse" aria-hidden="true"></span>
+          正在读取核查引擎状态…
+        </span>
+      </div>
     </div>
 
     <div class="wb">
@@ -168,7 +173,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="citation.js?v=5"></script>
+<script src="/citation-check/account-bar.js"></script>
+<script src="/citation-check/citation.js?v=6"></script>
 <script src="../../case-nav.js"></script>
 </body>
 </html>

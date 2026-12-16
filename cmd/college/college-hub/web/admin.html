@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>运营管理后台 · 科研中心</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg?v=1" />
+  <script>
+    (function () {
+      var p = window.location.pathname;
+      var base = (p === '/college' || p.indexOf('/college/') === 0) ? '/college' : '';
+      window.__COLLEGE_HUB_BASE__ = base;
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.id = 'adminCssLink';
+      link.href = base + '/hub.css';
+      document.head.appendChild(link);
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="../" id="backHubLink">
+        <img class="brand-mark" src="../favicon.svg?v=1" alt="" width="34" height="34" />
+        <span class="brand-text">运营管理后台</span>
+      </a>
+      <div class="topbar-user" id="adminTopActions">
+        <a class="btn btn-sm" href="../" id="backHubBtn">返回聚合站</a>
+        <button type="button" class="btn btn-sm" id="btnAdminLogout" hidden>退出后台</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="wrap wrap-admin" id="adminRoot">
+      <div class="card auth-shell" id="adminLoginCard">
+        <h2>管理员身份验证</h2>
+        <p class="card-sub">请输入 <code>COLLEGE_ADMIN_PASSWORD</code> 登录统一运营后台。</p>
+        <div id="adminLoginErr" class="alert alert-danger" hidden></div>
+        <div class="field">
+          <label for="adminPass">管理员密码</label>
+          <input id="adminPass" class="input" type="password" autocomplete="current-password">
+        </div>
+        <button type="button" class="btn btn-primary" id="btnAdminLogin" style="width:100%;">登录运营后台</button>
+      </div>
+      <div id="adminDashboard" hidden></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var base = window.__COLLEGE_HUB_BASE__ || '';
+      document.getElementById('backHubLink').href = base + '/';
+      document.getElementById('backHubBtn').href = base + '/';
+      var s = document.createElement('script');
+      s.src = base + '/admin.js';
+      document.body.appendChild(s);
+    })();
+  </script>
+</body>
+</html>

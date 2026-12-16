@@ -1,0 +1,564 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   高校科研工具中心 · 与 Figure Studio 同一套「Editorial Scientific Atelier」
+   Paper Ivory · Slate Ink · Deep Botanical Teal · Warm Amber Gold
+   ═══════════════════════════════════════════════════════════════════════ */
+:root {
+  color-scheme: light;
+  --bg: #f3f0e8;
+  --surface: #fffdf7;
+  --surface-soft: #ece7da;
+  --border: #e2dbc9;
+  --border-strong: #c9bfa6;
+  --fg: #1e2a2e;
+  --muted: #4a585e;
+  --accent: #0e5f55;
+  --accent-hover: #14776a;
+  --accent-soft: rgba(14, 95, 85, 0.085);
+  --accent-fg: #f6fbf9;
+  /* 数字语义：钱 = 墨青，积分 = 琥珀金，全站一致 */
+  --money: #0b544b;
+  --credit: #96690f;
+  --ok: #2e7d52;
+  --ok-soft: rgba(46, 125, 82, 0.11);
+  --warn: #96690f;
+  --warn-soft: rgba(154, 107, 18, 0.11);
+  --danger: #b23a2c;
+  --danger-soft: rgba(178, 58, 44, 0.09);
+  --radius: 14px;
+  --shadow: 0 2px 6px rgba(38, 32, 18, 0.06), 0 14px 34px -12px rgba(38, 32, 18, 0.16);
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --bg: #0a0d0f;
+    --surface: #11161a;
+    --surface-soft: #1a2126;
+    --border: #232c32;
+    --border-strong: #37434c;
+    --fg: #e8ebe9;
+    --muted: #adbabf;
+    --accent: #33c6b2;
+    --accent-hover: #55dcc7;
+    --accent-soft: rgba(51, 198, 178, 0.12);
+    --accent-fg: #06201b;
+    --money: #4fd6c2;
+    --credit: #d9b269;
+    --ok: #46b981;
+    --ok-soft: rgba(70, 185, 129, 0.13);
+    --warn: #d9b269;
+    --warn-soft: rgba(217, 178, 105, 0.13);
+    --danger: #e06a58;
+    --danger-soft: rgba(224, 106, 88, 0.13);
+    --shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 32px 72px -20px rgba(0, 0, 0, 0.7);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  line-height: 1.55;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, .brand {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+h1 { font-weight: 700; letter-spacing: -0.02em; }
+h2, h3 { font-weight: 650; }
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+/* ── 数字语义：钱永远是墨青 + ¥，积分永远是琥珀金 + ✦ ────────────── */
+.n-money, .n-credit {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.n-money { color: var(--money); }
+.n-money::before { content: "¥"; font-weight: 600; opacity: 0.8; margin-right: 1px; }
+.n-credit { color: var(--credit); }
+.n-credit::before { content: "✦"; font-family: var(--font-sans, -apple-system, "PingFang SC", sans-serif); font-weight: 600; opacity: 0.85; margin-right: 2px; }
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.wrap {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg);
+  font-weight: 700;
+  font-size: 16px;
+}
+.brand:hover { text-decoration: none; }
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  flex: none;
+  display: block;
+}
+.brand-text { letter-spacing: -0.01em; }
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.nav a, .nav button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.nav a:hover, .nav button:hover {
+  background: var(--surface-soft);
+  color: var(--fg);
+  text-decoration: none;
+}
+.nav a.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.main {
+  padding: 28px 0 64px;
+}
+
+.hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px;
+  box-shadow: var(--shadow);
+  margin-bottom: 24px;
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 24px;
+  align-items: center;
+}
+
+.hero h1 {
+  margin: 0 0 8px;
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.25;
+}
+.hero p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+
+.balance-card {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+.balance-label { font-size: 12.5px; color: var(--muted); }
+.balance-big {
+  font-size: 36px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  margin: 4px 0 10px;
+}
+.balance-meta {
+  display: grid;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.balance-meta strong { color: var(--fg); }
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+/* 运营后台需要容纳多列表格：加宽画布并改用单列堆叠，避免表格内出现横向滚动条 */
+.wrap-admin { max-width: 1480px; }
+.wrap-admin .grid-2 { grid-template-columns: minmax(0, 1fr); }
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: var(--shadow);
+}
+.card h2, .card h3 { margin: 0 0 8px; }
+.card-sub { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+.tool-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+/* Match the wordmarks in each workspace header, including their distinct serif stacks. */
+.tool-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+.tb-txt { display: flex; flex-direction: column; min-width: 0; }
+.tb-title { font-weight: 700; white-space: nowrap; }
+.tb-sub {
+  color: #7d8a90;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tb-citation-check {
+  color: #252820;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  line-height: 1.15;
+}
+.tb-citation-check .brand-mark { width: 30px; height: 30px; }
+.tb-citation-check .tb-title {
+  font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif;
+  font-size: 16.5px;
+  letter-spacing: -0.005em;
+}
+.tb-citation-check .tb-sub { font-size: 11px; letter-spacing: 0.1em; color: #676b62; }
+
+.tb-nsfc-radar .brand-mark { width: 24px; height: 24px; border-radius: 0; color: #0e5f55; }
+.tb-nsfc-radar .tb-title {
+  font: 700 15.5px/1.2 Georgia, "Songti SC", "STSong", "Noto Serif SC", serif;
+  letter-spacing: 0.01em;
+}
+.tb-nsfc-radar .tb-sub {
+  font: 600 10.5px/1.1 ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+
+.tb-figure-studio { gap: 12px; }
+.tb-figure-studio .brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  filter: drop-shadow(0 2px 5px rgba(8, 56, 50, 0.22));
+  transition: transform 0.2s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.tb-figure-studio:hover .brand-mark { transform: scale(1.05); }
+.tb-figure-studio .tb-title {
+  font: 700 17px/1.2 "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
+  letter-spacing: 0.015em;
+}
+.tb-figure-studio .tb-sub { font-size: 11px; letter-spacing: 0.12em; margin-top: 1px; }
+
+.tb-poster-studio .brand-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: #0e5f55;
+  color: white;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+}
+.tb-poster-studio .tb-txt { line-height: 1.2; }
+.tb-poster-studio .tb-title {
+  font-family: Georgia, "Source Serif 4", "Noto Serif SC", "Songti SC", "STSong", serif;
+  font-size: 16.5px;
+  letter-spacing: -0.01em;
+}
+.tb-poster-studio .tb-sub { font-size: 11.5px; }
+
+@media (prefers-color-scheme: dark) {
+  /* Citation Check only has a light theme. Keep its lettering readable on dark cards. */
+  .tb-citation-check { color: var(--fg); }
+  .tb-citation-check .tb-sub { color: var(--muted); }
+  .tb-nsfc-radar { color: #e7ebf2; }
+  .tb-nsfc-radar .brand-mark { color: #8fb2f0; }
+  .tb-nsfc-radar .tb-sub { color: #6e7c91; }
+  .tb-figure-studio .tb-sub { color: #78868d; }
+  .tb-poster-studio { color: #e7ecf4; }
+  .tb-poster-studio .brand-mark { background: #82aaff; color: #0b111a; }
+  .tb-poster-studio .tb-sub { color: #66758c; }
+}
+.tool-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(154, 107, 18, 0.1);
+  color: var(--credit);
+  white-space: nowrap;
+}
+.tool-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.tool-est { font-size: 12.5px; color: var(--muted); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--surface-soft); text-decoration: none; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.btn-sm { padding: 6px 11px; font-size: 12.5px; }
+
+.field { margin-bottom: 14px; }
+.field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+.input, .select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--fg);
+  font-size: 14px;
+}
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.row-nowrap { display: flex; gap: 10px; align-items: center; }
+
+.alert {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  margin-bottom: 14px;
+  line-height: 1.55;
+}
+.alert-info { background: var(--accent-soft); color: var(--accent); }
+.alert-ok { background: var(--ok-soft); color: var(--ok); }
+.alert-warn { background: var(--warn-soft); color: var(--warn); }
+.alert-danger { background: var(--danger-soft); color: var(--danger); }
+.alert[hidden] { display: none; }
+
+.auth-shell {
+  max-width: 480px;
+  margin: 12px auto;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th, td {
+  text-align: left;
+  padding: 10px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+th {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.delta-pos { color: var(--ok); font-weight: 700; }
+.delta-neg { color: var(--danger); font-weight: 700; }
+
+.price-tag {
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0;
+}
+.price-tag { display: flex; align-items: baseline; gap: 2px; }
+.price-tag small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.price-money { font-size: 28px; }
+/* 积分数字与金额同等醒目，但用琥珀金区分 */
+.price-credits { margin-left: 12px; font-size: 24px; }
+.price-credits small { font-size: 13px; font-weight: 600; color: var(--credit); opacity: 0.85; }
+.badge.credit-badge {
+  font-size: 13px;
+  background: rgba(154, 107, 18, 0.12);
+  border: 1px solid rgba(154, 107, 18, 0.34);
+  color: var(--fg);
+}
+.badge.credit-badge .n-credit { font-size: 15px; color: var(--credit); }
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.badge-ok { background: var(--ok-soft); color: var(--ok); }
+.badge-warn { background: var(--warn-soft); color: var(--warn); }
+.badge-danger { background: var(--danger-soft); color: var(--danger); }
+.badge-soft { background: var(--surface-soft); color: var(--muted); }
+
+.kpi-num { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 4px; }
+
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-bg[hidden] { display: none; }
+.modal-box {
+  width: min(460px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 20px 0 36px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* 运营后台入口只给管理员用：固定在右下角，淡化到接近背景 */
+.admin-corner {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  z-index: 40;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--muted) 62%, transparent);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.admin-corner:hover,
+.admin-corner:focus-visible {
+  color: var(--muted);
+  background: var(--surface);
+  border-color: var(--border);
+  text-decoration: none;
+}
+@media (max-width: 640px) {
+  .admin-corner { right: 10px; bottom: 8px; padding: 4px 8px; font-size: 11px; }
+}
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: 1fr; }
+  .grid-3 { grid-template-columns: 1fr; }
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .wrap { padding: 0 14px; }
+  .grid-2 { grid-template-columns: 1fr; }
+  .grid-4 { grid-template-columns: 1fr; }
+  .card, .hero { padding: 18px; }
+}
+
+/* 深色/主题色底上的积分数字改用浅金，保持可读 */
+.btn-primary .n-credit { color: #ffe6a8; }

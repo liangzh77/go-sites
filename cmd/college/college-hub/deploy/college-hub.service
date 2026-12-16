@@ -1,0 +1,23 @@
+[Unit]
+Description=College Hub Unified Account, Credits & SaaS Portal (Go + SQLite WAL)
+After=network.target
+
+[Service]
+Type=simple
+User=college-hub
+Group=college-hub
+WorkingDirectory=/srv/apps/college-hub/shared
+EnvironmentFile=/srv/apps/college-hub/shared/config.env
+ExecStart=/srv/apps/college-hub/current/college-hub --mode=server --addr=127.0.0.1:9060 --hub-db=/srv/apps/college-hub/shared/data/college_hub.db
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/apps/college-hub/shared
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

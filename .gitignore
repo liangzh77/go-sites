@@ -29,12 +29,22 @@ cmd/school-essay-demo/*.env
 # Poster Studio local build output and runtime data
 /poster-studio
 /poster-studio-data/
-cmd/poster-studio/poster-studio
-cmd/poster-studio/poster-studio-data/
-cmd/poster-studio/*.env
+cmd/college/poster-studio/poster-studio
+cmd/college/poster-studio/poster-studio-data/
+cmd/college/poster-studio/*.env
 
 # Figure Studio local build output and runtime data
 /figure-studio
 /.figure-studio-data/
-cmd/figure-studio/figure-studio
-cmd/figure-studio/*.env
+cmd/college/figure-studio/figure-studio
+cmd/college/figure-studio/*.env
+
+# College suite local credentials, build output and caches
+/.college-hub-data/
+/college-hub
+/nsfc-radar
+cmd/college/college-hub/college-hub
+cmd/college/college-hub/.college-hub-data/
+cmd/college/nsfc-radar/nsfc-radar
+cmd/college/**/*.env
+cmd/college/**/__pycache__/

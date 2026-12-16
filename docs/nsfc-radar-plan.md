@@ -23,7 +23,7 @@
 
 ## 二、部署架构与路由规划（遵循 `go-sites` 单机轻量架构规范）
 
-- **代码目录**：`cmd/nsfc-radar/`（零 CGO 单文件 Go 二进制，内嵌前端 `web/*` 与初始真实数据种子 `seed/*`）。
+- **代码目录**：`cmd/college/nsfc-radar/`（零 CGO 单文件 Go 二进制，内嵌前端 `web/*` 与初始真实数据种子 `seed/*`）。
 - **数据库**：SQLite + WAL（生产路径 `/srv/apps/nsfc-radar/shared/data/nsfc_radar.db`），支持全文关键词检索、多条件组合过滤与增量 `UPSERT` 去重。
 - **进程管理**：`systemd` 单元 `nsfc-radar.service`，监听 `127.0.0.1:9052`。
 - **Caddy 路由**（写入 `Caddyfile` 的 `main_site_routes`）：

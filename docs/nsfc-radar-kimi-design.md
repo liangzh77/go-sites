@@ -664,9 +664,9 @@ async function search(){
 
 | 文件 | 内容 |
 |---|---|
-| `cmd/nsfc-radar/web/index.html` | 单页骨架 + head 防 FOUC 内联脚本 |
-| `cmd/nsfc-radar/web/radar.css` | tokens + 双主题 + 全部组件 + 响应式 + reduced-motion |
-| `cmd/nsfc-radar/web/radar.js` | 状态机、API 层、主题、Strip 渲染、四层列表、破译抽屉、同步胶囊 |
+| `cmd/college/nsfc-radar/web/index.html` | 单页骨架 + head 防 FOUC 内联脚本 |
+| `cmd/college/nsfc-radar/web/radar.css` | tokens + 双主题 + 全部组件 + 响应式 + reduced-motion |
+| `cmd/college/nsfc-radar/web/radar.js` | 状态机、API 层、主题、Strip 渲染、四层列表、破译抽屉、同步胶囊 |
 | 内联 SVG | Logo 雷达图标、搜索、刷新、外链、DOI 图标（stroke 1.6 圆角端点） |
 
 以上设计基于 `docs/nsfc-radar-plan.md` 既有 API 契约，无新增框架依赖，可直接进入开发整合阶段。

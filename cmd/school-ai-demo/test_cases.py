@@ -7,6 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
+CITATION_WEB = ROOT.parent / 'college' / 'citation-check' / 'web'
+COLLEGE_HUB_WEB = ROOT.parent / 'college' / 'college-hub' / 'web'
 
 def fixture(name):
     return json.loads((ROOT / 'cases' / (name+'-demo.json')).read_text())
@@ -48,12 +50,20 @@ class CasesTest(unittest.TestCase):
         self.assertIsNone(d['expected_v1_draft']['production_complete_on'])
 
     def test_local_assets_and_no_old_links(self):
-        for path in WEB.rglob('*.html'):
+        for path in [*WEB.rglob('*.html'), CITATION_WEB / 'index.html']:
             p=Links();p.feed(path.read_text())
             for link in p.links:
                 self.assertNotIn('/school-ai-demo/',link)
                 if link.startswith(('https:','http:','#','data:')) or link == './admin/': continue
-                target=(path.parent/link.split('?')[0].split('#')[0]).resolve()
+                resource = link.split('?')[0].split('#')[0]
+                if resource.startswith('/citation-check/'):
+                    target = CITATION_WEB / resource.removeprefix('/citation-check/')
+                elif resource.startswith('/college/'):
+                    target = COLLEGE_HUB_WEB / resource.removeprefix('/college/')
+                elif resource.startswith('/ai-demo/'):
+                    target = WEB / resource.removeprefix('/ai-demo/')
+                else:
+                    target = (path.parent / resource).resolve()
                 self.assertTrue(target.exists(),str(target))
         for path in WEB.rglob('*.js'):
             self.assertNotIn('/school-ai-demo/api/',path.read_text())
@@ -91,7 +101,12 @@ class CasesTest(unittest.TestCase):
 
     def test_citation_check_page_structure_and_copy(self):
         page = (WEB / 'cases' / 'citation-check' / 'index.html').read_text()
-        js = (WEB / 'cases' / 'citation-check' / 'citation.js').read_text()
+        js = (CITATION_WEB / 'citation.js').read_text()
+        self.assertIn('href="/citation-check/"', page)
+        workbench = (CITATION_WEB / 'index.html').read_text()
+        for text in ['id="srcText"', 'id="file"', 'id="run"', 'id="liveResult"',
+                     'src="./brand.svg"', 'id="college-account-bar"', 'href="/ai-demo/cases/citation-check/#boundary"']:
+            self.assertIn(text, workbench)
         for text in [
             'href="../../#college"',
             'src="../../logo.svg"',

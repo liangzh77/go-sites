@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN" data-demo-base="/ai-demo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f6">
+  <title>论文引用核查 · 参考文献核查工作台</title>
+  <meta name="description" content="粘贴参考文献或上传论文，逐条比对题名、作者、年份、期刊和 DOI，查看原始记录并复制待复核清单。">
+  <link rel="icon" href="./brand.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="citation.css">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="account-bar.css">
+</head>
+<body>
+  <header class="toolbar">
+    <nav class="desk" aria-label="工具导航" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <a class="home" href="./" aria-label="论文引用核查 首页">
+          <img class="home-logo" src="./brand.svg" width="30" height="30" alt="">
+          <span class="home-txt">
+            <span class="home-title">论文引用核查</span>
+            <span class="home-sub">Citation Check</span>
+          </span>
+        </a>
+        <a class="guide" href="/ai-demo/cases/citation-check/#boundary">核查说明</a>
+      </div>
+      <div id="college-account-bar"></div>
+    </nav>
+  </header>
+  <main class="desk" id="workbench">
+    <h1>核查参考文献</h1>
+    <p class="lead">逐条比对题名、作者、年份、期刊和 DOI，生成可复制的复核清单。</p>
+
+    <div class="workspace">
+      <section class="wb" aria-label="提交参考文献">
+        <div class="wb-tabs" role="tablist" aria-label="输入方式">
+          <button class="wb-tab" role="tab" id="tab-paste" aria-selected="true" aria-controls="panel-paste">粘贴参考文献</button>
+          <button class="wb-tab" role="tab" id="tab-file" aria-selected="false" aria-controls="panel-file" tabindex="-1">上传文档</button>
+        </div>
+        <div class="wb-body">
+          <div id="panel-paste" role="tabpanel" aria-labelledby="tab-paste">
+            <div class="samples-bar">
+              <span>填入示例</span>
+              <button id="fillA">DOI 错配</button>
+              <button id="fillB">中文期刊</button>
+              <button id="fillC">中英混排</button>
+            </div>
+            <textarea class="ta" id="srcText" aria-label="参考文献列表或 BibTeX" maxlength="12000" spellcheck="false"
+              placeholder="在这里粘贴文末参考文献列表或 BibTeX，保留原始编号即可。&#10;&#10;[1] LeCun Y, Bengio Y, Hinton G. Deep learning. Nature, 2015, 521: 436–444. DOI: 10.1038/nature14539"></textarea>
+            <div class="ta-count"><span id="charN">0</span> / <span id="charMax">12000</span> 字</div>
+          </div>
+          <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
+            <div class="drop" id="drop">
+              <label class="file-pick" for="file">选择文档<input type="file" id="file" class="sr-only" accept=".docx,.txt,.md,.bib"></label>
+              或将文件拖到这里
+              <div class="drop-sub">支持 DOCX、TXT、MD 和 BIB，最大 4 MB</div>
+            </div>
+            <div class="filechip" id="filechip" hidden>
+              <span class="fname" id="fname"></span>
+              <span class="sz" id="fsize"></span>
+              <button class="mini" id="fremove">移除</button>
+            </div>
+          </div>
+          <div class="submit-row">
+            <button class="btn btn-ink" id="run" disabled>开始核查文献</button>
+            <button class="btn btn-ghost" id="clear">清空</button>
+            <span class="limits">每次最多核查前 <span id="capItems">15</span> 条</span>
+          </div>
+          <p id="runStat" class="runstat" role="status"></p>
+        </div>
+      </section>
+
+      <aside aria-labelledby="example-title">
+        <h2 id="example-title">比对示例</h2>
+        <div class="example">
+          <p class="finding">DOI 与题名不符</p>
+          <p class="field">引用中的题名</p>
+          <p class="paper-title" lang="en">Generative AI and college writing: a multi-campus study</p>
+          <p class="field">该 DOI 对应的论文</p>
+          <p class="paper-title" lang="en">Deep learning</p>
+          <p class="source">LeCun Y, Bengio Y, Hinton G.<br>Nature, 2015</p>
+          <a class="doi" href="https://doi.org/10.1038/nature14539" target="_blank" rel="noopener noreferrer">10.1038/nature14539 ↗</a>
+        </div>
+        <a class="examples-link" href="/ai-demo/cases/citation-check/#sample">查看全部 6 条示例 →</a>
+      </aside>
+    </div>
+    <section class="result" id="liveResult" aria-label="核查结果" aria-live="polite"></section>
+    <footer>
+      <span class="modelstat" id="modelStatus" role="status">正在读取核查引擎状态…</span>
+      <p>数据库收录范围有限。遇到未检出或字段差异，请对照原文和出版记录复核。</p>
+    </footer>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="account-bar.js"></script>
+  <script src="citation.js"></script>
+</body>
+</html>

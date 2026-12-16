@@ -7,11 +7,12 @@ base=${1:-HEAD^} # commit whose Caddyfile/data.js must match production
 host=${AI_DEMO_SSH_HOST:-root@49.232.129.114}
 key=${AI_DEMO_SSH_KEY:-$HOME/.ssh/keychain_deploy_ed25519}
 ssh_opts=(-i "$key" -o BatchMode=yes -o ConnectTimeout=15)
-git diff --quiet HEAD -- Caddyfile data.js cmd/school-ai-demo docs/ai-demo-deployment.md
+git diff --quiet HEAD -- Caddyfile data.js cmd/school-ai-demo cmd/college/citation-check/web docs/ai-demo-deployment.md
 id="$(date +%Y%m%d-%H%M%S)-${commit:0:10}"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git archive "$commit:cmd/school-ai-demo/web" | gzip >"$tmp/web.tar.gz"
+git archive "$commit:cmd/college/citation-check/web" | gzip >"$tmp/citation.tar.gz"
 git show "$commit:Caddyfile" >"$tmp/site.caddy"
 git show "$commit:data.js" >"$tmp/data.js"
 git show "$base:Caddyfile" >"$tmp/expected-site.caddy"
@@ -37,6 +38,11 @@ cp -a "$nav" "$backup/data.js"
 printf '%s\n' "$old" >"$backup/previous-target"
 printf '%s\n' "$commit" >"$backup/commit"
 tar -xzf "$stage/web.tar.gz" --no-same-owner -C "$release"
+mkdir "$release/citation-check"
+tar -xzf "$stage/citation.tar.gz" --no-same-owner -C "$release/citation-check"
+for asset in citation.css citation.js; do
+  ln "$release/citation-check/$asset" "$release/cases/citation-check/$asset"
+done
 printf '%s\n' "$commit" >"$release/REVISION"
 chmod -R a+rX "$release"
 caddy validate --config "$stage/site.caddy" --adapter caddyfile
@@ -59,6 +65,9 @@ fi
 for path in '' cases/auto-video-editing/ cases/ai-team-transformation/ cases/manufacturing-training/ cases/dmv-automation/ cases/litigation-workflow/ cases/influencer-pipeline/ cases/logistics-loading/ cases/spec-coding/ cases/ecommerce-inventory-ads/ cases/trade-local-agent/ cases/industrial-procurement/ cases/customer-email/ cases/quotation/ cases/order-validation/ cases/vat-reconciliation/ cases/lesson-plan/ cases/essay-review/ cases/math-review/ cases/citation-check/ cases/nsfc-radar/ cases/figure-studio/ cases/poster-studio/ cases/motion-studio/ cases/pop-sticker-studio/ cases/ink-story-film/ cases/guizang-ppt-skill/ cases/chujiao/ app.css app.js case-nav.js cases.css cases.js favicon.svg logo.svg api/state api/templates/enrollment api/essay-review/status api/math-review/status api/citation-check/status; do
   echo "Checking /ai-demo/$path"
   curl --retry 2 -fsS -o /dev/null "https://liangz77.cn/ai-demo/$path"
+done
+for asset in '' citation.css citation.js studio.css account-bar.css account-bar.js; do
+  curl --retry 2 -fsS -o /dev/null "https://liangz77.cn/citation-check/$asset"
 done
 [ "$(curl -fsS https://liangz77.cn/ai-demo/REVISION)" = "$commit" ]
 [ "$(curl -s -o /dev/null -w '%{http_code}' https://liangz77.cn/ai-demo/missing-case/)" = 404 ]

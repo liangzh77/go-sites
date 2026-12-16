@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>科研中心</title>
+  <meta name="description" content="科研中心：高校科研 SaaS 工具聚合：统一账号单点登录、一份积分余额通用论文引用核查、国自然选题雷达、科研插画与学术海报四大工作台。">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=1" />
+  <script>
+    (function () {
+      var p = window.location.pathname;
+      var base = (p === '/college' || p.indexOf('/college/') === 0) ? '/college' : '';
+      window.__COLLEGE_HUB_BASE__ = base;
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.id = 'hubCssLink';
+      link.href = base + '/hub.css';
+      document.head.appendChild(link);
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./" data-route="/">
+        <img class="brand-mark" src="./favicon.svg?v=1" alt="" width="34" height="34" />
+        <span class="brand-text">科研中心</span>
+      </a>
+      <nav class="nav" aria-label="主导航" id="mainNav">
+        <a href="./" data-route="/">工具大厅</a>
+        <a href="./billing" data-route="/billing">充值与订阅</a>
+        <a href="./account" data-route="/account">我的账户</a>
+        <a href="./ledger" data-route="/ledger">账单与明细</a>
+      </nav>
+      <div class="topbar-user" id="topbarUser"></div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="wrap" id="appRoot">
+      <div class="card"><p class="card-sub">正在加载科研工具中心…</p></div>
+    </div>
+  </main>
+
+  <div class="modal-bg" id="payModal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">
+      <h3 id="payModalTitle">收银台订单</h3>
+      <div id="payModalBody"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="wrap">
+      科研中心 · 1 分钱 = 1 积分
+    </div>
+  </footer>
+
+  <a class="admin-corner" id="adminCorner" href="./admin/" title="管理员入口">运营后台</a>
+
+  <script>
+    (function () {
+      var base = window.__COLLEGE_HUB_BASE__ || '';
+      var s = document.createElement('script');
+      s.src = base + '/hub.js';
+      document.body.appendChild(s);
+    })();
+  </script>
+</body>
+</html>

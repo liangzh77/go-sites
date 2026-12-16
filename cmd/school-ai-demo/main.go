@@ -39,7 +39,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/liangzh77/go-sites/cmd/college/citation-check"
 	"github.com/liangzh77/go-sites/internal/aiprovider"
+	"github.com/liangzh77/go-sites/internal/collegehub"
 	"github.com/liangzh77/go-sites/internal/modelusage"
 )
 
@@ -74,7 +76,8 @@ type service struct {
 	citationOnce    sync.Once
 	citationSem     chan struct{}
 	citationLimiter *ipRateLimiter
-	academic        *academicVerifier
+	academic        *citation.Verifier
+	hub             *collegehub.Client
 }
 
 func main() {
@@ -90,12 +93,14 @@ func main() {
 	}
 	defer st.close()
 
+	prod := strings.TrimSpace(os.Getenv("COLLEGE_PRODUCTION")) == "1" || strings.EqualFold(strings.TrimSpace(os.Getenv("COLLEGE_PRODUCTION")), "true")
 	svc := &service{
 		st:         st,
 		ai:         newAIClientFromEnv(),
 		basePath:   basePath,
 		now:        time.Now,
 		dailyLimit: dailyLimitFromEnv(),
+		hub:        collegehub.ClientFromEnv(collegehub.AppCitationCheck, prod),
 	}
 	if usage, err := modelusage.Open(dataDir, time.Now()); err != nil {
 		log.Printf("model usage unavailable: %v", err)
@@ -213,6 +218,12 @@ func (s *service) routes() http.Handler {
 	mux.HandleFunc("POST "+p+"/admin/{$}", admin)
 	mux.HandleFunc("GET "+p+"/api/state", s.handleState)
 	mux.HandleFunc("POST "+p+"/api/visit", s.handleVisit)
+	citation.RegisterPages(mux, p)
+	collegehub.RegisterAccountBarAssets(mux, p+"/api/citation-check")
+	mux.HandleFunc("GET "+p+"/api/citation-check/me", s.handleCitationMe)
+	mux.HandleFunc("POST "+p+"/api/citation-check/auth/send-code", s.handleCitationSendCode)
+	mux.HandleFunc("POST "+p+"/api/citation-check/auth/verify-code", s.handleCitationVerifyCode)
+	mux.HandleFunc("POST "+p+"/api/citation-check/auth/logout", s.handleCitationLogout)
 	mux.HandleFunc("GET "+p+"/api/citation-check/status", s.handleCitationStatus)
 	mux.HandleFunc("POST "+p+"/api/citation-check", s.handleCitationCheck)
 	mux.HandleFunc("GET "+p+"/api/templates/{slug}", s.handleTemplate)

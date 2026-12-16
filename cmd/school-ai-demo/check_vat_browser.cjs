@@ -80,8 +80,7 @@ const chromeBin = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Con
     const tradeIndex = pills.findIndex(t => t === '外贸');
     assert(tradeIndex >= 0, 'trade pill missing: ' + pills.join(' | '));
     assert.equal(pills[tradeIndex + 1], '会计', 'accounting pill must follow 外贸: ' + pills.join(' | '));
-    assert.equal(pills[0], '学校');
-    assert.deepEqual(pills, ['学校', '外贸', '会计', '制作', '工具'], 'pill order: ' + pills.join(' | '));
+    assert.deepEqual(pills, ['FDE', '学校', '高校', '外贸', '会计', '制作', '网站', '工具'], 'pill order: ' + pills.join(' | '));
 
     // 2. The case card exists under the accounting category only.
     assert.equal(await ev("document.querySelectorAll('[data-demo=\"vat-reconciliation\"]').length"), 1);

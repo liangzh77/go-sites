@@ -123,6 +123,14 @@
         reverse_proxy 127.0.0.1:9020
     }
 
+    # The standalone workbench is packaged with AI Demo and uses its citation API.
+    redir /citation-check /citation-check/ 308
+    handle /citation-check/* {
+        root * /srv/apps/ai-demo/current
+        header Cache-Control "no-cache"
+        file_server
+    }
+
     # AI Demo: public paths are /ai-demo; existing school APIs retain their
     # internal base path. No backend restart or data migration is required.
     @legacy_school path_regexp legacy_school ^/school-ai-demo(?:/(.*))?$
@@ -223,6 +231,16 @@ https://liangz77.cn {
     handle_path /motion-studio/* {
         reverse_proxy 127.0.0.1:9028 {
             flush_interval -1
+        }
+    }
+    redir /college /college/ 308
+    handle_path /college/* {
+        @college_internal path /internal /internal/*
+        handle @college_internal {
+            respond 404
+        }
+        reverse_proxy 127.0.0.1:9060 {
+            header_up X-Real-IP {remote_host}
         }
     }
     redir /poster-studio /poster-studio/ 308

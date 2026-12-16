@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="cc-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#147a6d"/>
+      <stop offset="55%" stop-color="#0d5950"/>
+      <stop offset="100%" stop-color="#073630"/>
+    </linearGradient>
+    <linearGradient id="cc-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe08a"/>
+      <stop offset="100%" stop-color="#d49622"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Deep Botanical Teal Squircle -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#cc-bg)"/>
+
+  <!-- Reference sheet -->
+  <rect x="15" y="12" width="30" height="38" rx="5" fill="#fffdf8"/>
+  <line x1="22" y1="22" x2="38" y2="22" stroke="#0d5950" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/>
+  <line x1="22" y1="30" x2="38" y2="30" stroke="#0d5950" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/>
+  <line x1="22" y1="38" x2="31" y2="38" stroke="#0d5950" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/>
+
+  <!-- Verified check -->
+  <circle cx="45" cy="45" r="12" fill="url(#cc-gold)"/>
+  <path d="M39.4 45.2 43.4 49.2 50.8 41.6" fill="none" stroke="#fffdf8" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
