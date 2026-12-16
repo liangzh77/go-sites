@@ -345,7 +345,7 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 	}
 	if !prof.LoggedIn || prof.User == nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{
-			"error": "请先登录统一科研账号（新用户注册立赠 30 积分，10 积分/张）",
+			"error": "请先登录统一科研账号（新用户注册立赠 300 积分，100 积分/张）",
 			"code":  collegehub.ErrCodeAuthRequired,
 		})
 		return

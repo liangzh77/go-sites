@@ -110,7 +110,7 @@ func generateWithSeedream(parentCtx context.Context, cfg *Config, job *ClaimedJo
 		"modelId":      opt.ID,
 		"compiledBy":   map[bool]string{true: "text-model", false: "skill-template"}[compiledByLLM],
 		"size":         res.Size,
-		"summary":      fmt.Sprintf("已由 %s 按所选 Skill 规范生成科研插画，请作者投稿前复核专业术语与比例。", opt.Label),
+		"summary":      "已按所选 Skill 规范生成科研插画，请作者投稿前复核专业术语与比例。",
 		"checks":       []string{"图片格式：PNG", "实际分辨率：" + res.Size, "目标画幅：" + aspect},
 		"caveats":      []string{"AI 生成图片可能存在细节失真，投稿前请人工核对解剖结构与术语拼写"},
 		"generatedAt":  time.Now().Unix(),

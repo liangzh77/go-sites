@@ -9,10 +9,10 @@ import (
 )
 
 const (
-	TrialGiftCredits     = 0  // 未登录访客不赠体验分，需邮箱注册后领取 50 积分
-	RegisterGiftCredits  = 50 // 邮箱验证首次注册立赠 50 积分（可生成 5 张科研配图）
-	CreditsPerFigure     = 10 // 每生成/微调 1 张图固定消耗 10 积分
-	MaxActiveJobsPerUser = 2  // 单用户最大并发任务数
+	TrialGiftCredits     = 0   // 未登录访客不赠体验分，需邮箱注册后领取 50 积分
+	RegisterGiftCredits  = 50  // 邮箱验证首次注册立赠 50 积分（可生成 5 张科研配图）
+	CreditsPerFigure     = 100 // 每生成/微调 1 张图消耗 100 积分（线上价格以统一账户服务为准）
+	MaxActiveJobsPerUser = 2   // 单用户最大并发任务数
 )
 
 type InsufficientCreditsError struct {

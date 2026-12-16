@@ -399,8 +399,8 @@
   function renderProfile() {
     const me = state.me;
     const hasHubBar = !!document.getElementById("college-account-bar");
-    const cost = (window.CollegeAccountBar && window.CollegeAccountBar.getUnitPrice()) || (me && me.pricing && me.pricing.creditsPerFigure) || 10;
-    const gift = (me && me.pricing && me.pricing.trialGiftCredits) || 30;
+    const cost = currentGenerationCost();
+    const gift = (me && me.pricing && me.pricing.trialGiftCredits) || 300;
     const profileSig = JSON.stringify([
       state.workerOnline,
       state.workerCount,
@@ -545,9 +545,18 @@
     return message || "生成失败";
   }
 
-  function modelBadge(ver) {
-    const label = ver.qaReport?.model || ver.params?.imageModel;
-    return label ? `<span class="mini-tag">${esc(label)}</span>` : "";
+  function currentGenerationCost() {
+    return (window.CollegeAccountBar && window.CollegeAccountBar.getUnitPrice && window.CollegeAccountBar.getUnitPrice())
+      || (state.me && state.me.pricing && state.me.pricing.creditsPerFigure)
+      || 100;
+  }
+
+  function publicQASummary(qa) {
+    const summary = (qa && qa.summary) || "";
+    const label = qa && qa.model ? String(qa.model) : "";
+    if (!summary || !label) return summary;
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return summary.replace(new RegExp("^已由\\s*" + escaped + "\\s*"), "已");
   }
 
   const histCards = new Map();
@@ -579,7 +588,7 @@
           <div class="job-card-head">
             <div>
               <strong>${esc(project.title)} (v${ver.versionNum})</strong>
-              <span class="mini-tag" style="margin-left:6px;">${esc(skillById(ver.skillId).name)}</span> ${modelBadge(ver)}
+              <span class="mini-tag" style="margin-left:6px;">${esc(skillById(ver.skillId).name)}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
               <span class="job-stage"></span>
@@ -661,7 +670,7 @@
     const desc = latest.userPrompt || "";
     if (descEl.textContent !== desc) descEl.textContent = desc;
     const badgeRow = card.querySelector(".badge-row");
-    const badgeHtml = `${statusBadgeHTML(latest)} ${modelBadge(latest)}${latest.svgUrl ? `<span class="mini-tag">SVG</span>` : ""}${latest.pptxUrl ? `<span class="mini-tag">PPTX</span>` : ""}`;
+    const badgeHtml = `${statusBadgeHTML(latest)}${latest.svgUrl ? `<span class="mini-tag">SVG</span>` : ""}${latest.pptxUrl ? `<span class="mini-tag">PPTX</span>` : ""}`;
     if (badgeRow._sig !== badgeHtml) {
       badgeRow._sig = badgeHtml;
       badgeRow.innerHTML = badgeHtml;
@@ -803,11 +812,11 @@
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
               ${p.versions.map((v) => `<button type="button" class="btn btn-sm ${v.versionNum === activeVer.versionNum ? "btn-primary" : ""}" data-ver="${v.versionNum}">v${v.versionNum} (${esc(v.status)})</button>`).join("")}
             </div>
-            <h2 style="margin:4px 0 6px;font-size:18px;">${esc(p.title)} ${modelBadge(activeVer)}</h2>
+            <h2 style="margin:4px 0 6px;font-size:18px;">${esc(p.title)}</h2>
             <p style="margin:0 0 10px;font-size:12.5px;color:var(--fg-2);">${esc(activeVer.userPrompt)}</p>
             ${qa ? `<div class="qa-box">
               <strong>${qa.model ? "生成记录与复核建议" : "准确性自检报告"} ${qa.score ? `(${esc(qa.score)})` : ""}</strong>
-              <p style="margin:4px 0;">${esc(qa.summary || "")}</p>
+              <p style="margin:4px 0;">${esc(publicQASummary(qa))}</p>
               <ul>${(qa.checks || []).map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
               ${(qa.caveats || []).length ? `<div style="margin-top:6px;color:var(--accent);"><b>复核建议：</b>${esc(qa.caveats.join("；"))}</div>` : ""}
             </div>` : ""}
@@ -816,7 +825,7 @@
               ${activeVer.mainImageUrl ? `<a class="btn btn-primary" href="${esc(activeVer.mainImageUrl)}?download=1" download>下载高清原图</a>` : ""}
               ${activeVer.svgUrl ? `<a class="btn" href="${esc(activeVer.svgUrl)}?download=1" download>下载可编辑 .svg</a>` : ""}
               ${activeVer.pptxUrl ? `<a class="btn" href="${esc(activeVer.pptxUrl)}?download=1" download>下载分层 .pptx</a>` : ""}
-              ${activeVer.status === "succeeded" ? `<button type="button" id="lb-revise-btn" class="btn">基于 v${activeVer.versionNum} 继续微调 (✦10)</button>` : ""}
+              ${activeVer.status === "succeeded" ? `<button type="button" id="lb-revise-btn" class="btn">基于 v${activeVer.versionNum} 继续微调 (✦${currentGenerationCost()})</button>` : ""}
             </div>
           </div>
         </div>`;
@@ -899,7 +908,7 @@
       }
       return;
     }
-    const cost = (window.CollegeAccountBar && window.CollegeAccountBar.getUnitPrice()) || (state.me.pricing && state.me.pricing.creditsPerFigure) || 10;
+    const cost = currentGenerationCost();
     if (state.me.credits < cost) {
       if (window.CollegeAccountBar) {
         window.CollegeAccountBar.saveDraft();
@@ -1389,7 +1398,7 @@
         verifyCodeEndpoint: "./api/auth/verify-code",
         logoutEndpoint: "./api/auth/logout",
         primaryAction: "generate",
-        defaultUnitPrice: 10,
+        defaultUnitPrice: 100,
         unitLabel: "张",
         getDraft: () => ({
           workMode: state.workMode,

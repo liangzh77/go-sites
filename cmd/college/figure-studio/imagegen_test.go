@@ -176,6 +176,13 @@ func TestGenerateWithSeedreamFallbackPromptAndRequest(t *testing.T) {
 	if out.CompiledPrompt == "" || !strings.Contains(string(out.QAReportJSON), "Seedream-5.5") {
 		t.Fatalf("unexpected output metadata: %+v", out)
 	}
+	var qaMeta map[string]any
+	if err := json.Unmarshal([]byte(out.QAReportJSON), &qaMeta); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(qaMeta["summary"].(string), "Seedream") {
+		t.Fatalf("public QA summary should not name the image model: %v", qaMeta["summary"])
+	}
 
 	// Revision passes the base image as a data URL reference.
 	basePath := filepath.Join(tmp, "base.png")
