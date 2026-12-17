@@ -215,6 +215,13 @@ class CasesTest(unittest.TestCase):
         self.assertNotIn('托管在海外节点', page)
         self.assertNotIn('target="_blank"', page.split('</header>')[0])
 
+    def test_category_title_links(self):
+        html = (WEB / 'index.html').read_text()
+        app_js = (WEB / 'app.js').read_text()
+        self.assertIn('id="categoryLink"', html)
+        self.assertIn("school: { href: 'https://liangz77.cn/teacher-studio/', label: '教师工作台 ↗' }", app_js)
+        self.assertIn("college: { href: 'https://liangz77.cn/college/', label: '科研中心 ↗' }", app_js)
+
     def test_fde_pages_content_and_anonymization(self):
         p0a = (WEB / 'cases' / 'auto-video-editing' / 'index.html').read_text()
         p0b = (WEB / 'cases' / 'ai-team-transformation' / 'index.html').read_text()

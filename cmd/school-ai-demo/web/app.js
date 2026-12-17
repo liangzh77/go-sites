@@ -200,6 +200,12 @@
   ];
   const demoCats = (d) => Array.isArray(d.cats) && d.cats.length ? d.cats : (d.cat ? [d.cat] : []);
 
+  // Full-site links shown next to the section title for their own category.
+  const CATEGORY_LINKS = {
+    school: { href: 'https://liangz77.cn/teacher-studio/', label: '教师工作台 ↗' },
+    college: { href: 'https://liangz77.cn/college/', label: '科研中心 ↗' },
+  };
+
   const FDE_EXTRA_CATS = {
     'fde-influencer-pipeline': ['trade'],
     'fde-logistics-loading': ['trade'],
@@ -779,9 +785,20 @@
     });
   }
 
+  function renderCategoryLink(searching) {
+    const link = $('categoryLink');
+    if (!link) return;
+    const target = searching ? null : CATEGORY_LINKS[state.filter];
+    if (!target) { link.hidden = true; return; }
+    link.href = target.href;
+    link.textContent = target.label;
+    link.hidden = false;
+  }
+
   function applyFilter() {
     saveCatalog();
     const terms = searchTerms();
+    renderCategoryLink(terms.length > 0);
     const subtabs = $('fdeSubtabs');
     const cardsBox = $('demoCards');
     const engage = $('fdeEngage');

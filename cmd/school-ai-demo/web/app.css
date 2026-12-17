@@ -75,6 +75,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .sec-h h2{font-size:32px;font-weight:700;letter-spacing:-.03em;line-height:1.15}
 .sec-h p{color:var(--muted);font-size:14px;margin-top:6px}
 .sec-h .more{font-size:13.5px;color:var(--muted);white-space:nowrap}
+.sec-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
+.sec-link{display:inline-flex;align-items:center;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:13px;font-weight:500;color:#3a3a3a;white-space:nowrap;box-shadow:0 1px 1px rgba(0,0,0,.03);transition:border-color .15s,background .15s,color .15s}
+.sec-link:hover{border-color:#cfccc5;background:#f7f6f3;color:var(--ink)}
+.sec-link:focus-visible{outline:2px solid #b72c65;outline-offset:3px}
 
 /* filter pills */
 .pills{display:flex;gap:8px;flex-wrap:wrap}
@@ -199,6 +203,7 @@ footer .brand .brandmark,footer .brand svg{width:20px;height:20px}
   .sec{padding-top:72px}
   .sec-h{flex-direction:column;align-items:flex-start}
   .sec-h h2{font-size:26px}
+  .sec-title{width:100%}
   .pills{flex-wrap:nowrap;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none;width:calc(100% + 40px)}
   .pills::-webkit-scrollbar{display:none}
   .grid{grid-template-columns:1fr}
