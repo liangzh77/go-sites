@@ -16,7 +16,7 @@ async () => {
     document.body.append(frame);
     // Start on an API-free static page. Loading the real form first would
     // leave an in-flight real state request racing the isolated mock below.
-    await new Promise(resolve=>{frame.onload=resolve;frame.src='/ai-demo/quotation/';});
+    await new Promise(resolve=>{frame.onload=resolve;frame.src='/ai-demo/cases/quotation/';});
     const w=frame.contentWindow,d=w.document;
     d.open();d.write(html.replace(/<script src="app\.js(?:\?[^"]*)?"><\/script>/,''));d.close();
     w.history.replaceState(null,'','/ai-demo/'+hash);
@@ -36,18 +36,32 @@ async () => {
     return {w,d,requests};
   };
   try {
-    let env=await load();
-    check('cold list renders all 16 cards synchronously',env.d.querySelectorAll('[data-demo]').length===16);
+    const totalCards = 39;
+    const visible = d => d.querySelectorAll('[data-demo]:not([hidden])');
+    const schoolLinks = [
+      ['学情单', 'https://liangz77.cn/teacher-studio/#report'],
+      ['作业讲评', 'https://liangz77.cn/teacher-studio/#work'],
+      ['双向细目表', 'https://liangz77.cn/teacher-studio/#exam'],
+      ['海嘉学校校园漫游', 'https://liangz77.cn/biba-campus/'],
+    ];
+    let env=await load('#school');
+    check('cold list renders all cards synchronously',env.d.querySelectorAll('[data-demo]').length===totalCards);
     check('cold list makes no API requests',env.requests.length===0);
-    check('cold school category has four cards',env.d.querySelectorAll('[data-demo]:not([hidden])').length===4);
+    check('school shows eight cards plus two shared cases',visible(env.d).length===10);
+    for (const [title, url] of schoolLinks) {
+      const matches=[...visible(env.d)].filter(card=>card.querySelector('h3').textContent===title);
+      const card=matches[0];
+      check(title+' has one direct link',matches.length===1 && card.href===url && card.dataset.cats==='school');
+      check(title+' opens safely in a new tab',card.target==='_blank' && card.relList.contains('noopener') && !card.querySelector('button'));
+    }
     check('unknown template count is not fabricated',!env.d.querySelector('[data-demo="ai-fill"]').textContent.includes('共 0'));
     env.d.querySelector('#demoFilters [data-cat="trade"]').click();
     check('category persisted',JSON.parse(memory.get(key)).filter==='trade');
     env=await load();
-    check('return restores trade without hash',env.d.querySelectorAll('[data-demo]:not([hidden])').length===3&&env.d.getElementById('categoryTitle').textContent.includes('外贸'));
+    check('return restores trade without hash',visible(env.d).length===7&&env.d.getElementById('categoryTitle').textContent.includes('外贸'));
     check('return makes no API request',env.requests.length===0);
     env=await load('#school',{delay:120});
-    check('explicit school overrides cached selection',env.d.querySelectorAll('[data-demo]:not([hidden])').length===4);
+    check('explicit school overrides cached selection',visible(env.d).length===10);
     const open=env.d.querySelector('[data-demo="ai-fill"] button');open.click();open.click();
     check('rapid duplicate form clicks coalesced',env.requests.length===1);
     await until(()=>!env.d.getElementById('studio').hidden);
@@ -67,14 +81,14 @@ async () => {
     env.d.getElementById('backBtn').click();
     check('direct form back adds no API call',env.requests.length===2);
     memory.set(key,'{broken');env=await load('#trade');
-    check('corrupt storage keeps all cards',env.d.querySelectorAll('[data-demo]').length===16&&env.requests.length===0);
+    check('corrupt storage keeps all cards',env.d.querySelectorAll('[data-demo]').length===totalCards&&env.requests.length===0);
     memory.set(key,JSON.stringify({templates:[{slug:'bad/path',name:'invalid',fieldCount:0}],filter:'trade'}));env=await load();
-    check('invalid schema ignored safely',env.d.querySelectorAll('[data-demo]').length===16&&env.requests.length===0);
+    check('invalid schema ignored safely',env.d.querySelectorAll('[data-demo]').length===totalCards&&env.requests.length===0);
     env=await load('#trade',{storageBlocked:true});
-    check('disabled browser storage still shows trade immediately',env.d.querySelectorAll('[data-demo]:not([hidden])').length===3&&env.requests.length===0);
+    check('disabled browser storage still shows trade immediately',visible(env.d).length===7&&env.requests.length===0);
     env=await load('#school',{fail:true});env.d.querySelector('[data-demo="ai-fill"] button').click();
     await until(()=>env.d.getElementById('toast').textContent.includes('无法读取'));
-    check('failed status never hides catalog or opens stale form',env.d.getElementById('studio').hidden&&env.d.querySelectorAll('[data-demo]').length===16);
+    check('failed status never hides catalog or opens stale form',env.d.getElementById('studio').hidden&&env.d.querySelectorAll('[data-demo]').length===totalCards);
     // Actual navigation, no mocks: all three detail pages return to cached catalog.
     frame.remove();frame=document.createElement('iframe');document.body.append(frame);
     await new Promise(resolve=>{frame.onload=resolve;frame.src='/ai-demo/#trade';});
@@ -82,8 +96,8 @@ async () => {
       check(slug+' native home has no state request',!frame.contentWindow.performance.getEntriesByType('resource').some(r=>r.name.includes('/api/state')));
       await new Promise(resolve=>{frame.onload=resolve;frame.contentDocument.querySelector('[data-demo="'+slug+'"] button').click();});
       check(slug+' detail opened',frame.contentWindow.location.pathname.endsWith('/'+slug+'/'));
-      await new Promise(resolve=>{frame.onload=resolve;frame.contentDocument.querySelector('a[href="../#trade"]').click();});
-      check(slug+' return immediately has three visible cards',frame.contentDocument.querySelectorAll('[data-demo]:not([hidden])').length===3);
+      await new Promise(resolve=>{frame.onload=resolve;frame.contentDocument.querySelector('a.case-return').click();});
+      check(slug+' return immediately has seven visible cards',visible(frame.contentDocument).length===7);
       check(slug+' return has no state request',!frame.contentWindow.performance.getEntriesByType('resource').some(r=>r.name.includes('/api/state')));
     }
     return {passed:results.length,results};

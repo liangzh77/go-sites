@@ -98,6 +98,16 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .cover .glyph{transition:opacity .2s}
 .cover .shot{position:absolute;right:18px;bottom:-34px;width:190px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.12);transform:rotate(-4deg);border:3px solid #fff;background:#fff;transition:transform .3s}
 .demo:hover .shot{transform:rotate(-2deg) translateY(-4px)}
+a.demo[data-cat="school"] .cover{container-type:inline-size}
+@container (max-width:282px){
+  .teacher-shot + .type{align-self:flex-start}
+}
+.teacher-shot{height:108px;padding:9px 12px;font-size:12px;line-height:1.75;color:#494742}
+.teacher-shot b,.teacher-shot ins{color:#147364}
+.teacher-shot del{color:#b33b24}
+.teacher-shot table{width:100%;border-collapse:collapse;font-size:11px;text-align:center}
+.teacher-shot th{background:#e6f3ef;color:#146758}
+.teacher-shot td,.teacher-shot th{padding:2px;border:1px solid #e4e1da}
 .mform{padding:4px}
 .mform table{width:100%;border-collapse:collapse;font-size:10px}
 .mform td{border:1px solid #e4e1da;padding:3px 5px;white-space:nowrap;overflow:hidden;max-width:80px;text-overflow:ellipsis}

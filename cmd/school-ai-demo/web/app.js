@@ -347,7 +347,46 @@
     open: () => { window.location.href = BASE + '/cases/' + key + '/'; },
   }));
 
+  const TEACHER_TOOLS = [
+    {
+      key: 'teacher-report', url: CATEGORY_LINKS.school.href + '#report',
+      title: '学情单', glyph: '学情',
+      desc: '导入成绩，逐个写下老师寄语。批量导出学情单，或分享给家长单独查看。',
+      tags: () => ['成绩整理', { text: '家校沟通', outline: true }],
+      coverText: '<b>老师寄语</b><br>这次解题步骤更清楚了。<br>下次试试画图验算。',
+      cta: '制作学情单',
+    },
+    {
+      key: 'teacher-work', url: CATEGORY_LINKS.school.href + '#work',
+      title: '作业讲评', glyph: '讲评',
+      desc: '逐条核对英语和语文作文的批注，采纳或修改建议，再预览全班讲评 PPT。',
+      tags: () => ['写作练习', { text: '讲评 PPT', outline: true }],
+      coverText: '<b>主谓一致</b><br>She <del>like</del> <ins>likes</ins> reading.<br>第三人称单数',
+      cta: '查看讲评示例',
+    },
+    {
+      key: 'teacher-exam', url: CATEGORY_LINKS.school.href + '#exam',
+      title: '双向细目表', glyph: '试卷',
+      desc: '对照数学试卷，为每道题标注知识点和认知层级。查看分值分布，再回填学生的逐题得分。',
+      tags: () => ['试卷分析', { text: '逐题评分', outline: true }],
+      coverText: '<table><tr><th>知识点</th><th>理解</th><th>应用</th></tr><tr><td>一次函数</td><td>4 分</td><td>6 分</td></tr><tr><td>勾股定理</td><td>3 分</td><td>8 分</td></tr></table>',
+      cta: '查看细目表示例',
+    },
+  ].map((tool) => ({
+    ...tool, cat: 'school', cover: 'teacher', typeLabel: '教师工作台',
+    note: () => '需登录主站',
+  }));
+
   const DEMOS = [
+    ...TEACHER_TOOLS,
+    {
+      key: 'biba-campus', cat: 'school', url: 'https://liangz77.cn/biba-campus/',
+      title: '海嘉学校校园漫游', glyph: '校园', cover: 'campus', typeLabel: '3D 校园漫游',
+      desc: '从校门出发，逛逛操场、教室和图书馆。切换到傍晚，看看夕阳下的校园。',
+      tags: () => ['自由行走', { text: '场馆导览', outline: true }],
+      note: () => 'BIBA · 北京市海嘉学校',
+      cta: '进入校园',
+    },
     {
       key: 'ai-fill',
       cat: 'school',
@@ -542,7 +581,11 @@
       const t = typeof raw === 'string' ? { text: raw } : raw;
       return `<span class="tg${t.outline ? ' o' : ''}">${escapeHTML(t.text)}</span>`;
     }).join('');
-    const cover = d.cover === 'chujiao'
+    const cover = d.cover === 'campus'
+      ? '<img class="shot" src="biba-campus.jpg" alt="" width="190" height="117" loading="lazy">'
+      : d.cover === 'teacher'
+      ? `<div class="shot teacher-shot" aria-hidden="true">${d.coverText}</div>`
+      : d.cover === 'chujiao'
       ? '<img class="shot" src="cases/chujiao/poster.jpg" alt="" width="190" height="107" loading="lazy">'
       : d.cover === 'figure'
       ? '<img class="shot" src="cases/figure-studio/poster.jpg" alt="" width="190" height="107" loading="lazy">'
@@ -572,8 +615,13 @@
               ? COVER_CITATION
               : COVER_FORM;
     const note = d.note ? d.note(tpls) : '';
+    const tag = d.url ? 'a' : 'article';
+    const link = d.url ? ` href="${escapeHTML(d.url)}" target="_blank" rel="noopener noreferrer"` : '';
+    const action = d.url
+      ? `<span class="btn btn-b btn-sm">${escapeHTML(d.cta)} ↗</span>`
+      : `<button class="btn btn-b btn-sm" type="button">${escapeHTML(d.cta || '打开')}</button>`;
     return `
-      <article class="demo" data-demo="${escapeHTML(d.key)}" data-cat="${escapeHTML(d.cat || '')}" data-cats="${escapeHTML(cats.join(','))}">
+      <${tag}${link} class="demo" data-demo="${escapeHTML(d.key)}" data-cat="${escapeHTML(d.cat || '')}" data-cats="${escapeHTML(cats.join(','))}">
         <div class="cover">
           <span class="glyph" aria-hidden="true">${escapeHTML(d.glyph || '')}</span>
           ${cover}
@@ -585,10 +633,10 @@
           <p>${escapeHTML(d.desc)}</p>
           <div class="foot">
             <span>${escapeHTML(note)}</span>
-            <button class="btn btn-b btn-sm" type="button">${escapeHTML(d.cta || '打开')}</button>
+            ${action}
           </div>
         </div>
-      </article>`;
+      </${tag}>`;
   }
 
   function renderDemos() {
