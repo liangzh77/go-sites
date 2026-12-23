@@ -885,7 +885,7 @@
     }
     if (emptyEl) emptyEl.hidden = true;
     const isFde = state.filter === 'fde';
-    $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地', school: '学校 · 日常教学小工具', college: '高校 · 学术科研与论文核查', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', websites: '网站 · 企业官网与品牌站点案例', tools: '工具 · 常用网址' })[state.filter];
+    $('categoryTitle').textContent = ({ fde: 'FDE · 深入业务现场的 AI 落地', school: '学校 · 备课、批改与校园导览', college: '高校 · 学术科研与论文核查', trade: '外贸 · 把一笔生意往前推进', accounting: '会计 · 把每月的税对平', production: '制作 · 从素材到作品', websites: '网站 · 企业官网与品牌站点案例', tools: '工具 · 常用网址' })[state.filter];
     if (subtabs) {
       subtabs.hidden = !isFde;
       subtabs.querySelectorAll('button[data-fde-tab]').forEach((b) => {

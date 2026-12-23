@@ -121,3 +121,8 @@ bash cmd/school-ai-demo/deploy_ai_demo.sh <当前线上Caddyfile和data.js对应
   - `GET /ai-demo/api/citation-check/status`：返回当前时段模型状态、限额与剩余配额（不含密钥）。
   - `POST /ai-demo/api/citation-check`：三阶段流水线——① 模型结构化拆解引文与正文论断；② 并发查询 Crossref（合并主副标题）、OpenAlex（还原倒排摘要）、DOI.org Handle 官方接口（兼容 DataCite / arXiv 及国内注册 DOI）与 PubMed；③ 复核“真文献、假引述”并生成克制客观的《给学生的文献核查反馈清单》。
 - 严守 Fail-Safe 边界：无国际 DOI 中文文献未检出、外部开放库超时、`±1` 年 Online First 跨年均不判为高危；全站与接口输出禁用“学术不端 / 作弊 / 造假”等定罪词汇。管理后台访问与模型用量统一归入 `高校/论文引用假文献核查`（单次完整核查仅记 1 次）。
+
+## 「学校」分类标题更新（2026-12-17）
+
+- 学校分类现有教师工作台三件、海嘉学校校园漫游、AI 填表、生成教案、批改作文、数学判卷，原标题「学校 · 日常教学小工具」不再准确，改为「学校 · 备课、批改与校园导览」。仅改 `web/app.js` 一处文案，卡片、分类和链接不变。
+- 只发静态前端：`node --check`、Python 14 项、`go test ./...` 通过后按最小部署流程发布，Caddy 与导航文件无变化。
