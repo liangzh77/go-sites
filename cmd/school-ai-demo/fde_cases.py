@@ -1115,3 +1115,479 @@ def build_remaining_fde_cases(fde_page, table):
         SIX_TABS,
         [c9_p1, c9_p2, c9_p3, c9_p4, c9_p5, c9_p6],
     )
+
+    # ------------------------------------------------------------------
+    # Mfg Case 01: Raw-material procurement quote comparison & landed cost
+    # ------------------------------------------------------------------
+    m1_p1 = '''<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>客户简介：高频多批次采购原材料与外购件的制造企业</h2>
+<p class="step-desc">金属加工、五金、机械装配与化工等制造工厂，每次采购钢材、合金、紧固件或包材往往要同时向 5–10 家供应商询价，比价核算几乎全靠采购员手工整理。</p>
+<div class="fde-kv">
+  <div class="fde-kv-item"><div class="fde-kv-k">适用行业</div><div class="fde-kv-v">五金铸造、机加工、机电装配、化工包材等离散与流程制造企业</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">报价输入现状</div><div class="fde-kv-v">同一批物料收到多种格式报价：Excel 附件、PDF 报价单、微信聊天文字或手机拍图。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">口径差异复杂</div><div class="fde-kv-v">有的含税、有的未税；有的包运到厂、有的需自提；账期涵盖现款、月结 30/60 天；同一材料的牌号、计量单位写法各异。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">系统环境特点</div><div class="fde-kv-v">厂内老 ERP 难以改造接口，询比价过程本身长期发生在邮箱、微信和个人表格里，<strong>无需改 ERP 即可独立切入</strong>。</div></div>
+</div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section>'''
+
+    m1_p2 = '''<section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>客户诉求：把口径各异的报价单，快速算清真实到厂成本</h2>
+<div class="fde-quote">
+  <span class="fde-quote-label">典型痛点</span>
+  <p>「每次询完 8 家供应商，光是把微信、PDF 和表格拆出来换算含税、运费和账期，就要耗掉大半天；少看一个自提或税点，看着便宜其实买贵了。」</p>
+  <small>采购真正怕的不是算加法，而是口径没对齐就仓促定标，或者漏看隐性附加条件。</small>
+</div>
+<h3>三大高频卡点</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">卡点 1</span><h3>格式杂乱难汇总</h3><p>微信文字、图片、PDF 和多版 Excel 混杂，人工逐条抄录进统一比价表耗时且易抄错。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">卡点 2</span><h3>裸价误导定标决策</h3><p>单看表面单价最低往往不准——加上税率、运费、包装费、起订量与资金账期后，真实到厂排名常常反转。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">卡点 3</span><h3>缺项与异常难一眼发现</h3><p>某家漏报运费、悄悄改了材料等级或交期拉长，混在几十行数字里极易被忽略。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section>'''
+
+    m1_div = table(['AI 与程序负责', '采购员与老板负责'], [
+        ['AI 解析微信截图、PDF、邮件与表格，抽取材质、规格、单价、税率、运费与账期，并附原文溯源', '核对材质等级或规格存疑的条目，确认是否属同一可比物料'],
+        ['确定性程序按采购确认的公式，统一折算含税到厂单价、账期资金成本与总价排名', '结合供应商交期、质量稳定性与合作历史做出最终定标决定'],
+        ['自动单列缺运费、缺税率、起订量不符或偏离历史价过大的异常报价，生成谈判清单', '拿着差异点与谈判要点直接与供应商议价，不让系统自动发单'],
+    ])
+    m1_p3 = f'''<section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>交付物：零侵入的「采购智能比价与到厂成本助手」</h2>
+<p class="step-desc">第一版完全不碰厂内老 ERP，只吃采购日常收到的报价文件，用「AI 读非结构化文档 + 确定性公式算账」直接产出老板可拍板的比价表：</p>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 01</span><h3>多格式报价单自动提取器</h3><p>支持直接上传或粘贴 PDF、Excel、邮件正文及报价截图，按统一字段提取供应商报价明细，每条数字保留原文依据位置。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 02</span><h3>统一到厂成本换算引擎</h3><p>按企业自定的税率、运费、包装、汇率及账期折算规则，由确定性代码完成换算，绝不让大模型直接做算术。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 03</span><h3>缺项预警与历史价偏离提示</h3><p>凡是缺少运费、含税口径不明、规格不一致或明显高于历史成交价的报价，自动标红单列，防止“看着便宜实际亏钱”。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 04</span><h3>一键导出比价表与谈判要点</h3><p>生成可直接呈报老板审批的统一比价表，并按供应商整理待追问项与议价切入点。</p></article>
+</div>
+<h3>人机分工边界</h3>
+{m1_div}
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section>'''
+
+    m1_p4 = '''<section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果与验收口径：不靠空头承诺，用已定标旧单直接检验</h2>
+<div class="fde-metrics">
+  <div class="fde-metric"><div class="fde-metric-val">零改造</div><div class="fde-metric-label">首版不接老 ERP</div><div class="fde-metric-sub">直接处理现有报价邮件、表格与截图，1–2 周可出首版试跑</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">分钟级</div><div class="fde-metric-label">多供应商统一比价出表</div><div class="fde-metric-sub">将跨格式手工抄录与换算压缩至人工复核时间</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">全溯源</div><div class="fde-metric-label">每个数字可回查原文</div><div class="fde-metric-sub">任何会改变排名的缺项与隐性费用全部显性提示</div></div>
+</div>
+<h3>核心经营价值</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">直接省钱</span><h3>堵住口径差异造成的隐性多花</h3><p>不再被“未税裸价”误导，把运费、税点、账期全部拉齐到同一工厂门口再比价。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">议价有据</span><h3>用历史价与同行差价支撑谈判</h3><p>快速对照历次采购价与各家分项报价，帮采购员带着具体数字去谈降价。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">留痕可查</span><h3>每次定标自动沉淀报价档案</h3><p>告别报价单散落在个人微信和电脑桌面，后续复盘涨价与换人交接都有完整底稿。</p></article>
+</div>
+<p class="case-note neutral">验收方式：抽取企业最近已定标的 10–20 批历史采购单重算，逐项核对到厂单价、排名一致率、缺项拦截率及整理耗时（含人工复核时间），达标后再扩品类。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section>'''
+
+    m1_p5 = '''<section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>工作流程：拿最近一批真实定标资料，四步小步跑通</h2>
+<div class="fde-flow">
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 1<br>看实物单</span>
+    <div class="fde-stage-body">
+      <h3>请采购经理拿出上次定标的几份原始报价和最终比价表</h3>
+      <p>不谈空泛需求，现场看同一批原材料里，究竟是哪一项运费、税费、账期或包装条件真正改变了最终排名。</p>
+      <div class="fde-stage-out">本阶段产出：核心品类比价字段清单与隐性成本项</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 2<br>定规则库</span>
+    <div class="fde-stage-body">
+      <h3>固化计量单位、税率与到厂成本换算公式</h3>
+      <p>与采购及财务共同确认换算口径，明确哪些字段缺失必须停下来标红提醒，不能自动补默认零值。</p>
+      <div class="fde-stage-out">本阶段产出：经业务签认的到厂成本计算规则与异常处理规范</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 3<br>旧单盲测</span>
+    <div class="fde-stage-body">
+      <h3>用未参与配置的已定标历史报价单回测</h3>
+      <p>故意包含缺运费、改规格、不同单位和手拍图片等例外单据，对比系统产出与原人工比价表的排名及总耗时。</p>
+      <div class="fde-stage-out">本阶段产出：带原文溯源的比价表与验收基线报告</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 4<br>扩类迭代</span>
+    <div class="fde-stage-body">
+      <h3>单品类上线跑稳后，再叠加历史涨价复盘与更多品类</h3>
+      <p>在真实采购周里跟着采购员迭代界面与导出格式，确认省时省钱后，再逐步扩展到外购件及年度历史价格异常排查。</p>
+      <div class="fde-stage-out">本阶段产出：采购团队日常真正在用的智能比价工作台</div>
+    </div>
+  </article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section>'''
+
+    m1_pits = table(['容易踩的坑', '为什么会翻车', '正确做法'], [
+        ['让大模型直接算总价和账期折算', '大模型做多位小数加减乘除与单位换算容易出现幻觉误差，财务与采购一旦发现算错一次就会彻底不信任', 'AI 只负责把非结构化文字/表格提取成结构化字段，所有税率、运费与单价换算全部由确定性代码计算'],
+        ['不同材质等级仅凭名称相似强行比价', '钢材牌号、表面处理或公差等级差一点，单价可能差 20%，强行放进同一行对比会严重误导决策', '规格或等级不一致的条目单独高亮提示，须采购员确认可替代后再合并排名'],
+        ['一上来就要求双向打通老 ERP 下采购单', '老系统接口改造周期长、权限与审计风险高，还没证明省钱就先拖垮项目进度', '首版只做文件输入与标准比价表导出，跑通真实业务价值后再评估是否对接下游系统'],
+    ])
+    m1_p6 = f'''<section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>经验教训：用确定性公式托底，靠透明溯源赢得采购信任</h2>
+{m1_pits}
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">切入原则</span><h3>采购端只讲一句话：帮你少花钱</h3><p>围绕「避免买贵、抓出漏项、拿数据议价」算账，管理层和一线采购都能立刻理解价值，推进阻力最小。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">自然延伸</span><h3>比价跑稳后顺手做「历史涨价复盘」</h3><p>当报价数据持续沉淀下来，下一步就能自动拉出同一物料历年涨价曲线，找出原材料已跌价却未回调的供应商重新谈判。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="workflow">← 工作流程</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-procurement-quote-compare',
+        '制造业采购智能比价与到厂成本核算',
+        '把杂乱的多家报价单，一键折算成真实到厂成本',
+        '针对原材料与外购件采购中微信、PDF、表格混杂及含税/运费/账期口径不一的痛点，不改老 ERP，用 AI 提取原文依据、确定性代码统一算账并标红缺项异常，帮采购快速出表、精准议价。',
+        '制造业如何不改老 ERP，用 AI 提取多格式供应商报价并由确定性公式统一折算含税、运费与账期到厂成本，拦截漏项异常并辅助谈判。',
+        SIX_TABS,
+        [m1_p1, m1_p2, m1_p3, m1_p4, m1_p5, m1_p6],
+    )
+
+    # ------------------------------------------------------------------
+    # Mfg Case 02: Customer PO extraction & SKU reconciliation
+    # ------------------------------------------------------------------
+    m2_p1 = '''<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>客户简介：高频接收多格式客户采购单的制造与配套企业</h2>
+<p class="step-desc">化工、润滑油、汽配、电子元器件、五金与外贸代工厂，每天都会收到大量客户发来的邮件附件、PDF 或 Excel 采购单（PO），销售内勤与跟单员需要逐行核对并录入内部表格或订单系统。</p>
+<div class="fde-kv">
+  <div class="fde-kv-item"><div class="fde-kv-k">适用行业</div><div class="fde-kv-v">工业耗材、汽配、电子配套、五金批发及出口制造企业</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">订单复杂度</div><div class="fde-kv-v">单张采购单常含十几到几十行产品明细，客户模板各不相同，且频繁在发货前发送修订改单。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">人工录入痛点</div><div class="fde-kv-v">客户物料编码、品名和包装单位（箱/件/公斤/升）常与厂内料号不一致，人工查对照表逐行录单耗时且极易出错。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">错误代价高</div><div class="fde-kv-v">录错一个料号、看漏箱支换算或把旧版订单当新版发进车间，直接导致发错货、返工赔款与客户索赔。</div></div>
+</div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section>'''
+
+    m2_p2 = '''<section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>客户诉求：把内勤从枯燥录单中解放出来，把错料错量拦在车间之前</h2>
+<div class="fde-quote">
+  <span class="fde-quote-label">典型痛点</span>
+  <p>「旺季一天几十份客户 PO 单，一份四五十行，光对照料号、算箱数和查有没有改单就眼睛发花；忙中出错漏看一行，赔一单的钱够付半年软件费。」</p>
+  <small>客户真正要的不只是「快」，而是「快的同时绝不悄悄把错料、错量放进生产与发货环节」。</small>
+</div>
+<h3>跟单内勤最怕踩的三类雷</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">风险 1</span><h3>客户料号与厂内料号对不上</h3><p>同一产品在不同客户单据里叫法、规格写法和编码完全不同，新人极易选错相似型号。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">风险 2</span><h3>计量单位与箱规混用</h3><p>客户写箱（CTN）或套，厂内按件（PCS）或公斤入库，金额算术看着没错，数量却差了一倍。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">风险 3</span><h3>多轮改单与条款暗改</h3><p>客户发了 Rev1/Rev2 修订版，或在旧模板里带入了错误的账期、交期和收货地址，人工比对极易漏看。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section>'''
+
+    m2_div = table(['AI 与程序负责', '销售内勤与跟单负责'], [
+        ['AI 解析客户 PDF/图片/Excel/邮件订单，提取逐行明细、收货地址、交期与备注条款', '逐条复核系统标红的异常行，确认最终可执行内容'],
+        ['按客户—厂内料号对照表自动匹配内部编码、换算箱支单位，并比对原报价或历史版本找出改动项', '遇到一对多料号、新料号或条款冲突时，与客户或业务员澄清确认'],
+        ['生成标准化的 Excel/CSV 订单导入草稿，并关联原始单据位置便于抽查', '审核通过后，按厂内权限导入或转交排产发货，系统不自动放行生产'],
+    ])
+    m2_p3 = f'''<section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>交付物：不侵入老 ERP 的「客户订单提取与核对工作台」</h2>
+<p class="step-desc">避开高成本的 ERP 实时接口开发，先以「上传客户单据 → 自动核对标红 → 导出标准导入表」的轻量方式快速见效：</p>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 01</span><h3>多模板客户采购单自动提取</h3><p>无需为每个客户写死固定坐标模板，自动识别不同版式的 PDF、扫描件与表格订单中的逐行品名、数量、单价、交期与地址。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 02</span><h3>客户—厂内料号与单位映射引擎</h3><p>结合企业历史对照表完成料号映射与箱支/重量换算；遇到映射不唯一或未收录新品时强制留空标红，绝不瞎猜。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 03</span><h3>改单差异与条款异常清单</h3><p>自动对照原报价单或上一版 PO，逐行标出数量增减、单价偏差、重复下单、账期变化与地址改动。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 04</span><h3>一键导出厂内标准录单表</h3><p>复核确认后导出可直接用于厂内模板导入或打印的订单草稿，保留完整原始附件关联。</p></article>
+</div>
+<h3>人机分工边界</h3>
+{m2_div}
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section>'''
+
+    m2_p4 = '''<section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果与验收口径：提效与防错双线验收</h2>
+<div class="fde-metrics">
+  <div class="fde-metric"><div class="fde-metric-val">分钟级</div><div class="fde-metric-label">几十行多明细订单整理</div><div class="fde-metric-sub">将原本动辄半小时的逐行核对与录表压缩为快速抽查复核</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">逐行标红</div><div class="fde-metric-label">错料、错量与改单前置拦截</div><div class="fde-metric-sub">未提示的错料、错量单列为严重错误，验收一票否决</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">标准导出</div><div class="fde-metric-label">首版不改现有订单系统</div><div class="fde-metric-sub">先导出标准 Excel 草稿跑稳，再视需要评估自动写回</div></div>
+</div>
+<h3>业务侧直接收益</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">省人力</span><h3>跟单员不再做纯复制粘贴</h3><p>大客户旺季集中下单时不用连夜加班录单，同样人手可承接更高订单量。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">防赔款</span><h3>把低级错误挡在排产发货前</h3><p>箱规换算、多版本改单和条款变动由程序逐项比对，大幅降低发错货和售后扯皮风险。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">易交接</span><h3>料号映射规则沉淀为公司资产</h3><p>不再依赖老跟单员凭脑子记“某客户写的简称对应厂里哪个编号”，新人接班也能稳稳核单。</p></article>
+</div>
+<p class="case-note neutral">验收方式：取 1–2 个主力客户的历史订单（含改单、多单位与异常项）做盲测，逐行核对料号、数量、单位、交期与地址准确率，并把人工复核耗时计入总时间对比基线。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section>'''
+
+    m2_p5 = '''<section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>工作流程：挑一个高频客户切入，先出草稿再谈对接</h2>
+<div class="fde-flow">
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 1<br>看异常单</span>
+    <div class="fde-stage-body">
+      <h3>请销售内勤演示一笔正常单和一笔改过版的异常单</h3>
+      <p>现场看客户的物料号如何对应厂内料号、怎样确认哪份邮件才是最后一版、哪些坑以前导致过发错货。</p>
+      <div class="fde-stage-out">本阶段产出：高频客户订单样本、料号对照表与厂内导入模板</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 2<br>建核对规</span>
+    <div class="fde-stage-body">
+      <h3>明确必须停下来人工确认的红线规则</h3>
+      <p>设定料号不唯一、箱规未登记、与原报价单价/条款不符、疑似重复下单等强制拦截条件。</p>
+      <div class="fde-stage-out">本阶段产出：字段提取模板、映射表与异常拦截规则</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 3<br>留样回测</span>
+    <div class="fde-stage-body">
+      <h3>用未参与调试的历史订单做逐行压力测试</h3>
+      <p>专门统计「未标红的错料与错量」数量，把漏报严重错误压到零，同时测算含人工复核在内的真实提效。</p>
+      <div class="fde-stage-out">本阶段产出：回测准确率与复核耗时基线</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 4<br>逐步扩客</span>
+    <div class="fde-stage-body">
+      <h3>先跑通 1–3 个大客户，再滚动覆盖更多客户模板</h3>
+      <p>在跟单员日常核单中持续补充新料号映射；只有确认长期稳定且有 ROI 时，才评估对接现有系统接口或 RPA 录入。</p>
+      <div class="fde-stage-out">本阶段产出：稳定运行的订单核对与标准导出工作台</div>
+    </div>
+  </article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section>'''
+
+    m2_pits = table(['容易踩的坑', '为什么会翻车', '正确做法'], [
+        ['追求 100% 全自动直接写进老 ERP', '只要出现 1% 的料号映射偏差直接进了生产排期，损失远超省下的人工时间', '先做「自动提取 + 异常标红 + 标准导出」，把人工变成高效复核员而不是瞎猜自动化'],
+        ['料号模糊匹配时默认挑最像的一个', '工业品型号往往只差一个字母或后缀（材质、电压、涂层不同），自动猜错后果严重', '非精确映射或一对多候选必须强制标红列出候选项，交由内勤点选确认'],
+        ['忽略改单历史与修订版本比对', '客户在原订单号上发修订件，若只做单份提取而不对比前版，极易漏看暗改条款', '把原报价单与前序版本一并纳入比对，显式输出“变了哪几行、变了什么”'],
+    ])
+    m2_p6 = f'''<section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>经验教训：宁可多标红一个待确认，绝不漏放一个错料单</h2>
+{m2_pits}
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">工程经验</span><h3>把「错料/错量漏报」定为头号验收红线</h3><p>字段识别率 98% 不够说明问题，业务真正在意的是：剩下 2% 拿不准的地方系统有没有老老实实标出来让人看。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">复用优势</span><h3>最容易单点切入并快速复制</h3><p>不碰老系统、输入输出边界极清，一个客户跑通后，同一套架构可以很快推广到全厂订单与采购收货单核对。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="workflow">← 工作流程</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-order-po-reconciliation',
+        '制造业客户订单识别与料号自动核对',
+        '几十行客户采购单，自动提明细、对料号、拦改单',
+        '针对多 SKU 制造企业销售内勤手工核对客户 PO 单耗时易错的痛点，不改老 ERP，自动提取多格式订单明细、映射厂内料号与单位、标红异常与改单差异，导出可直接复核的标准录单草稿。',
+        '制造企业如何不改老 ERP，用 AI 自动提取不同格式客户采购单明细、映射厂内料号与计量单位、拦截改单差异并导出标准录单草稿。',
+        SIX_TABS,
+        [m2_p1, m2_p2, m2_p3, m2_p4, m2_p5, m2_p6],
+    )
+
+    # ------------------------------------------------------------------
+    # Mfg Case 03: Fast product quoting & historical non-standard quote search
+    # ------------------------------------------------------------------
+    m3_p1 = '''<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>客户简介：产品选型复杂或承接非标定制的制造企业</h2>
+<p class="step-desc">减速机、电机、泵阀、紧固件、包装、铝型材、机加工与钣金厂，每天都在面对两类报价难题：标准选型靠层层嵌套的复杂 Excel 算得太慢，非标定制件则全靠老估价员翻旧单凭经验拍脑袋。</p>
+<div class="fde-kv">
+  <div class="fde-kv-item"><div class="fde-kv-k">适用行业</div><div class="fde-kv-v">机电传动、机加工、钣金、模具、工业包装与非标零部件制造厂</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">标品选型痛点</div><div class="fde-kv-v">参数组合多、阶梯价与选配规则散落在多个 Excel 表格里，做一份规范报价常耗时 1–2 小时，新人极易漏算附件或套错公式。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">非标估价痛点</div><div class="fde-kv-v">历史报价散落在旧文件夹、纸质单和老师傅脑子里；客户催得急，找一张相似历史旧单常常要翻半天。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">企业隐忧</div><div class="fde-kv-v">报价速度慢直接丢单，更怕核心估价老师傅退休或离职后，新人完全接不住报价工作。</div></div>
+</div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section>'''
+
+    m3_p2 = '''<section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>客户诉求：让报价更快、口径更稳，同时把老师傅的报价依据留下来</h2>
+<div class="fde-quote">
+  <span class="fde-quote-label">典型痛点</span>
+  <p>「客户询价等不了三天，别人半天把报价单发过去，我们还在翻去年的旧文件夹、等老师傅有空看；可让新人自己报，又怕漏算表面处理和损耗直接报亏。」</p>
+  <small>工厂真正需要的不是“让 AI 瞎猜一个报价发给客户”，而是把固定公式算准、把相似旧单秒找出来，让报价草稿又快又有依据。</small>
+</div>
+<h3>报价环节三大瓶颈</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">瓶颈 1</span><h3>询价信息不全且写法乱</h3><p>客户在微信或邮件里发来零散参数，业务员来回追问确认规格耗费大量沟通时间。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">瓶颈 2</span><h3>复杂表格难维护、易算漏</h3><p>材料价、加工费、起订量与折扣规则分散在不同表里，改一次材料底价容易漏同步。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">瓶颈 3</span><h3>历史非标经验检索极难</h3><p>做过几千张非标件报价单，却无法按材料、尺寸、工艺和批量快速找出最像的前三张作参考。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section>'''
+
+    m3_div = table(['AI 与程序负责', '估价员 / 销售负责人负责'], [
+        ['AI 解析客户询价文字与表格，提取规格、材料、数量、工艺要求，缺项自动生成待问清单', '确认模糊技术要求，必要时向客户补齐图纸、公差或交期信息'],
+        ['标准选型由确定性公式按最新价目表自动算价；非标件检索最相似的历史已复核旧单并列出差异', '审核相似旧单是否可参考，针对公差、工装、特殊工艺与损耗做专业调整'],
+        ['一键生成规范对客报价单草稿（自动隔离内部底价与毛利阈值）', '最终审批折扣、交期与付款条件，由负责人确认后对外发出'],
+    ])
+    m3_p3 = f'''<section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>交付物：「公式核价 + 历史相似件检索」双模式报价辅助助手</h2>
+<p class="step-desc">严格区分“可公式化的标准选型”与“需参考经验的非标估价”，绝不承诺脱离审核的纯图纸全自动算死价，确保落地稳妥可控：</p>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 01</span><h3>询价需求提取与缺项待问清单</h3><p>把客户零散的微信、邮件与表格询价解析成标准参数表；凡缺少关键选型或报价参数，自动列出需追问客户的问题清单。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 02</span><h3>可复用的标准选型公式核价模块</h3><p>将主力产品线原本散落在复杂 Excel 中的定价、选配与阶梯规则固化为确定性计算引擎，单价与毛利测算零幻觉。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 03</span><h3>非标历史报价库与相似件差异对照</h3><p>将过往复核过的历史报价按材料、尺寸、工艺、批量结构化沉淀；新询价进来时秒推最相似旧单，并显式标出工艺与尺寸差异。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 04</span><h3>内外分离的报价草稿与多版本留痕</h3><p>内部视图保留成本拆分与毛利测算，对客草稿一键导出干净报价单，完整留存每一版调价记录。</p></article>
+</div>
+<h3>人机分工边界</h3>
+{m3_div}
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section>'''
+
+    m3_p4 = '''<section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果与验收口径：出稿提速、漏项减少、经验留得住</h2>
+<div class="fde-metrics">
+  <div class="fde-metric"><div class="fde-metric-val">分钟级出稿</div><div class="fde-metric-label">标准系列快速生成报价草稿</div><div class="fde-metric-sub">将复杂查表与反复核对压缩为参数确认与审核</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">秒找旧单</div><div class="fde-metric-label">非标历史相似报价精准召回</div><div class="fde-metric-sub">显式列出材料、工艺与批量差异，不再翻纸质旧档案</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">经验沉淀</div><div class="fde-metric-label">降低对单一老师傅的依赖</div><div class="fde-metric-sub">新人可依托历史依据与防漏项检查快速起草初稿</div></div>
+</div>
+<h3>核心商业价值</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">抢成交</span><h3>报价快一步，成交率高一截</h3><p>在同行还在排期算价时率先给出专业、清晰的报价单，大幅提升询盘转化机会。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">守利润</span><h3>防止漏算工序与特殊要求</h3><p>把容易遗忘的开机费、表面处理、包装与税运项变成必检项，客户压价时一眼看清毛利底线。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">保传承</span><h3>报价资产留在企业内部</h3><p>每一次经老师傅复核确认的新报价自动回流历史库，越用越准，组织不再害怕核心员工流失。</p></article>
+</div>
+<p class="case-note neutral">验收方式：标准选型用未参与配置的历史订单盲测选型与价格一致率；非标件由资深估价员盲评系统推荐的前三张历史旧单可参考比例及找单耗时。对外报价一律须人工批准。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section>'''
+
+    m3_p5 = '''<section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>工作流程：绝不贪大求全，先啃下一个主力产品线或一类零件</h2>
+<div class="fde-flow">
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 1<br>收窄范围</span>
+    <div class="fde-stage-body">
+      <h3>只挑出货占比最高的一个产品系列或一类常见非标件</h3>
+      <p>收集该品类最新的价格表、选配公式以及 50–200 份已复核的历史报价单，先不试图一口气覆盖全厂几千种零件。</p>
+      <div class="fde-stage-out">本阶段产出：单一主力品类的报价规则表与结构化旧单样本</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 2<br>双轨搭建</span>
+    <div class="fde-stage-body">
+      <h3>明确区分“公式算死”和“历史参考”两部分</h3>
+      <p>凡是确定性规则写进程序公式；凡是依赖工艺判断的非标部分做成相似旧单召回与差异清单，同时建立必检防漏项。</p>
+      <div class="fde-stage-out">本阶段产出：报价辅助助手首版（含内部试算与对客草稿分离）</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 3<br>资深盲测</span>
+    <div class="fde-stage-body">
+      <h3>用未参与配置的历史询价单，请老师傅和销售盲评</h3>
+      <p>核对公式误差、缺参数追问是否到位、推荐的相似旧单是否真有参考价值，把差异项展示打磨到一眼能看懂。</p>
+      <div class="fde-stage-out">本阶段产出：经业务认可的准确率基线与修订后的防漏规则</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 4<br>边用边存</span>
+    <div class="fde-stage-body">
+      <h3>上线做报价草稿，每复核一单自动沉淀回知识库</h3>
+      <p>由业务起草、老师傅审核微调并确认归档，让经验库随业务运转持续生长，再按需扩展到第二个产品系列。</p>
+      <div class="fde-stage-out">本阶段产出：越用越准的企业级报价辅助系统</div>
+    </div>
+  </article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section>'''
+
+    m3_pits = table(['容易踩的坑', '为什么会翻车', '正确做法'], [
+        ['盲目承诺「上传 2D/3D 图纸 AI 全自动报准价」', '复杂图纸的形位公差、装夹方式与隐性废品率目前纯靠大模型直接算价误差极大，报低亏钱、报高丢单', '把非标定位为「历史相似件秒查 + 差异显式提醒 + 辅助核价草稿」，复杂工艺与最终报价权牢牢留给人'],
+        ['让大模型直接套用复杂阶梯折扣算价', '算术幻觉和漏条件会让销售完全不敢用', 'AI 只负责读懂客户杂乱询价、抽取参数与检索旧单，所有定价公式和毛利计算全交确定性程序'],
+        ['内部成本表与对客报价单混在同一模板', '业务员随手转发时极易把材料底价和毛利阈值误发给客户', '系统层面强制隔离内部测算视图与对客报价导出草稿，一键复制绝不带内部敏感数据'],
+    ])
+    m3_p6 = f'''<section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>经验教训：严守能力边界，做老师傅的「超级副驾」而非替代品</h2>
+{m3_pits}
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">切入原则</span><h3>销售端只讲一句话：帮你更快接订单</h3><p>不挑战老师傅的权威，而是帮他省去 80% 翻旧单、抄参数、排版报价单的杂活，老师傅反而最愿意配合沉淀经验。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">落地节奏</span><h3>从单个主力系列切入，1–2 周见原型</h3><p>切忌一开始梳理全厂所有物料，拿一个高频系列跑通「询价 → 算价/查旧单 → 出草稿」闭环，老板立刻能看到回报。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="workflow">← 工作流程</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-manufacturing-smart-quoting',
+        '制造业快速报价与历史报价检索助手',
+        '标准选型用公式快算，非标估价秒找相似旧单',
+        '把散落在复杂 Excel 里的选型定价规则与老估价员的历史非标报价统一沉淀：AI 提取杂乱询价参数并召回相似历史旧单与差异，确定性程序算清成本与毛利，快速生成对客报价草稿，降低对单一老师傅的依赖。',
+        '制造企业如何结合确定性公式核价与历史非标报价相似件检索，在不盲目承诺纯图纸全自动算价的前提下，大幅提升报价响应速度并沉淀老师傅经验。',
+        SIX_TABS,
+        [m3_p1, m3_p2, m3_p3, m3_p4, m3_p5, m3_p6],
+    )
+
+    # ------------------------------------------------------------------
+    # Mfg Case 04: Contract milestone collection & retention money radar
+    # ------------------------------------------------------------------
+    m4_p1 = '''<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>客户简介：按节点分期收款的设备制造与工程配套企业</h2>
+<p class="step-desc">非标自动化设备、工业机械、模具与工程配套工厂，一份合同通常分预付款、发货款、验收款与质保金 3–4 个阶段收款。同时在手几百份合同，靠人工翻表盯回款极易漏催、错催。</p>
+<div class="fde-kv">
+  <div class="fde-kv-item"><div class="fde-kv-k">适用行业</div><div class="fde-kv-v">设备制造、自动化产线、模具、电力及工业工程配套企业</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">典型付款结构</div><div class="fde-kv-v">如「30% 预付款 → 40% 发货前 → 20% 验收后 30 天 → 10% 一年后质保金」，且每份合同及补充协议各有例外条款。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">跨部门断层</div><div class="fde-kv-v">合同在销售手里、发货单在仓库、验收单在售后、到账流水在财务——谁都说不清今天到底哪几笔款已经达到收款条件。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">现金流痛点</div><div class="fde-kv-v">验收完成了销售忘了催、漏开发票导致客户顺理成章拖着不付，更有大量一年期质保金到期半年无人记得，直接变成呆账。</div></div>
+</div>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section>'''
+
+    m4_p2 = '''<section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>客户诉求：每天一眼看清哪些钱该收、为什么还没收到、该由谁去催</h2>
+<div class="fde-quote">
+  <span class="fde-quote-label">典型痛点</span>
+  <p>「账上看着赚了钱，兜里却紧巴巴。有些客户早就验收了但没人去要，有些质保金过期一年早忘了，还有些款拖着其实是咱自己漏开了票。」</p>
+  <small>回款慢往往不是全靠“凶一点去催”，而是先把每一笔款的触发条件、缺失凭证、到期日和责任人彻底理清。</small>
+</div>
+<h3>应收回款最常见的四大盲区</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">盲区 1</span><h3>分期条款与补充协议散乱</h3><p>几百份合同 PDF 和补充协议的付款比例、触发事件和到期天数各不相同，人工很难全量盯住。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">盲区 2</span><h3>分不清“该催”还是“缺证”</h3><p>没拿到签收单或漏开发票就盲目催款反而得罪客户；真正到期可催的款项又被埋没在总账里。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">盲区 3</span><h3>质保金跨年遗忘与逾期无排序</h3><p>跨年质保金换了跟进销售就彻底断档；逾期客户多时，财务与销售不知道每天该优先联系谁。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section>'''
+
+    m4_div = table(['AI 与程序负责', '财务、销售与老板负责'], [
+        ['AI 解析合同扫描件与补充协议，自动拆解各期收款比例、金额、触发条件与质保到期日', '复核特殊或有歧义的付款条款，确认口径无误后入库'],
+        ['对齐发货单、验收单、开票记录与收款台账，自动归类：到期可催 / 缺凭证 / 未到期 / 已逾期 / 争议中', '针对「缺验收单/漏开票」内部补齐动作，针对争议款人工介入沟通'],
+        ['按金额、逾期天数与上次承诺付款日生成每日催款优先级清单及温和/正式沟通草稿', '审核并决定是否发出催款信息，记录客户新承诺日；系统不自动群发催债'],
+    ])
+    m4_p3 = f'''<section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>交付物：不碰财务记账系统的「合同回款与质保金雷达」</h2>
+<p class="step-desc">无需对接老财务软件自动记账，只需上传合同、凭证与导出的收款台账，每天给老板、财务和销售一份清晰的应收行动清单：</p>
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 01</span><h3>合同与补充协议条款自动拆解</h3><p>从 PDF、扫描件与补充协议中抽取预付款、发货款、验收款、质保金的金额、触发条件与原合同页码依据。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 02</span><h3>四态分离的应收证据对齐台账</h3><p>关联发货单、验收单、开票与收款记录，把「已到期可催」「缺验收/漏开票」「已到账待核销」「争议暂停」彻底分开。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 03</span><h3>质保金到期预警与每日催收优先级</h3><p>提前 30/15/7 天预警即将到期的质保金与节点款，按金额、逾期天数与失信次数自动排出每日优先跟进顺序。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 04</span><h3>分场景催款与对账沟通草稿</h3><p>结合历史沟通记录、合同条款与欠款明细，自动生成微信或邮件提醒草稿，交由对应销售审核后发送。</p></article>
+</div>
+<h3>人机分工边界</h3>
+{m4_div}
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section>'''
+
+    m4_p4 = '''<section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果与验收口径：直连企业现金流，老板最易算清回报</h2>
+<div class="fde-metrics">
+  <div class="fde-metric"><div class="fde-metric-val">全量盯紧</div><div class="fde-metric-label">预付 / 发货 / 验收 / 质保金</div><div class="fde-metric-sub">跨年质保金与验收尾款到期自动浮出水面，告别遗忘</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">四态隔离</div><div class="fde-metric-label">避免缺证误催与已付重催</div><div class="fde-metric-sub">先把缺验收单、漏开票和争议款单独分流，催得准且不伤客情</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">零侵入</div><div class="fde-metric-label">导入台账与合同即可启动</div><div class="fde-metric-sub">不改现有财务记账系统，追回一两笔遗忘尾款即覆盖投入</div></div>
+</div>
+<h3>老板最看重的三大变化</h3>
+<div class="fde-cards3">
+  <article class="fde-card"><span class="fde-card-tag">找漏款</span><h3>把睡在合同里的尾款与质保金挖出来</h3><p>上线前先扫一遍近 2–3 年未结清合同，往往当场就能盘出被遗忘的到期质保金和验收款。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">促协同</span><h3>卡在哪个部门一眼透明</h3><p>是售后没拿回验收单、财务漏开发票，还是销售忘了跟进，责任人与下一步动作清清楚楚。</p></article>
+  <article class="fde-card"><span class="fde-card-tag">可衡量</span><h3>收益直接用追回与提前回款衡量</h3><p>不讲抽象效率，直接对照回款周期缩短、逾期跟进覆盖率提升及实际追回的尾款金额算账。</p></article>
+</div>
+<p class="case-note neutral">验收方式：请财务提供一批已结清历史合同回放过去某一时点，核对应收余额、到期日准确度及「误催笔数」（绝不能把未到期、缺凭证或已到账款项标成逾期）。</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section>'''
+
+    m4_p5 = '''<section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>工作流程：从抽查 10 份典型合同开始，四步建立回款雷达</h2>
+<div class="fde-flow">
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 1<br>看卡点款</span>
+    <div class="fde-stage-body">
+      <h3>拿一份分期合同、验收单和收款台账，复盘上一笔为什么没收到</h3>
+      <p>弄清厂里最常卡在缺凭证、漏开票、已逾期还是已到账待认领，把真实卡点写成状态机规则。</p>
+      <div class="fde-stage-out">本阶段产出：企业专属分期回款状态定义与凭证清单</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 2<br>历史回放</span>
+    <div class="fde-stage-body">
+      <h3>导入 20–50 份合同（含补充协议与变更）做条款拆解与回放测试</h3>
+      <p>请财务核对系统算出的到期日与应收金额，重点排查特殊补充条款和质保起算日是否准确。</p>
+      <div class="fde-stage-out">本阶段产出：经财务签认的条款抽取准确度与零误催校验</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 3<br>存量扫雷</span>
+    <div class="fde-stage-body">
+      <h3>全量导入在手未结清合同，输出第一份「漏款与到期雷达」</h3>
+      <p>优先标出已过质保期未收款、已验收超期未催、以及缺开票/缺验收单的阻塞项，先帮老板看到真金白银的价值。</p>
+      <div class="fde-stage-out">本阶段产出：首份全厂应收与质保金存量排查清单</div>
+    </div>
+  </article>
+  <article class="fde-stage">
+    <span class="fde-stage-badge">阶段 4<br>日常运转</span>
+    <div class="fde-stage-body">
+      <h3>每周导入最新收款与验收台账，自动推送提醒与跟进草稿</h3>
+      <p>新签合同随签随传，财务与销售按统一看板推进回款；有需求时再叠加银行流水与发票自动匹配认款模块。</p>
+      <div class="fde-stage-out">本阶段产出：常态化运行的应收回款与质保金跟踪机制</div>
+    </div>
+  </article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section>'''
+
+    m4_pits = table(['容易踩的坑', '为什么会翻车', '正确做法'], [
+        ['系统自动给客户群发催款消息', '一旦客户已经打款未核销、或设备正在售后争议中，自动催款会严重损害大客户关系', '系统只生成优先级清单与沟通草稿，所有对外催款一律由销售或财务确认后发出'],
+        ['只读主合同、漏看补充协议和验收延期单', '设备类项目常有变更单和延期验收，按主合同日期死算会产生大量误报', '按项目/合同号归档主合同、补充协议与验收凭证，以最新生效凭证动态重算起算日'],
+        ['把「已到账未认领」当成逾期去催', '客户合并打款或第三方代付时，若未先核对收款台账，误催会让财务和销售极其尴尬', '把「已到账待核销」单独列出提醒财务先认款，绝不混入逾期催收名单'],
+    ])
+    m4_p6 = f'''<section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>经验教训：不自动群发催债，先把「该催」和「缺证」分清</h2>
+{m4_pits}
+<div class="fde-deliv">
+  <article class="fde-deliv-item"><span class="fde-deliv-no">切入原则</span><h3>回款端只讲一句话：帮你更早把钱收回来</h3><p>直接挂钩现金流与坏账风险，老板最容易拍板立项，也是最适合与客户探讨“先诊断、看存量漏款”的敲门砖场景。</p></article>
+  <article class="fde-deliv-item"><span class="fde-deliv-no">自然延伸</span><h3>高频出货工厂可再接「银行流水认款核销」</h3><p>对于每月大量小额打款、合并付款的制造厂，可在回款雷达上顺势叠加脱敏银行流水与未结发票的自动匹配建议模块。</p></article>
+</div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="workflow">← 工作流程</button><span></span></div></section>'''
+
+    fde_page(
+        'fde-contract-collection-radar',
+        '制造业合同分期回款与质保金雷达',
+        '把预付、发货、验收与质保金盯紧，不再漏催一笔钱',
+        '针对设备与项目制工厂几百份分期合同难追踪、验收款漏催与质保金遗忘的痛点，不改财务记账系统，通过合同条款拆解、凭证对齐与逾期优先级预警，每天告诉老板和财务今天该收哪笔钱、缺什么凭证、该怎么催。',
+        '制造企业如何不改财务系统，通过 AI 拆解合同分期付款条款并对齐发货验收与收款台账，精准预警到期款项与质保金、区分缺证与逾期并生成跟进草稿。',
+        SIX_TABS,
+        [m4_p1, m4_p2, m4_p3, m4_p4, m4_p5, m4_p6],
+    )

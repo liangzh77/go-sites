@@ -36,7 +36,7 @@ async () => {
     return {w,d,requests};
   };
   try {
-    const totalCards = 39;
+    const totalCards = 43;
     const visible = d => d.querySelectorAll('[data-demo]:not([hidden])');
     const schoolLinks = [
       ['学情单', 'https://liangz77.cn/teacher-studio/#report'],

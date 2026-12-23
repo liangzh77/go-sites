@@ -397,4 +397,4 @@ def fde():
 
 if __name__ == '__main__':
     email(); quotation(); order(); vat(); fde()
-    print('Built 3 synthetic trade case pages, 1 accounting case page, and 9 FDE case pages')
+    print('Built 3 synthetic trade case pages, 1 accounting case page, and 15 FDE case pages')

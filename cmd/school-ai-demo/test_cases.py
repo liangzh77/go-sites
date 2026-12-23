@@ -234,6 +234,10 @@ class CasesTest(unittest.TestCase):
         p7 = (WEB / 'cases' / 'ecommerce-inventory-ads' / 'index.html').read_text()
         p8 = (WEB / 'cases' / 'trade-local-agent' / 'index.html').read_text()
         p9 = (WEB / 'cases' / 'industrial-procurement' / 'index.html').read_text()
+        pm1 = (WEB / 'cases' / 'procurement-quote-compare' / 'index.html').read_text()
+        pm2 = (WEB / 'cases' / 'order-po-reconciliation' / 'index.html').read_text()
+        pm3 = (WEB / 'cases' / 'manufacturing-smart-quoting' / 'index.html').read_text()
+        pm4 = (WEB / 'cases' / 'contract-collection-radar' / 'index.html').read_text()
         for text in ['停下来的点', '去问别人的点', '重复出现的点', '老师傅才做得对的点', '95%', '80%', 'href="../../#fde"']:
             self.assertIn(text, p1)
         for text in ['车管所', '网办', 'OCR', 'RPA', '看、读、判、填、搬', '15 分钟', '3–5 分钟', '1100 件', '98%', 'href="../../#fde"']:
@@ -256,11 +260,20 @@ class CasesTest(unittest.TestCase):
             self.assertIn(text, p0a)
         for text in ['无限开火权', '用户故事', '自动化测试', 'AI 开发技巧', 'href="../../#fde"']:
             self.assertIn(text, p0b)
-        for p in (p0a, p0b, p1, p2, p3, p4, p5, p6, p7, p8, p9):
+        for text in ['到厂成本', '确定性代码', '缺项预警', '不接老 ERP', 'href="../../#fde"']:
+            self.assertIn(text, pm1)
+        for text in ['采购单', '料号映射', '改单差异', '逐行标红', 'href="../../#fde"']:
+            self.assertIn(text, pm2)
+        for text in ['公式核价', '相似旧单', '内部底价', '纯图纸全自动', 'href="../../#fde"']:
+            self.assertIn(text, pm3)
+        for text in ['质保金', '验收款', '四态分离', '补充协议', 'href="../../#fde"']:
+            self.assertIn(text, pm4)
+        for p in (p0a, p0b, p1, p2, p3, p4, p5, p6, p7, p8, p9, pm1, pm2, pm3, pm4):
             for tab in ['客户简介', '客户诉求', '交付物', '产出成果', '工作流程', '经验教训']:
                 self.assertIn(tab, p)
         self.assertNotIn('半年', p2, 'should not mention 半年 in case 02')
         forbidden = ['蔡洁如', 'NovasNexus', '德国', '斯图加特', '陈景钗', '元贞', '温州', '浙江', '快递', '程子洋', '法索', '北大法宝', '威科先行', '孙斌', 'KevinSun', '117AI', '刘春生', '图南', '黑河', '俄罗斯', '俄方', '中俄', '吕昭波', 'MumuLab', '阿里', '张新卓', 'Pathwyze', '拓径', '杭州', '东南亚', '张晨曦', 'Nature', '通向智流', '马诺', 'Datawhale', '某地', '***']
+        mfg_forbidden = ['Outokumpu', 'Metalshub', '福斯', 'FUCHS', 'Esker', 'SAP', '宁波东力', 'Hillside', 'Paperless', '特变电工', '纷享销客', '尼得科', 'Nidec', 'HighRadius', 'TCL', '达能', 'Danone', '卫龙', '甄云', 'Tacto', 'SourceDay', 'Motul', '芬兰', '英国', '美国', '法国', '澳新', '北美']
         for word in forbidden:
             self.assertNotIn(word, p1, f'leaked {word} in case 01')
             self.assertNotIn(word, p2, f'leaked {word} in case 02')
@@ -271,6 +284,9 @@ class CasesTest(unittest.TestCase):
             self.assertNotIn(word, p7, f'leaked {word} in case 07')
             self.assertNotIn(word, p8, f'leaked {word} in case 08')
             self.assertNotIn(word, p9, f'leaked {word} in case 09')
+        for idx, pm in enumerate((pm1, pm2, pm3, pm4), 1):
+            for word in forbidden + mfg_forbidden:
+                self.assertNotIn(word, pm, f'leaked {word} in mfg case 0{idx}')
 
     def test_generated_pages_current(self):
         pages = [
@@ -281,6 +297,10 @@ class CasesTest(unittest.TestCase):
             WEB / 'cases' / 'auto-video-editing' / 'index.html',
             WEB / 'cases' / 'ai-team-transformation' / 'index.html',
             WEB / 'cases' / 'manufacturing-training' / 'index.html',
+            WEB / 'cases' / 'procurement-quote-compare' / 'index.html',
+            WEB / 'cases' / 'order-po-reconciliation' / 'index.html',
+            WEB / 'cases' / 'manufacturing-smart-quoting' / 'index.html',
+            WEB / 'cases' / 'contract-collection-radar' / 'index.html',
             WEB / 'cases' / 'dmv-automation' / 'index.html',
             WEB / 'cases' / 'litigation-workflow' / 'index.html',
             WEB / 'cases' / 'influencer-pipeline' / 'index.html',
