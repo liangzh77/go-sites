@@ -1285,6 +1285,12 @@ window.WEBPAGES_DATA = {
         {
           "应用": [
             {
+              "名称": "企业官网 Demo",
+              "地址": "https://liangz77.cn/website-demo/",
+              "备注": "中国 | 主站登录",
+              "功能": "按企业、地址和行业查找官网演示，点击预览卡片查看完整网站"
+            },
+            {
               "名称": "教师工作台",
               "地址": "https://liangz77.cn/teacher-studio/",
               "备注": "中国 | 主站登录",

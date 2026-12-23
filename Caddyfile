@@ -233,6 +233,32 @@ http://liangz77.cn, http://www.liangz77.cn {
 }
 
 https://liangz77.cn {
+    # 企业官网演示库及其所有静态文件共用主站登录。
+    redir /website-demo /website-demo/ 308
+    handle_path /website-demo/* {
+        route {
+            header {
+                Cache-Control "private, no-store"
+                X-Robots-Tag "noindex, nofollow, noarchive"
+                Referrer-Policy "same-origin"
+                X-Content-Type-Options "nosniff"
+                X-Frame-Options "SAMEORIGIN"
+            }
+            forward_auth 127.0.0.1:9005 {
+                uri /api/demo/session
+                @website_demo_login status 401
+                handle_response @website_demo_login {
+                    @website_demo_page path / */ */index.html
+                    redir @website_demo_page /private 303
+                    respond "请先登录主站" 401
+                }
+            }
+            root * /srv/apps/website-demo/current
+            encode zstd gzip
+            file_server
+        }
+    }
+
     redir /teacher-studio /teacher-studio/ 308
     handle_path /teacher-studio/share/* {
         reverse_proxy 127.0.0.1:18747 {
