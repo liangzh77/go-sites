@@ -1,91 +1,80 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>制造业客户订单识别与料号自动核对 · AI Demo</title><meta name="description" content="制造企业如何不改老 ERP，用 AI 自动提取不同格式客户采购单明细、映射厂内料号与计量单位、拦截改单差异并导出标准录单草稿。"><link rel="icon" href="../../favicon.svg?v=mark-1"><link rel="stylesheet" href="../../app.css"><link rel="stylesheet" href="../../cases.css"><link rel="stylesheet" href="../../case-nav.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>制造业订单核对 · AI Demo</title><meta name="description" content="制造企业不改老 ERP，用 AI 自动提取客户采购单明细、完成料号映射与单位换算、拦截改单差异并导出标准录单草稿。"><link rel="icon" href="../../favicon.svg?v=mark-1"><link rel="stylesheet" href="../../app.css"><link rel="stylesheet" href="../../cases.css"><link rel="stylesheet" href="../../case-nav.css"></head>
 <body class="case-page"><header class="nav case-nav"><a class="brand" href="../../#fde"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../../#fde">← 全部案例</a></header>
-<main class="case-wrap"><header class="case-intro"><span class="case-label">FDE · 制造业客户订单识别与料号自动核对</span><h1>几十行客户采购单，自动提明细、对料号、拦改单</h1><p>针对多 SKU 制造企业销售内勤手工核对客户 PO 单耗时易错的痛点，不改老 ERP，自动提取多格式订单明细、映射厂内料号与单位、标红异常与改单差异，导出可直接复核的标准录单草稿。</p></header>
+<main class="case-wrap"><header class="case-intro"><h1>制造业订单核对</h1><p>不改老 ERP，自动提取不同格式客户采购单的逐行明细、映射厂内料号与计量单位、逐行标红改单差异与异常，导出可直接复核的标准录单草稿。</p></header>
 <div class="case-workspace"><div class="case-steps fde-6tabs" role="tablist" aria-label="案例模块"><button type="button" role="tab" id="step-profile" aria-controls="profile" aria-selected="true">客户简介</button><button type="button" role="tab" id="step-needs" aria-controls="needs" aria-selected="false" tabindex="-1">客户诉求</button><button type="button" role="tab" id="step-deliverables" aria-controls="deliverables" aria-selected="false" tabindex="-1">交付物</button><button type="button" role="tab" id="step-results" aria-controls="results" aria-selected="false" tabindex="-1">产出成果</button><button type="button" role="tab" id="step-workflow" aria-controls="workflow" aria-selected="false" tabindex="-1">工作流程</button><button type="button" role="tab" id="step-lessons" aria-controls="lessons" aria-selected="false" tabindex="-1">经验教训</button></div>
-<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>客户简介：高频接收多格式客户采购单的制造与配套企业</h2>
-<p class="step-desc">化工、润滑油、汽配、电子元器件、五金与外贸代工厂，每天都会收到大量客户发来的邮件附件、PDF 或 Excel 采购单（PO），销售内勤与跟单员需要逐行核对并录入内部表格或订单系统。</p>
+<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>高频接收多格式客户采购单的制造与配套企业</h2>
 <div class="fde-kv">
   <div class="fde-kv-item"><div class="fde-kv-k">适用行业</div><div class="fde-kv-v">工业耗材、汽配、电子配套、五金批发及出口制造企业</div></div>
-  <div class="fde-kv-item"><div class="fde-kv-k">订单复杂度</div><div class="fde-kv-v">单张采购单常含十几到几十行产品明细，客户模板各不相同，且频繁在发货前发送修订改单。</div></div>
-  <div class="fde-kv-item"><div class="fde-kv-k">人工录入痛点</div><div class="fde-kv-v">客户物料编码、品名和包装单位（箱/件/公斤/升）常与厂内料号不一致，人工查对照表逐行录单耗时且极易出错。</div></div>
-  <div class="fde-kv-item"><div class="fde-kv-k">错误代价高</div><div class="fde-kv-v">录错一个料号、看漏箱支换算或把旧版订单当新版发进车间，直接导致发错货、返工赔款与客户索赔。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">订单复杂度</div><div class="fde-kv-v">单张客户采购单常含十几到几十行明细，模板各异，且常在发货前发修订改单。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">人工录入痛点</div><div class="fde-kv-v">客户编码、品名和包装单位（箱/件/公斤）常与厂内不一致，逐行查表录单耗时易错。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">错误代价高</div><div class="fde-kv-v">录错料号、看漏箱支换算或把旧单放进车间，直接导致发错货与返工赔款。</div></div>
 </div>
-<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section><section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>客户诉求：把内勤从枯燥录单中解放出来，把错料错量拦在车间之前</h2>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section><section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>解放枯燥录单，把错料错量拦在车间之前</h2>
 <div class="fde-quote">
-  <span class="fde-quote-label">典型痛点</span>
-  <p>「旺季一天几十份客户 PO 单，一份四五十行，光对照料号、算箱数和查有没有改单就眼睛发花；忙中出错漏看一行，赔一单的钱够付半年软件费。」</p>
-  <small>客户真正要的不只是「快」，而是「快的同时绝不悄悄把错料、错量放进生产与发货环节」。</small>
+  <p>「旺季一天几十份客户采购单，一份四五十行，光对料号、算箱数和查改单就眼睛发花，漏看一行赔一单够付半年软件费。」</p>
 </div>
-<h3>跟单内勤最怕踩的三类雷</h3>
 <div class="fde-cards3">
-  <article class="fde-card"><span class="fde-card-tag">风险 1</span><h3>客户料号与厂内料号对不上</h3><p>同一产品在不同客户单据里叫法、规格写法和编码完全不同，新人极易选错相似型号。</p></article>
-  <article class="fde-card"><span class="fde-card-tag">风险 2</span><h3>计量单位与箱规混用</h3><p>客户写箱（CTN）或套，厂内按件（PCS）或公斤入库，金额算术看着没错，数量却差了一倍。</p></article>
-  <article class="fde-card"><span class="fde-card-tag">风险 3</span><h3>多轮改单与条款暗改</h3><p>客户发了 Rev1/Rev2 修订版，或在旧模板里带入了错误的账期、交期和收货地址，人工比对极易漏看。</p></article>
+  <article class="fde-card"><h3>客户与厂内料号不一</h3><p>同一产品在不同客户单据里叫法与编码完全不同，新人极易选错相似型号。</p></article>
+  <article class="fde-card"><h3>箱规与计量单位混用</h3><p>客户写箱或套、厂内按件或公斤入库，金额看着没错，实际数量却差了一倍。</p></article>
+  <article class="fde-card"><h3>多轮改单与条款暗改</h3><p>修订版采购单悄悄改了数量、账期、交期或收货地址，人工比对极易漏看。</p></article>
 </div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section><section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>交付物：不侵入老 ERP 的「客户订单提取与核对工作台」</h2>
-<p class="step-desc">避开高成本的 ERP 实时接口开发，先以「上传客户单据 → 自动核对标红 → 导出标准导入表」的轻量方式快速见效：</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section><section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>不改老 ERP 的订单提取与核对工作台</h2>
 <div class="fde-deliv">
-  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 01</span><h3>多模板客户采购单自动提取</h3><p>无需为每个客户写死固定坐标模板，自动识别不同版式的 PDF、扫描件与表格订单中的逐行品名、数量、单价、交期与地址。</p></article>
-  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 02</span><h3>客户—厂内料号与单位映射引擎</h3><p>结合企业历史对照表完成料号映射与箱支/重量换算；遇到映射不唯一或未收录新品时强制留空标红，绝不瞎猜。</p></article>
-  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 03</span><h3>改单差异与条款异常清单</h3><p>自动对照原报价单或上一版 PO，逐行标出数量增减、单价偏差、重复下单、账期变化与地址改动。</p></article>
-  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 04</span><h3>一键导出厂内标准录单表</h3><p>复核确认后导出可直接用于厂内模板导入或打印的订单草稿，保留完整原始附件关联。</p></article>
+  <article class="fde-deliv-item"><h3>多模板采购单提取</h3><p>无需为每个客户写死固定模板，自动识别不同版式 PDF、扫描件与表格的逐行明细。</p></article>
+  <article class="fde-deliv-item"><h3>料号映射与单位换算</h3><p>结合历史对照表自动匹配内部料号并换算箱支单位；映射不唯一或遇新品强制留空标红。</p></article>
+  <article class="fde-deliv-item"><h3>改单差异与条款拦截</h3><p>对照原报价单与前版订单，逐行标红数量增减、单价偏差、重复下单与账期地址改动。</p></article>
+  <article class="fde-deliv-item"><h3>标准录单草稿导出</h3><p>复核后一键导出厂内标准导入表格，保留原始附件位置方便随时抽查。</p></article>
 </div>
-<h3>人机分工边界</h3>
-<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">AI 与程序负责</th><th scope="col">销售内勤与跟单负责</th></tr></thead><tbody><tr><td>AI 解析客户 PDF/图片/Excel/邮件订单，提取逐行明细、收货地址、交期与备注条款</td><td>逐条复核系统标红的异常行，确认最终可执行内容</td></tr><tr><td>按客户—厂内料号对照表自动匹配内部编码、换算箱支单位，并比对原报价或历史版本找出改动项</td><td>遇到一对多料号、新料号或条款冲突时，与客户或业务员澄清确认</td></tr><tr><td>生成标准化的 Excel/CSV 订单导入草稿，并关联原始单据位置便于抽查</td><td>审核通过后，按厂内权限导入或转交排产发货，系统不自动放行生产</td></tr></tbody></table></div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section><section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果与验收口径：提效与防错双线验收</h2>
+<h3>人机分工</h3>
+<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">AI 与程序负责</th><th scope="col">销售内勤与跟单负责</th></tr></thead><tbody><tr><td>AI 解析客户 PDF、图片与表格采购单，提取逐行明细、交期与条款</td><td>逐条复核系统标红的异常行，确认最终可执行内容</td></tr><tr><td>按对照表完成料号映射与箱支换算，比对原报价或前版找出改单差异</td><td>遇一对多料号、新品或条款冲突时，与客户或业务澄清</td></tr><tr><td>导出标准 Excel/CSV 录单草稿并关联原始单据位置</td><td>审核通过后按权限导入或转交排产，系统不自动放行生产</td></tr></tbody></table></div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section><section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>提效与防错双线验收</h2>
 <div class="fde-metrics">
-  <div class="fde-metric"><div class="fde-metric-val">分钟级</div><div class="fde-metric-label">几十行多明细订单整理</div><div class="fde-metric-sub">将原本动辄半小时的逐行核对与录表压缩为快速抽查复核</div></div>
-  <div class="fde-metric"><div class="fde-metric-val">逐行标红</div><div class="fde-metric-label">错料、错量与改单前置拦截</div><div class="fde-metric-sub">未提示的错料、错量单列为严重错误，验收一票否决</div></div>
-  <div class="fde-metric"><div class="fde-metric-val">标准导出</div><div class="fde-metric-label">首版不改现有订单系统</div><div class="fde-metric-sub">先导出标准 Excel 草稿跑稳，再视需要评估自动写回</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">分钟级</div><div class="fde-metric-label">将几十行订单的逐行核对与录表压缩为快速复核</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">逐行标红</div><div class="fde-metric-label">错料、错量与改单前置拦截，漏报即判严重错误</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">标准导出</div><div class="fde-metric-label">首版不改老系统，导出标准表跑稳再谈写回</div></div>
 </div>
-<h3>业务侧直接收益</h3>
 <div class="fde-cards3">
-  <article class="fde-card"><span class="fde-card-tag">省人力</span><h3>跟单员不再做纯复制粘贴</h3><p>大客户旺季集中下单时不用连夜加班录单，同样人手可承接更高订单量。</p></article>
-  <article class="fde-card"><span class="fde-card-tag">防赔款</span><h3>把低级错误挡在排产发货前</h3><p>箱规换算、多版本改单和条款变动由程序逐项比对，大幅降低发错货和售后扯皮风险。</p></article>
-  <article class="fde-card"><span class="fde-card-tag">易交接</span><h3>料号映射规则沉淀为公司资产</h3><p>不再依赖老跟单员凭脑子记“某客户写的简称对应厂里哪个编号”，新人接班也能稳稳核单。</p></article>
+  <article class="fde-card"><h3>释放跟单人力</h3><p>旺季集中下单无需连夜手工抄单，同样人手可承接更高订单量。</p></article>
+  <article class="fde-card"><h3>把低级错误挡在门外</h3><p>箱规换算、多版改单与条款变动由程序逐项比对，大幅降低发错货赔款。</p></article>
+  <article class="fde-card"><h3>料号规则沉淀成资产</h3><p>取主力客户历史订单含改单做盲测验收，同时把老跟单的料号记忆留进公司库。</p></article>
 </div>
-<p class="case-note neutral">验收方式：取 1–2 个主力客户的历史订单（含改单、多单位与异常项）做盲测，逐行核对料号、数量、单位、交期与地址准确率，并把人工复核耗时计入总时间对比基线。</p>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section><section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>工作流程：挑一个高频客户切入，先出草稿再谈对接</h2>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section><section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>挑一个高频客户切入，先出草稿再谈对接</h2>
 <div class="fde-flow">
   <article class="fde-stage">
     <span class="fde-stage-badge">阶段 1<br>看异常单</span>
     <div class="fde-stage-body">
-      <h3>请销售内勤演示一笔正常单和一笔改过版的异常单</h3>
-      <p>现场看客户的物料号如何对应厂内料号、怎样确认哪份邮件才是最后一版、哪些坑以前导致过发错货。</p>
-      <div class="fde-stage-out">本阶段产出：高频客户订单样本、料号对照表与厂内导入模板</div>
+      <h3>让销售内勤演示一笔正常单和一笔改过版的异常单</h3>
+      <p>现场看客户料号如何映射厂内编号、怎样确认最终版本、哪些坑曾导致发错货。</p>
     </div>
   </article>
   <article class="fde-stage">
-    <span class="fde-stage-badge">阶段 2<br>建核对规</span>
+    <span class="fde-stage-badge">阶段 2<br>定拦截线</span>
     <div class="fde-stage-body">
       <h3>明确必须停下来人工确认的红线规则</h3>
-      <p>设定料号不唯一、箱规未登记、与原报价单价/条款不符、疑似重复下单等强制拦截条件。</p>
-      <div class="fde-stage-out">本阶段产出：字段提取模板、映射表与异常拦截规则</div>
+      <p>设定料号不唯一、箱规未登记、与原报价条款不符及疑似重复下单等强制标红规则。</p>
     </div>
   </article>
   <article class="fde-stage">
     <span class="fde-stage-badge">阶段 3<br>留样回测</span>
     <div class="fde-stage-body">
-      <h3>用未参与调试的历史订单做逐行压力测试</h3>
-      <p>专门统计「未标红的错料与错量」数量，把漏报严重错误压到零，同时测算含人工复核在内的真实提效。</p>
-      <div class="fde-stage-out">本阶段产出：回测准确率与复核耗时基线</div>
+      <h3>用未参与调试的历史订单逐行盲测</h3>
+      <p>重点压低未标红的错料与错量漏报数，并把人工复核耗时计入总时间对比原基线。</p>
     </div>
   </article>
   <article class="fde-stage">
-    <span class="fde-stage-badge">阶段 4<br>逐步扩客</span>
+    <span class="fde-stage-badge">阶段 4<br>滚动扩客</span>
     <div class="fde-stage-body">
-      <h3>先跑通 1–3 个大客户，再滚动覆盖更多客户模板</h3>
-      <p>在跟单员日常核单中持续补充新料号映射；只有确认长期稳定且有 ROI 时，才评估对接现有系统接口或 RPA 录入。</p>
-      <div class="fde-stage-out">本阶段产出：稳定运行的订单核对与标准导出工作台</div>
+      <h3>跑通 1–3 个大客户后滚动覆盖更多模板</h3>
+      <p>在日常核单中持续补齐新料号映射；确认长期稳定且有回报后再评估对接自动录入。</p>
     </div>
   </article>
 </div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section><section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>经验教训：宁可多标红一个待确认，绝不漏放一个错料单</h2>
-<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">容易踩的坑</th><th scope="col">为什么会翻车</th><th scope="col">正确做法</th></tr></thead><tbody><tr><td>追求 100% 全自动直接写进老 ERP</td><td>只要出现 1% 的料号映射偏差直接进了生产排期，损失远超省下的人工时间</td><td>先做「自动提取 + 异常标红 + 标准导出」，把人工变成高效复核员而不是瞎猜自动化</td></tr><tr><td>料号模糊匹配时默认挑最像的一个</td><td>工业品型号往往只差一个字母或后缀（材质、电压、涂层不同），自动猜错后果严重</td><td>非精确映射或一对多候选必须强制标红列出候选项，交由内勤点选确认</td></tr><tr><td>忽略改单历史与修订版本比对</td><td>客户在原订单号上发修订件，若只做单份提取而不对比前版，极易漏看暗改条款</td><td>把原报价单与前序版本一并纳入比对，显式输出“变了哪几行、变了什么”</td></tr></tbody></table></div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section><section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>宁可多标红一个待确认，绝不漏放一个错料单</h2>
+<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">容易踩的坑</th><th scope="col">原因</th><th scope="col">正确做法</th></tr></thead><tbody><tr><td>首版强求全自动直接写进老 ERP</td><td>只要 1% 料号偏差进了生产排期，损失远超省下的人工</td><td>先做自动提取、逐行标红与标准导出，让人高效复核把关</td></tr><tr><td>料号模糊匹配时自动猜一个</td><td>工业型号差一个字母可能材质电压全不同，猜错后果严重</td><td>非精确映射或一对多候选强制标红列候选项，由内勤点选</td></tr><tr><td>只提取当前单、不对比前版改单</td><td>客户在原订单号上发修订件，不比对极易漏看暗改条款</td><td>把原报价与前序版本一并比对，显式标出改单差异</td></tr></tbody></table></div>
 <div class="fde-deliv">
-  <article class="fde-deliv-item"><span class="fde-deliv-no">工程经验</span><h3>把「错料/错量漏报」定为头号验收红线</h3><p>字段识别率 98% 不够说明问题，业务真正在意的是：剩下 2% 拿不准的地方系统有没有老老实实标出来让人看。</p></article>
-  <article class="fde-deliv-item"><span class="fde-deliv-no">复用优势</span><h3>最容易单点切入并快速复制</h3><p>不碰老系统、输入输出边界极清，一个客户跑通后，同一套架构可以很快推广到全厂订单与采购收货单核对。</p></article>
+  <article class="fde-deliv-item"><h3>错料漏报是头号验收红线</h3><p>业务最在意的不是 98% 的识别率，而是剩下 2% 拿不准的地方有没有老老实实标红让人看。</p></article>
+  <article class="fde-deliv-item"><h3>极易单点切入并全厂复制</h3><p>不碰老系统、输入输出清晰，一个客户跑通后很快就能推广到全厂销售单与采购收货单核对。</p></article>
 </div>
 <div class="step-controls"><button type="button" class="btn btn-o" data-step="workflow">← 工作流程</button><span></span></div></section></div>
 <p class="case-end"><a href="#profile">回到第一个标签 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script><script src="../../case-nav.js"></script></body></html>

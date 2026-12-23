@@ -271,6 +271,30 @@ class CasesTest(unittest.TestCase):
         for p in (p0a, p0b, p1, p2, p3, p4, p5, p6, p7, p8, p9, pm1, pm2, pm3, pm4):
             for tab in ['客户简介', '客户诉求', '交付物', '产出成果', '工作流程', '经验教训']:
                 self.assertIn(tab, p)
+            for clutter in ['<span class="case-label">', '<small>', 'class="step-desc"', 'class="fde-metric-sub"', 'class="fde-stage-out"', 'class="fde-card-tag"', 'class="fde-deliv-no"', 'class="fde-quote-label"', 'class="case-note']:
+                self.assertNotIn(clutter, p, f'unexpected small-text clutter {clutter}')
+        expected_titles = {
+            'auto-video-editing': '广告视频自动剪辑',
+            'ai-team-transformation': 'AI 研发协作改造',
+            'manufacturing-training': '制造业新人培训',
+            'procurement-quote-compare': '制造业采购比价',
+            'order-po-reconciliation': '制造业订单核对',
+            'manufacturing-smart-quoting': '制造业快速报价',
+            'contract-collection-radar': '制造业合同回款',
+            'dmv-automation': '车管所材料审核',
+            'litigation-workflow': '诉讼案件工作台',
+            'influencer-pipeline': '跨境达人营销',
+            'logistics-loading': '跨境物流装车',
+            'spec-coding': '研发 Spec 协作转型',
+            'ecommerce-inventory-ads': '跨境库存补货联动',
+            'trade-local-agent': '外贸本地资料整理',
+            'industrial-procurement': '工业采购浪费治理',
+        }
+        app_js = (WEB / 'app.js').read_text()
+        for slug, title in expected_titles.items():
+            html = (WEB / 'cases' / slug / 'index.html').read_text()
+            self.assertIn(f'<h1>{title}</h1>', html)
+            self.assertIn(f"'{title}'", app_js)
         self.assertNotIn('半年', p2, 'should not mention 半年 in case 02')
         forbidden = ['蔡洁如', 'NovasNexus', '德国', '斯图加特', '陈景钗', '元贞', '温州', '浙江', '快递', '程子洋', '法索', '北大法宝', '威科先行', '孙斌', 'KevinSun', '117AI', '刘春生', '图南', '黑河', '俄罗斯', '俄方', '中俄', '吕昭波', 'MumuLab', '阿里', '张新卓', 'Pathwyze', '拓径', '杭州', '东南亚', '张晨曦', 'Nature', '通向智流', '马诺', 'Datawhale', '某地', '***']
         mfg_forbidden = ['Outokumpu', 'Metalshub', '福斯', 'FUCHS', 'Esker', 'SAP', '宁波东力', 'Hillside', 'Paperless', '特变电工', '纷享销客', '尼得科', 'Nidec', 'HighRadius', 'TCL', '达能', 'Danone', '卫龙', '甄云', 'Tacto', 'SourceDay', 'Motul', '芬兰', '英国', '美国', '法国', '澳新', '北美']

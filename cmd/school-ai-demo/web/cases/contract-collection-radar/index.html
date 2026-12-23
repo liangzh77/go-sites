@@ -1,91 +1,80 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>制造业合同分期回款与质保金雷达 · AI Demo</title><meta name="description" content="制造企业如何不改财务系统，通过 AI 拆解合同分期付款条款并对齐发货验收与收款台账，精准预警到期款项与质保金、区分缺证与逾期并生成跟进草稿。"><link rel="icon" href="../../favicon.svg?v=mark-1"><link rel="stylesheet" href="../../app.css"><link rel="stylesheet" href="../../cases.css"><link rel="stylesheet" href="../../case-nav.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fcfbf8"><title>制造业合同回款 · AI Demo</title><meta name="description" content="制造企业不改财务系统，拆解合同分期付款条款并对齐发货验收与收款台账，精准预警到期款项与质保金并生成跟进草稿。"><link rel="icon" href="../../favicon.svg?v=mark-1"><link rel="stylesheet" href="../../app.css"><link rel="stylesheet" href="../../cases.css"><link rel="stylesheet" href="../../case-nav.css"></head>
 <body class="case-page"><header class="nav case-nav"><a class="brand" href="../../#fde"><img class="brandmark" src="../../logo.svg" width="26" height="26" alt="">AI Demo</a><a class="case-return" href="../../#fde">← 全部案例</a></header>
-<main class="case-wrap"><header class="case-intro"><span class="case-label">FDE · 制造业合同分期回款与质保金雷达</span><h1>把预付、发货、验收与质保金盯紧，不再漏催一笔钱</h1><p>针对设备与项目制工厂几百份分期合同难追踪、验收款漏催与质保金遗忘的痛点，不改财务记账系统，通过合同条款拆解、凭证对齐与逾期优先级预警，每天告诉老板和财务今天该收哪笔钱、缺什么凭证、该怎么催。</p></header>
+<main class="case-wrap"><header class="case-intro"><h1>制造业合同回款</h1><p>不改财务记账系统，自动拆解分期合同与补充协议条款并对齐发货、验收与收款台账，四态分离预警到期验收款、跨年质保金与缺证卡点，并生成跟进草稿。</p></header>
 <div class="case-workspace"><div class="case-steps fde-6tabs" role="tablist" aria-label="案例模块"><button type="button" role="tab" id="step-profile" aria-controls="profile" aria-selected="true">客户简介</button><button type="button" role="tab" id="step-needs" aria-controls="needs" aria-selected="false" tabindex="-1">客户诉求</button><button type="button" role="tab" id="step-deliverables" aria-controls="deliverables" aria-selected="false" tabindex="-1">交付物</button><button type="button" role="tab" id="step-results" aria-controls="results" aria-selected="false" tabindex="-1">产出成果</button><button type="button" role="tab" id="step-workflow" aria-controls="workflow" aria-selected="false" tabindex="-1">工作流程</button><button type="button" role="tab" id="step-lessons" aria-controls="lessons" aria-selected="false" tabindex="-1">经验教训</button></div>
-<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>客户简介：按节点分期收款的设备制造与工程配套企业</h2>
-<p class="step-desc">非标自动化设备、工业机械、模具与工程配套工厂，一份合同通常分预付款、发货款、验收款与质保金 3–4 个阶段收款。同时在手几百份合同，靠人工翻表盯回款极易漏催、错催。</p>
+<section class="step-body" id="profile" role="tabpanel" aria-labelledby="step-profile" tabindex="0"><h2>按节点分期收款的设备制造与工程配套企业</h2>
 <div class="fde-kv">
-  <div class="fde-kv-item"><div class="fde-kv-k">适用行业</div><div class="fde-kv-v">设备制造、自动化产线、模具、电力及工业工程配套企业</div></div>
-  <div class="fde-kv-item"><div class="fde-kv-k">典型付款结构</div><div class="fde-kv-v">如「30% 预付款 → 40% 发货前 → 20% 验收后 30 天 → 10% 一年后质保金」，且每份合同及补充协议各有例外条款。</div></div>
-  <div class="fde-kv-item"><div class="fde-kv-k">跨部门断层</div><div class="fde-kv-v">合同在销售手里、发货单在仓库、验收单在售后、到账流水在财务——谁都说不清今天到底哪几笔款已经达到收款条件。</div></div>
-  <div class="fde-kv-item"><div class="fde-kv-k">现金流痛点</div><div class="fde-kv-v">验收完成了销售忘了催、漏开发票导致客户顺理成章拖着不付，更有大量一年期质保金到期半年无人记得，直接变成呆账。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">适用行业</div><div class="fde-kv-v">设备制造、自动化产线、模具、电力及工业工程配套工厂</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">付款结构</div><div class="fde-kv-v">常见「30% 预付款 → 40% 发货款 → 20% 验收款 → 10% 一年后质保金」，且补充协议各不相同。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">跨部门断层</div><div class="fde-kv-v">合同在销售、发货单在仓库、验收单在售后、流水在财务，没人能一眼说清今天该收哪几笔。</div></div>
+  <div class="fde-kv-item"><div class="fde-kv-k">现金流痛点</div><div class="fde-kv-v">验收完成忘了催、漏开发票导致客户顺理成章拖款，更有大量跨年质保金到期无人记得。</div></div>
 </div>
-<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section><section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>客户诉求：每天一眼看清哪些钱该收、为什么还没收到、该由谁去催</h2>
+<div class="step-controls"><span></span><button type="button" class="btn btn-b" data-step="needs">下一项：客户诉求 →</button></div></section><section class="step-body" id="needs" role="tabpanel" aria-labelledby="step-needs" tabindex="0" hidden><h2>一眼看清哪些钱该收、为什么没收到、谁去跟进</h2>
 <div class="fde-quote">
-  <span class="fde-quote-label">典型痛点</span>
-  <p>「账上看着赚了钱，兜里却紧巴巴。有些客户早就验收了但没人去要，有些质保金过期一年早忘了，还有些款拖着其实是咱自己漏开了票。」</p>
-  <small>回款慢往往不是全靠“凶一点去催”，而是先把每一笔款的触发条件、缺失凭证、到期日和责任人彻底理清。</small>
+  <p>「账上看着赚了钱，兜里却紧巴巴——有的验收款没人去要，有的质保金过期一年早忘了，还有些其实是自己漏开了票。」</p>
 </div>
-<h3>应收回款最常见的四大盲区</h3>
 <div class="fde-cards3">
-  <article class="fde-card"><span class="fde-card-tag">盲区 1</span><h3>分期条款与补充协议散乱</h3><p>几百份合同 PDF 和补充协议的付款比例、触发事件和到期天数各不相同，人工很难全量盯住。</p></article>
-  <article class="fde-card"><span class="fde-card-tag">盲区 2</span><h3>分不清“该催”还是“缺证”</h3><p>没拿到签收单或漏开发票就盲目催款反而得罪客户；真正到期可催的款项又被埋没在总账里。</p></article>
-  <article class="fde-card"><span class="fde-card-tag">盲区 3</span><h3>质保金跨年遗忘与逾期无排序</h3><p>跨年质保金换了跟进销售就彻底断档；逾期客户多时，财务与销售不知道每天该优先联系谁。</p></article>
+  <article class="fde-card"><h3>分期条款与补充协议散乱</h3><p>几百份合同 PDF 和补充协议的付款比例、触发事件与到期天数各异，人工极难全盯。</p></article>
+  <article class="fde-card"><h3>分不清该催还是缺证</h3><p>缺验收单或漏开发票就盲目催款反伤客情；真正到期可催的款项却被埋在总账里。</p></article>
+  <article class="fde-card"><h3>质保金遗忘与逾期无排序</h3><p>跨年质保金换了销售就断档；欠款户多时财务和销售不知每天先联系谁。</p></article>
 </div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section><section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>交付物：不碰财务记账系统的「合同回款与质保金雷达」</h2>
-<p class="step-desc">无需对接老财务软件自动记账，只需上传合同、凭证与导出的收款台账，每天给老板、财务和销售一份清晰的应收行动清单：</p>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="profile">← 客户简介</button><button type="button" class="btn btn-b" data-step="deliverables">下一项：交付物 →</button></div></section><section class="step-body" id="deliverables" role="tabpanel" aria-labelledby="step-deliverables" tabindex="0" hidden><h2>不碰财务记账系统的合同回款与质保金雷达</h2>
 <div class="fde-deliv">
-  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 01</span><h3>合同与补充协议条款自动拆解</h3><p>从 PDF、扫描件与补充协议中抽取预付款、发货款、验收款、质保金的金额、触发条件与原合同页码依据。</p></article>
-  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 02</span><h3>四态分离的应收证据对齐台账</h3><p>关联发货单、验收单、开票与收款记录，把「已到期可催」「缺验收/漏开票」「已到账待核销」「争议暂停」彻底分开。</p></article>
-  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 03</span><h3>质保金到期预警与每日催收优先级</h3><p>提前 30/15/7 天预警即将到期的质保金与节点款，按金额、逾期天数与失信次数自动排出每日优先跟进顺序。</p></article>
-  <article class="fde-deliv-item"><span class="fde-deliv-no">交付物 04</span><h3>分场景催款与对账沟通草稿</h3><p>结合历史沟通记录、合同条款与欠款明细，自动生成微信或邮件提醒草稿，交由对应销售审核后发送。</p></article>
+  <article class="fde-deliv-item"><h3>合同与补充协议自动拆解</h3><p>从 PDF、扫描件与补充协议中提取预付款、发货款、验收款与质保金节点，并附合同页码依据。</p></article>
+  <article class="fde-deliv-item"><h3>四态分离的应收对齐台账</h3><p>对齐发货、验收、开票与收款记录，彻底分开「到期可催」「缺证/漏票」「已到账待核销」「争议暂停」。</p></article>
+  <article class="fde-deliv-item"><h3>质保金预警与每日催收排序</h3><p>提前 30/15/7 天预警即将到期的质保金与节点款，按金额与逾期天数排出每日优先跟进清单。</p></article>
+  <article class="fde-deliv-item"><h3>分场景催款与对账草稿</h3><p>结合合同条款与上次沟通记录自动生成微信或邮件提醒草稿，由销售审核后发送。</p></article>
 </div>
-<h3>人机分工边界</h3>
-<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">AI 与程序负责</th><th scope="col">财务、销售与老板负责</th></tr></thead><tbody><tr><td>AI 解析合同扫描件与补充协议，自动拆解各期收款比例、金额、触发条件与质保到期日</td><td>复核特殊或有歧义的付款条款，确认口径无误后入库</td></tr><tr><td>对齐发货单、验收单、开票记录与收款台账，自动归类：到期可催 / 缺凭证 / 未到期 / 已逾期 / 争议中</td><td>针对「缺验收单/漏开票」内部补齐动作，针对争议款人工介入沟通</td></tr><tr><td>按金额、逾期天数与上次承诺付款日生成每日催款优先级清单及温和/正式沟通草稿</td><td>审核并决定是否发出催款信息，记录客户新承诺日；系统不自动群发催债</td></tr></tbody></table></div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section><section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>产出成果与验收口径：直连企业现金流，老板最易算清回报</h2>
+<h3>人机分工</h3>
+<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">AI 与程序负责</th><th scope="col">财务、销售与老板负责</th></tr></thead><tbody><tr><td>AI 拆解合同与补充协议，提取各期收款比例、金额、触发条件与质保到期日</td><td>复核有歧义的特殊条款，确认口径入库</td></tr><tr><td>对齐发货单、验收单、开票与收款台账，实现「到期可催 / 缺凭证 / 待核销 / 争议中」四态分离</td><td>补齐缺验收单或漏开票动作，人工处理争议款</td></tr><tr><td>按金额、逾期天数与上次承诺日排出每日跟进优先级，生成沟通草稿</td><td>审核并决定是否发出催款提醒，系统绝不自动群发催债</td></tr></tbody></table></div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="needs">← 客户诉求</button><button type="button" class="btn btn-b" data-step="results">下一项：产出成果 →</button></div></section><section class="step-body" id="results" role="tabpanel" aria-labelledby="step-results" tabindex="0" hidden><h2>直连现金流，追回遗忘尾款即可覆盖投入</h2>
 <div class="fde-metrics">
-  <div class="fde-metric"><div class="fde-metric-val">全量盯紧</div><div class="fde-metric-label">预付 / 发货 / 验收 / 质保金</div><div class="fde-metric-sub">跨年质保金与验收尾款到期自动浮出水面，告别遗忘</div></div>
-  <div class="fde-metric"><div class="fde-metric-val">四态隔离</div><div class="fde-metric-label">避免缺证误催与已付重催</div><div class="fde-metric-sub">先把缺验收单、漏开票和争议款单独分流，催得准且不伤客情</div></div>
-  <div class="fde-metric"><div class="fde-metric-val">零侵入</div><div class="fde-metric-label">导入台账与合同即可启动</div><div class="fde-metric-sub">不改现有财务记账系统，追回一两笔遗忘尾款即覆盖投入</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">全量盯紧</div><div class="fde-metric-label">预付、发货、验收款与跨年质保金不再遗忘</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">四态分离</div><div class="fde-metric-label">缺证、漏票与已到账单列，杜绝误催伤客情</div></div>
+  <div class="fde-metric"><div class="fde-metric-val">零侵入</div><div class="fde-metric-label">导入合同与收款台账即可启动，不改财务软件</div></div>
 </div>
-<h3>老板最看重的三大变化</h3>
 <div class="fde-cards3">
-  <article class="fde-card"><span class="fde-card-tag">找漏款</span><h3>把睡在合同里的尾款与质保金挖出来</h3><p>上线前先扫一遍近 2–3 年未结清合同，往往当场就能盘出被遗忘的到期质保金和验收款。</p></article>
-  <article class="fde-card"><span class="fde-card-tag">促协同</span><h3>卡在哪个部门一眼透明</h3><p>是售后没拿回验收单、财务漏开发票，还是销售忘了跟进，责任人与下一步动作清清楚楚。</p></article>
-  <article class="fde-card"><span class="fde-card-tag">可衡量</span><h3>收益直接用追回与提前回款衡量</h3><p>不讲抽象效率，直接对照回款周期缩短、逾期跟进覆盖率提升及实际追回的尾款金额算账。</p></article>
+  <article class="fde-card"><h3>挖出存量漏款</h3><p>上线前先扫一遍近 2–3 年未结清合同，往往当场就能盘出过期质保金和遗忘验收款。</p></article>
+  <article class="fde-card"><h3>卡点责任透明</h3><p>售后缺验收单、财务漏开票还是销售忘跟进，一眼分清下一步该找谁。</p></article>
+  <article class="fde-card"><h3>历史合同回放验收</h3><p>用财务已结清历史合同回放过去时点，严格核对应收余额、到期日与零误催笔数。</p></article>
 </div>
-<p class="case-note neutral">验收方式：请财务提供一批已结清历史合同回放过去某一时点，核对应收余额、到期日准确度及「误催笔数」（绝不能把未到期、缺凭证或已到账款项标成逾期）。</p>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section><section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>工作流程：从抽查 10 份典型合同开始，四步建立回款雷达</h2>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="deliverables">← 交付物</button><button type="button" class="btn btn-b" data-step="workflow">下一项：工作流程 →</button></div></section><section class="step-body" id="workflow" role="tabpanel" aria-labelledby="step-workflow" tabindex="0" hidden><h2>从抽查典型合同开始，四步建起回款雷达</h2>
 <div class="fde-flow">
   <article class="fde-stage">
     <span class="fde-stage-badge">阶段 1<br>看卡点款</span>
     <div class="fde-stage-body">
-      <h3>拿一份分期合同、验收单和收款台账，复盘上一笔为什么没收到</h3>
-      <p>弄清厂里最常卡在缺凭证、漏开票、已逾期还是已到账待认领，把真实卡点写成状态机规则。</p>
-      <div class="fde-stage-out">本阶段产出：企业专属分期回款状态定义与凭证清单</div>
+      <h3>拿一份分期合同、验收单与台账复盘未收原因</h3>
+      <p>摸清厂里最常卡在缺凭证、漏开票、已逾期还是已到账待认领，固化为企业专属四态规则。</p>
     </div>
   </article>
   <article class="fde-stage">
     <span class="fde-stage-badge">阶段 2<br>历史回放</span>
     <div class="fde-stage-body">
-      <h3>导入 20–50 份合同（含补充协议与变更）做条款拆解与回放测试</h3>
-      <p>请财务核对系统算出的到期日与应收金额，重点排查特殊补充条款和质保起算日是否准确。</p>
-      <div class="fde-stage-out">本阶段产出：经财务签认的条款抽取准确度与零误催校验</div>
+      <h3>导入 20–50 份含补充协议的合同回放校验</h3>
+      <p>请财务核对条款拆解准确度、到期日和质保起算日，确认零误催。</p>
     </div>
   </article>
   <article class="fde-stage">
     <span class="fde-stage-badge">阶段 3<br>存量扫雷</span>
     <div class="fde-stage-body">
-      <h3>全量导入在手未结清合同，输出第一份「漏款与到期雷达」</h3>
-      <p>优先标出已过质保期未收款、已验收超期未催、以及缺开票/缺验收单的阻塞项，先帮老板看到真金白银的价值。</p>
-      <div class="fde-stage-out">本阶段产出：首份全厂应收与质保金存量排查清单</div>
+      <h3>全量扫描在手未结清合同，输出首份漏款雷达</h3>
+      <p>优先标出已过质保期未收、已验收超期未催及缺证阻塞项，让老板第一时间看到真金白银。</p>
     </div>
   </article>
   <article class="fde-stage">
     <span class="fde-stage-badge">阶段 4<br>日常运转</span>
     <div class="fde-stage-body">
-      <h3>每周导入最新收款与验收台账，自动推送提醒与跟进草稿</h3>
-      <p>新签合同随签随传，财务与销售按统一看板推进回款；有需求时再叠加银行流水与发票自动匹配认款模块。</p>
-      <div class="fde-stage-out">本阶段产出：常态化运行的应收回款与质保金跟踪机制</div>
+      <h3>每周导入最新台账，持续推送提醒与沟通草稿</h3>
+      <p>新签合同随签随传，后续有需求还可叠加银行流水与未结发票自动认款匹配模块。</p>
     </div>
   </article>
 </div>
-<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section><section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>经验教训：不自动群发催债，先把「该催」和「缺证」分清</h2>
-<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">容易踩的坑</th><th scope="col">为什么会翻车</th><th scope="col">正确做法</th></tr></thead><tbody><tr><td>系统自动给客户群发催款消息</td><td>一旦客户已经打款未核销、或设备正在售后争议中，自动催款会严重损害大客户关系</td><td>系统只生成优先级清单与沟通草稿，所有对外催款一律由销售或财务确认后发出</td></tr><tr><td>只读主合同、漏看补充协议和验收延期单</td><td>设备类项目常有变更单和延期验收，按主合同日期死算会产生大量误报</td><td>按项目/合同号归档主合同、补充协议与验收凭证，以最新生效凭证动态重算起算日</td></tr><tr><td>把「已到账未认领」当成逾期去催</td><td>客户合并打款或第三方代付时，若未先核对收款台账，误催会让财务和销售极其尴尬</td><td>把「已到账待核销」单独列出提醒财务先认款，绝不混入逾期催收名单</td></tr></tbody></table></div>
+<div class="step-controls"><button type="button" class="btn btn-o" data-step="results">← 产出成果</button><button type="button" class="btn btn-b" data-step="lessons">下一项：经验教训 →</button></div></section><section class="step-body" id="lessons" role="tabpanel" aria-labelledby="step-lessons" tabindex="0" hidden><h2>不自动群发催债，先把「该催」和「缺证」分清</h2>
+<div class="case-table" tabindex="0" role="region" aria-label="可横向滚动的数据表"><table><thead><tr><th scope="col">容易踩的坑</th><th scope="col">原因</th><th scope="col">正确做法</th></tr></thead><tbody><tr><td>系统自动向客户群发催款消息</td><td>客户已付款未核销或设备正在售后争议时误催会毁掉大客户关系</td><td>系统只出优先级清单与草稿，所有对外提醒一律人工确认发出</td></tr><tr><td>只读主合同、漏看补充协议与验收延期</td><td>按主合同日期死算会产生大量误报</td><td>按项目归档主合同、补充协议与验收单，以最新生效凭证重算到期日</td></tr><tr><td>把已到账未认领当成逾期去催</td><td>合并打款或第三方代付未核销时误催非常尴尬</td><td>把「已到账待核销」单列提醒财务先认款，不混入逾期名单</td></tr></tbody></table></div>
 <div class="fde-deliv">
-  <article class="fde-deliv-item"><span class="fde-deliv-no">切入原则</span><h3>回款端只讲一句话：帮你更早把钱收回来</h3><p>直接挂钩现金流与坏账风险，老板最容易拍板立项，也是最适合与客户探讨“先诊断、看存量漏款”的敲门砖场景。</p></article>
-  <article class="fde-deliv-item"><span class="fde-deliv-no">自然延伸</span><h3>高频出货工厂可再接「银行流水认款核销」</h3><p>对于每月大量小额打款、合并付款的制造厂，可在回款雷达上顺势叠加脱敏银行流水与未结发票的自动匹配建议模块。</p></article>
+  <article class="fde-deliv-item"><h3>回款端只讲一句话：帮你更早把钱收回来</h3><p>直接挂钩现金流与坏账风险，老板最易拍板立项，也是做“存量漏款体检”的最佳敲门砖。</p></article>
+  <article class="fde-deliv-item"><h3>高频出货工厂可延伸银行流水认款</h3><p>每月大量小额或合并打款的工厂，可在回款雷达上顺势叠加脱敏银行流水与发票匹配建议。</p></article>
 </div>
 <div class="step-controls"><button type="button" class="btn btn-o" data-step="workflow">← 工作流程</button><span></span></div></section></div>
 <p class="case-end"><a href="#profile">回到第一个标签 ↑</a></p></main><footer>AI Demo · FDE / 学校 / 外贸 / 会计 · <a href="https://liangz77.cn/">liangz77.cn</a></footer><p id="copy-status" class="case-toast" role="status" aria-live="polite"></p><script src="../../cases.js"></script><script src="../../case-nav.js"></script></body></html>
