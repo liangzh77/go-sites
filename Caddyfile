@@ -179,6 +179,16 @@
     }
 
     handle /demo/* {
+        # 演示文稿本身保留沙箱。它打开的 AI Demo 需要在独立标签页中使用主站登录。
+        @aiEnabledSlides {
+            host liangz77.cn
+            path /demo/ai-enabled /demo/ai-enabled/ /demo/ai-enabled/index.html
+        }
+        header @aiEnabledSlides {
+            Cache-Control "no-store, max-age=0"
+            Content-Security-Policy " allow-popups " " allow-popups allow-popups-to-escape-sandbox "
+            defer
+        }
         reverse_proxy 127.0.0.1:9005
     }
 
@@ -223,6 +233,30 @@ http://liangz77.cn, http://www.liangz77.cn {
 }
 
 https://liangz77.cn {
+    redir /teacher-studio /teacher-studio/ 308
+    handle_path /teacher-studio/share/* {
+        reverse_proxy 127.0.0.1:18747 {
+            header_up -Cookie
+        }
+    }
+    handle_path /teacher-studio/* {
+        route {
+            forward_auth 127.0.0.1:9005 {
+                uri /api/demo/session
+                @kejian_login_required status 401
+                handle_response @kejian_login_required {
+                    header Cache-Control no-store
+                    @kejian_home path /
+                    redir @kejian_home /private 303
+                    respond "请先登录主站" 401
+                }
+            }
+            reverse_proxy 127.0.0.1:18746 {
+                header_up Host 127.0.0.1:18746
+                header_up -Cookie
+            }
+        }
+    }
     redir /writing-coach /writing-coach/ 308
     handle_path /writing-coach/* {
         reverse_proxy 127.0.0.1:9018
